@@ -654,6 +654,13 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .ol-days span{font-weight:500;text-align:center;flex:1}
 .ol-days .btn{min-width:44px;font-size:1.3rem;padding:0 10px}
 .ol-days .btn:disabled{opacity:.35;cursor:default}
+.rank td.ol-nome{overflow-wrap:anywhere}
+.rank td.ol-oculta{color:var(--muted);font-style:italic}
+.rank td.ol-den{width:44px;padding:0}
+.ol-den button{display:grid;place-items:center;width:44px;height:40px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.ol-den button:hover,.ol-den button:focus-visible{color:var(--bad)}
+.ol-den svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ol-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Aviso à entrada do casino (Fase 8.2) */
 .casino-warn ul{padding-left:18px;margin:0 0 10px}

@@ -1,7 +1,7 @@
 /* Conta do ranking online (Fase 8; alcunha + palavra-passe desde a Fase 8.1), sem email.
    POST cria (pede a confirmação de 13 anos ou mais) e devolve a sessão e o código de reserva, que só aparece
    esta vez; GET diz que conta é; PATCH muda a alcunha; DELETE apaga a conta e tudo o que tem (pede a palavra-passe). */
-import { json, falha, hoje, corpo, novoCodigo, resumo, resumoSenha, iteracoes, validaSenha, novaSessao, contaDoPedido, normAlcunha, conferirComLimite, apagarConta, SEM_SESSAO } from "../../server/lib/comum.js";
+import { json, falha, hoje, corpo, novoCodigo, resumo, resumoSenha, iteracoes, validaSenha, novaSessao, contaDoPedido, normAlcunha, conferirComLimite, apagarConta, moderada, PROIBIDA, SEM_SESSAO } from "../../server/lib/comum.js";
 
 const MAX_POR_DIA = 1000; /* contas novas por dia, no total: protege a quota gratuita de escritas e o CPU */
 const OCUPADA = "Essa alcunha já tem dono. Escolhe outra.";
@@ -11,6 +11,7 @@ export async function onRequestPost({ request, env }) {
   if (!b) return falha(400, "Pedido inválido.");
   if (b.idade !== true) return falha(400, "O ranking online é para quem tem 13 anos ou mais.");
   const a = normAlcunha(b.alcunha); if (a.erro) return falha(400, a.erro);
+  if (await moderada(env, a.nome)) return falha(400, PROIBIDA);
   const e = validaSenha(b.senha, a.alcunha); if (e) return falha(400, e);
   const DB = env.DB;
   const q = await DB.batch([
@@ -29,13 +30,14 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestGet({ request, env }) {
   const c = await contaDoPedido(request, env);
-  return c ? json({ alcunha: c.alcunha, criada: c.criada, reserva: !!c.reserva }) : falha(401, SEM_SESSAO);
+  return c ? json({ alcunha: c.alcunha, criada: c.criada, reserva: !!c.reserva, oculta: !!c.oculta }) : falha(401, SEM_SESSAO);
 }
 
 export async function onRequestPatch({ request, env }) {
   const c = await contaDoPedido(request, env); if (!c) return falha(401, SEM_SESSAO);
   const b = await corpo(request, 2000); if (!b) return falha(400, "Pedido inválido.");
   const a = normAlcunha(b.alcunha); if (a.erro) return falha(400, a.erro);
+  if (await moderada(env, a.nome)) return falha(400, PROIBIDA);
   const r = await env.DB.prepare("UPDATE contas SET alcunha = ?1, nome = ?2 WHERE id = ?3 AND NOT EXISTS (SELECT 1 FROM contas WHERE nome = ?2 AND id <> ?3)").bind(a.alcunha, a.nome, c.id).run();
   if (!r.meta.changes) return falha(409, OCUPADA);
   return json({ alcunha: a.alcunha });
