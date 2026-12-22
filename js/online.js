@@ -17,6 +17,7 @@
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"]
   };
+  const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;
 
   /* ---------- Estado neste aparelho ----------
@@ -328,6 +329,25 @@
     return f;
   }
 
+  /* ---------- Denunciar uma alcunha (Fase 10) ----------
+     Só avisa o dono, que decide em moderar.html. No fim volta à janela do ranking de onde se veio. */
+  function showDenuncia(alcunha, voltar) {
+    const f = el("div", { class: "duel-in-box ol-box" }, "<p>Queres denunciar a alcunha <b>" + esc(alcunha) + "</b> por ser ofensiva?</p>" +
+      '<p class="bk-note">A denúncia é vista por quem gere o site, que pode ocultar a alcunha ou remover a conta. Quem denunciaste não é avisado.</p>');
+    const err = erroBox(f);
+    let a = false;
+    const enviar = async () => {
+      if (a) return; a = true; err.textContent = "A enviar…";
+      const r = await api("POST", "denuncia", { alcunha }, sessao());
+      a = false;
+      if (!f.isConnected) return;
+      if (r.status === 401) { modal.close(true); sessaoTerminou(); return; }
+      if (!r.ok) { err.textContent = erroDe(r, "Não foi possível enviar a denúncia."); return; }
+      modal.close(true); toast(r.data.repetida ? "Já tinhas denunciado esta alcunha." : "Denúncia enviada. Obrigado."); voltar();
+    };
+    modal.open({ title: "Denunciar alcunha", body: f, onClose: () => setTimeout(voltar, 0), actions: [{ label: "Cancelar" }, { label: "Denunciar", primary: true, close: false, onClick: () => { enviar(); return false; } }] });
+  }
+
   /* ---------- Separador "Online" da janela do ranking ---------- */
   const supports = id => !!MODOS[id];
   const modes = id => MODOS[id] || [];
@@ -365,15 +385,17 @@
     const { lista, eu, total } = r.data;
     let html = "";
     if (!lista.length) html = '<p class="empty">' + (isDay ? (dia === hoje ? "Ainda ninguém fez o desafio de hoje." : "Ninguém fez o desafio deste dia.") : "Ainda não há resultados online aqui.") + (ligado() && (!isDay || dia === hoje) ? "<br>O primeiro pode ser o teu." : "") + (isDay && dia === hoje ? "<br>Usa a seta ‹ para ver os dias anteriores." : "") + "</p>";
-    else html = '<table class="rank"><thead><tr><th>#</th><th>Alcunha</th><th>Tempo</th><th class="pts">Pontos</th></tr></thead><tbody>' +
-      lista.map(e => '<tr' + (e.eu ? ' class="me"' : "") + '><td class="pos">' + e.pos + "</td><td>" + esc(e.alcunha) + "</td><td>" + fmtTime(e.tempo) + '</td><td class="pts">' + fmtNum(e.pontos) + "</td></tr>").join("") + "</tbody></table>";
+    else html = '<table class="rank"><thead><tr><th>#</th><th>Alcunha</th><th>Tempo</th><th class="pts">Pontos</th>' + (ligado() ? '<th><span class="ol-sr">Denunciar</span></th>' : "") + "</tr></thead><tbody>" +
+      lista.map(e => '<tr' + (e.eu ? ' class="me"' : "") + '><td class="pos">' + e.pos + "</td><td" + (e.oculta ? ' class="ol-nome ol-oculta"' : ' class="ol-nome"') + ">" + esc(e.alcunha) + "</td><td>" + fmtTime(e.tempo) + '</td><td class="pts">' + fmtNum(e.pontos) + "</td>" + (!ligado() ? "" : e.eu || e.oculta ? "<td></td>" : '<td class="ol-den"><button type="button" data-den="' + esc(e.alcunha) + '" title="Denunciar" aria-label="Denunciar a alcunha ' + esc(e.alcunha) + '">' + BANDEIRA + "</button></td>") + "</tr>").join("") + "</tbody></table>";
     const notes = [];
+    if (r.data.oculta) notes.push('<span class="ol-bad">A tua alcunha foi ocultada por ser considerada ofensiva. Escolhe outra em Definições, "Mudar alcunha", para voltar a aparecer.</span>');
     if (eu && eu.pos && !lista.some(e => e.eu)) notes.push("O teu lugar: <b>" + eu.pos + ".º</b> · " + fmtNum(eu.pontos) + " pts em " + fmtTime(eu.tempo));
     if (eu && eu.perdeu) notes.push(isDay ? "Neste dia não correu bem: a tentativa que conta não chegou ao fim." : "");
     if (total) notes.push(fmtNum(total) + (total === 1 ? " jogador" : " jogadores") + (isDay ? " no desafio de " + esc(daily.label(dia)) : ", o melhor resultado de cada um"));
     if (g.id === "palavras") notes.push("Online contam só os pontos da tentativa, sem o bónus de sequência.");
     html += notes.filter(Boolean).map(n => '<p class="hint st-note">' + n + "</p>").join("");
     out.innerHTML = html;
+    out.querySelectorAll("[data-den]").forEach(b => { b.onclick = () => showDenuncia(b.dataset.den, () => Sala.showRanking(g.id, d, null, "online")); });
   }
 
   Sala.online = { ATIVO, ligado, conta, submit, flush, settingsField, supports, modes, drawRanking, showJoin, showLogin, showRecover };

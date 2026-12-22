@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v24 → sala-v25).
-const VERSION = "sala-v24";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v25 → sala-v26).
+const VERSION = "sala-v25";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js",
@@ -47,7 +47,8 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req).then(res => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put("index.html", copy)); }
+        // Só a página da app: privacidade.html e moderar.html não podem ficar no lugar dela.
+        if (res.ok && /\/(index\.html)?$/.test(url.pathname)) { const copy = res.clone(); caches.open(VERSION).then(c => c.put("index.html", copy)); }
         return res;
       }).catch(() => caches.match("index.html"))
     );

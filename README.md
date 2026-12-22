@@ -32,6 +32,19 @@ Tudo vai no próprio link ou código (no link, depois do `#`), por isso os duelo
 ## Ranking online (opcional)
 Vem desligado. Nas definições, **Ranking online → Criar conta** pede uma alcunha (única), uma palavra-passe e a confirmação de 13 anos ou mais; os formulários deixam o iPhone e o Chrome sugerir, guardar e preencher a palavra-passe. Noutro aparelho, **Entrar** com a alcunha e a palavra-passe. Ao criar a conta aparece, uma só vez, um **código de reserva** (16 letras e números) para quem esquecer a palavra-passe; não há email. Há também **Mudar palavra-passe**, **Terminar sessão** (aqui ou em todos os aparelhos) e **Código de reserva** (gera um novo). A partir daí, cada jogo acabado segue para o servidor (se não houver rede, espera numa fila), e a janela do ranking ganha o separador **Online**, com o top 20 de cada jogo e dificuldade e do desafio do dia. **Apagar conta** apaga a alcunha e os resultados do servidor.
 
+### Moderar alcunhas
+No separador **Online**, quem tem sessão iniciada pode denunciar a alcunha de outra pessoa (bandeira ao lado dos pontos; uma vez por alcunha, até 20 por dia). Uma denúncia não esconde nada sozinha: decide o dono, em **https://saladeespera.pages.dev/moderar**, com a chave de moderação.
+- **Ocultar**: o ranking passa a mostrar "Alcunha oculta". Os resultados ficam, e o jogador é convidado a escolher outra alcunha, que aparece normalmente.
+- **Remover conta**: apaga a conta e os resultados, sem volta atrás, e bloqueia a alcunha.
+- **Está bem**: apaga as denúncias.
+- **Repor** / **Desbloquear**: desfaz uma ocultação, ou deixa usar outra vez uma alcunha bloqueada (a conta removida não volta).
+
+A mesma página aceita uma alcunha escrita à mão, mesmo sem denúncias. Para ligar a moderação, uma só vez e **antes de publicar**:
+1. Criar as tabelas: `npx wrangler d1 execute sala-de-espera --remote --file server/moderacao.sql`
+2. Guardar a chave, com pelo menos 24 caracteres ao acaso e sem espaços: `npx wrangler pages secret put MODERACAO_CHAVE --project-name saladeespera`
+
+Para mudar a chave, repetir o passo 2 e publicar outra vez. Sem chave, a página de moderação fica desligada e o resto funciona.
+
 Entram o Sudoku, as Minas, o Solitário e a Dobra (cada dificuldade e o desafio do dia) e a palavra do dia. O servidor não confia nos pontos do aparelho: repete as jogadas no mesmo tabuleiro, com o mesmo código da app (`js/logic/`), e calcula-os ele próprio; o desafio do dia conta uma vez por conta e o mesmo tabuleiro também. O tempo vem do aparelho e só se recusam tempos impossíveis. Fora ficam a Cobra e o casino (pontos que o servidor não consegue confirmar) e o jogo livre das Palavras (a palavra é escolhida no aparelho). Na palavra do dia, online contam só os pontos da tentativa, sem o bónus de sequência. Nada disto impede quem escreva um programa para resolver os tabuleiros.
 
 ## Endereço
@@ -62,9 +75,11 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar).
 - `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
 - `privacidade.html`: política de privacidade.
+- `moderar.html`: página do dono para moderar alcunhas (fora de `CORE`: só serve com rede).
 - `fonts/`: o tipo de letra Roboto, servido pelo próprio site.
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
+- `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
 - `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
 - `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare.
 - `scripts/simular-nata.js`: simulador que joga o Pastel de Nata sozinho durante semanas, para afinar os custos e as produções (`node scripts/simular-nata.js 30`).
@@ -72,7 +87,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v24` → `sala-v25`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v25` → `sala-v26`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 
