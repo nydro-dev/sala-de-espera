@@ -35,8 +35,9 @@ function costura(m, u, corpo, extra) {
   m.customProgramCacheKey = () => JSON.stringify(corpo) + (extra ? "x" : "");
   return m;
 }
-/* Relevo a partir de uma altura h(p) calculada, para riscos, veios e martelados. */
-const RELEVO = `vec3 relevo(vec3 n,vec3 vp,float h,float f){vec3 a=dFdx(vp),b=dFdy(vp);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-f*g);}`;
+/* Relevo a partir de uma altura h(p) calculada, para riscos, veios e martelados. Numa face vista de lado o resultado pode
+   ser zero, e dividir por zero enche o reflexo da parede de manchas brancas: nesse caso fica a direção de origem. */
+const RELEVO = `vec3 relevo(vec3 n,vec3 vp,float h,float f){vec3 a=dFdx(vp),b=dFdy(vp);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);vec3 m=abs(d)*n-f*g;float l=dot(m,m);return l>1e-24?m*inversesqrt(l):n;}`;
 
 function latao(o) {
   o = o || {};

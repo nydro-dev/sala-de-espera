@@ -29,3 +29,14 @@ test("se a placa gráfica falhar a meio da senha, a sala volta à imagem parada 
   await p.locator(".daily .dn").waitFor({ timeout: 30000 }); await p.waitForFunction(() => !Sala.sala.em3d);
   assert.equal(await p.evaluate(() => localStorage.getItem("sde:sala3dLenta")), null); await c.close();
 });
+
+test("a entrada não mostra manchas brancas", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url, { largura: 320 });
+  const brancos = await p.evaluate(async () => {
+    const M = await import(new URL("js/sala3d.js", document.baseURI).href), S = Sala.sala, cv = document.createElement("canvas"); cv.style.cssText = "position:fixed;inset:0;width:320px;height:390px"; document.body.appendChild(cv);
+    const cena = M.criar(cv, S.G, { forcar: true, manual: true, razao: .6, movimento: () => true, desenhaSenha() {}, desenhaPainel() {}, vidrados: () => Array(42).fill(null), lento() {} });
+    cena.luz(S.luzDe(new Date("2026-12-22T17:06:00"))); cena.entrar(); const t = document.createElement("canvas"), x = t.getContext("2d"); t.width = cv.width; t.height = cv.height;
+    return [.9, .6, .6, .7, 1.2].map(dt => { cena.passo(dt); x.drawImage(cv, 0, 0); const q = x.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 0; i < q.length; i += 4) if (Math.min(q[i], q[i + 1], q[i + 2]) > 235) n++; return n / (q.length / 4); });
+  });
+  assert.ok(Math.max(...brancos) < .002, "brancos: " + brancos.map(n => (n * 100).toFixed(2) + " %").join(", ")); assert.deepEqual(erros, []); await c.close();
+});
