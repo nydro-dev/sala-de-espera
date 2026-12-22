@@ -143,6 +143,7 @@
   const cala = () => { if (calaMusica) { calaMusica(); calaMusica = null; } }, perto = () => caixa.classList.contains("perto");
   const epocaMudou = () => (natal.epoca(agora()) && !semFotos) !== G.natal;
   function legenda(t) { clearTimeout(legendaT); if (t) botoes.legenda.textContent = t; botoes.legenda.classList.toggle("ve", !!t); }
+  const diz = t => { legenda(t); legendaT = setTimeout(() => legenda(""), 6500); }; /* sem sair do sítio */
   function longe() { caixa.classList.remove("perto"); legenda(""); rotulos(); const f = depois; depois = null; setTimeout(f || assenta, 60); }
   function verPresepio() {
     if (perto()) { cala(); if (cena) cena.saiDoPresepio(); legenda(""); return; }
@@ -150,7 +151,7 @@
     cala(); calaMusica = natal.musica(); aproxima(false, natal.frase(agora()));
   }
   function aproxima(nascer, frase, fim) {
-    if (!cena || !cena.presepio(nascer, () => { longe(); if (fim) fim(); })) { legenda(frase); legendaT = setTimeout(() => legenda(""), 6500); return; }
+    if (!cena || !cena.presepio(nascer, () => { longe(); if (fim) fim(); }, () => legenda(""))) return diz(frase);
     caixa.classList.add("perto"); botoes.presepio.setAttribute("aria-label", "Voltar à sala"); clearTimeout(legendaT); legendaT = setTimeout(() => legenda(frase), nascer ? 3600 : 900);
   }
   /* O que já se viu esta época em 3D: o último dia mostrado e se o Menino já tinha chegado. Quem abre a sala
@@ -163,9 +164,9 @@
     const t = agora(), e = natal.estado(t), v = vistoNatal(t), pronto = () => { guardaNatal(t, e.n, e.menino); poeBotoes(); rotulos(); };
     /* A fotografia mostra logo o dia de hoje; só conta como visto o que se viu na sala em 3D. */
     if (!cena) { if (+caixa.dataset.natal !== e.n) { fotografia(); poeBotoes(); rotulos(); } return; }
-    if (!v || !motion()) { if (!v || v.n !== e.n || v.menino !== e.menino) pronto(); if (!cena.ocupada()) cena.estadoNatal(e); return; }
+    if (!v || !motion()) { if (!v || v.n !== e.n || v.menino !== e.menino) { pronto(); diz(natal.frase(t)); } if (!cena.ocupada()) cena.estadoNatal(e); return; }
     if ((v.n === e.n && v.menino === e.menino) || fimTirar || vistoSalta || cena.ocupada()) return;
-    const anda = () => { if (cena) cena.caminham(natal.estadoDe(v.n).reis, e.reis, pronto); };
+    const anda = () => { if (cena && cena.caminham(natal.estadoDe(v.n).reis, e.reis, pronto)) diz(natal.frase(t)); };
     if (e.menino && !v.menino) aproxima(true, natal.frase(t), () => { guardaNatal(t, v.n, true); setTimeout(anda, 400); }); else anda();
   }
 
@@ -173,7 +174,8 @@
   const modo = () => settings.sala3d || "auto";
   function podeIr() {
     if (modo() === "nao") return false; if (modo() === "sim") return true;
-    if (store.get("sala3dLenta", false) || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.connection && navigator.connection.saveData)) return false;
+    const lenta = store.get("sala3dLenta", false); /* "natal": só não aguentou a sala enfeitada; depois dos Reis volta a tentar */
+    if (lenta === true || (lenta && G.natal) || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.connection && navigator.connection.saveData)) return false;
     try { return !!window.WebGL2RenderingContext; } catch (e) { return false; }
   }
   /* Sem 3D não há voo: o azulejo aparece logo no sítio. */
@@ -190,7 +192,7 @@
       cv3.style.display = "block";
       c = M.criar(cv3, G, { forcar: modo() === "sim", natal: N, movimento: motion, poeira: innerWidth < LARGO ? 220 : 420, desenhaSenha: (x, w, h) => senha(x, w, h), desenhaPainel: (x, s) => pintaPainel(x, s), vidrados, assentou() { vistoSalta = null; },
         hora: () => { const t = new Date(agora()); if (!motion()) t.setSeconds(0, 0); return t; },
-        lento: () => { if (modo() !== "sim") store.set("sala3dLenta", true); parar3d(); }, perdeu: parar3d });
+        lento: () => { if (modo() !== "sim") store.set("sala3dLenta", G.natal ? "natal" : true); parar3d(); }, perdeu: parar3d });
       if (N) { const v = vistoNatal(agora()), e = natal.estado(agora()); c.estadoNatal(motion() && v ? { menino: e.menino && v.menino, reis: natal.estadoDe(v.n).reis } : e); }
       c.luz(luz); c.desenhaPainel(); await c.prepara();
       if (modo() === "nao") { c.fechar(); throw 0; }

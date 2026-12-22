@@ -363,8 +363,8 @@ uniform sampler2D uPainel,uVidro,uRefl;uniform mat4 uReflM;vec3 gN;float gG;
     vida(v) { if (v === viva) return; viva = v; if (v) { ultimo = 0; sossego = 0; pede(); } },
     passaComboio() { if (trem < 0 && !anim && !entra) { trem = 0; pede(); } },
     entrar(s) { sossego = 0; entra = { t: 0, ms: s || 5.5, k: 0 }; uC.preto.value = 1; if (EN) EN.liga(1.5); pede(); },
-    /* Natal (js/natal3d.js). "nascer" mostra o Menino a chegar à manjedoura. */
-    presepio(nascer, fim) { if (!EN || anim || entra || !op.movimento()) return false; zoom = { k: 0 }; EN.filme.comeca(zoom, nascer); anim = { t: 0, ms: EN.filme.dura, quieto: !nascer, presepio: true, f: t => EN.filme.passo(t, zoom), fim }; pede(); return true; },
+    /* Natal (js/natal3d.js). "nascer" mostra o Menino a chegar à manjedoura; "volta" avisa que a câmara começou a recuar. */
+    presepio(nascer, fim, volta) { if (!EN || anim || entra || !op.movimento()) return false; zoom = { k: 0 }; EN.filme.comeca(zoom, nascer); anim = { t: 0, ms: EN.filme.dura, quieto: !nascer, presepio: true, f(t) { EN.filme.passo(t, zoom); if (volta && t >= EN.filme.saida) { volta(); volta = null; } }, fim }; pede(); return true; },
     ocupada: () => !!(anim || entra),
     saiDoPresepio() { if (anim && anim.presepio) { anim.ms = EN.filme.sai(anim.t); pede(); } },
     estadoNatal(e) { if (EN) { EN.estado(e); renderer.shadowMap.needsUpdate = true; pede(); } },
