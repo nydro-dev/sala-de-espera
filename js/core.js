@@ -96,6 +96,9 @@
     open() { tone(420, 0, .07, "sine", .06, 560); },
     line() { [523, 659, 784].forEach((f, i) => tone(f, i * .07, .16, "triangle", .07)); },
     win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .1, .22, "triangle", .08)); },
+    /* Máquina das senhas (roquete do papel) e azulejo a assentar. */
+    senha() { tone(300, 0, .07, "square", .04, 180); for (let i = 0; i < 9; i++) tone(1500 + (i % 2) * 260, .16 + i * .075, .022, "square", .022); tone(900, .9, .12, "triangle", .06, 1250); },
+    azulejo() { noise(.09, .5); tone(240, 0, .12, "sine", .16, 120); tone(2100, .012, .16, "sine", .035); },
     boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); }
   };
   /* O Safari do iPhone não tem navigator.vibrate. Em troca, o interruptor nativo (input type="checkbox" switch)
@@ -889,6 +892,11 @@
     const fAnim = el("div", { class: "field col" }, '<span class="lbl">Animações<small>"Automáticas" segue a opção de reduzir movimento do sistema.</small></span>');
     fAnim.appendChild(ui.seg([{ id: "auto", label: "Automáticas" }, { id: "always", label: "Sempre" }, { id: "reduced", label: "Reduzidas" }], settings.anim, v => setSetting("anim", v), "Animações"));
     box.appendChild(fAnim);
+    if (Sala.sala) {
+      const f3 = el("div", { class: "field col" }, '<span class="lbl">Sala em 3D<small>"Automática" usa uma imagem parada nos aparelhos mais lentos.</small></span>');
+      f3.appendChild(ui.seg([{ id: "auto", label: "Automática" }, { id: "sim", label: "Ligada" }, { id: "nao", label: "Desligada" }], settings.sala3d || "auto", v => Sala.sala.mudaModo(v), "Sala em 3D"));
+      box.appendChild(f3);
+    }
     const sw = (key, label, small) => {
       const f = el("div", { class: "field" }, '<div><span class="lbl" id="lbl-' + key + '">' + label + '</span>' + (small ? "<small>" + small + "</small>" : "") + "</div>");
       const b = el("button", { class: "switch", role: "switch", "aria-checked": String(!!settings[key]), "aria-labelledby": "lbl-" + key });

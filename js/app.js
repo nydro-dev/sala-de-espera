@@ -28,13 +28,22 @@
     if (g.dailyPlaying && g.dailyPlaying()) return { done: false, text: "A meio", cls: "blue" };
     return { done: false, text: "Por jogar", cls: "yellow" };
   }
-  function drawDaily() {
-    const box = $("m-daily"); box.innerHTML = "";
+  /* A senha: antes de a tirar, só o convite; depois, o talão com os quatro jogos. "nova" = acabou de sair da máquina. */
+  function drawDaily(nova) {
+    const box = $("m-daily"); box.innerHTML = ""; box.className = "daily" + (nova ? " sai" : "");
     const list = daily.GAMES.map(gameById).filter(g => g && g.ready && g.daily);
     if (!list.length) { box.hidden = true; return; }
     box.hidden = false;
     const states = list.map(dailyState), done = states.filter(s => s.done).length;
-    const head = el("div", { class: "daily-head" }, '<span class="ico" aria-hidden="true">' + ui.ICON.cal + '</span><div><h2>Desafio do dia</h2><p>' + esc(daily.long().replace(/^./, c => c.toUpperCase())) + ". " + (done === list.length ? "Feito. Volta amanhã." : "Igual para todos; só a primeira tentativa conta.") + "</p></div>");
+    if (!nova && Sala.sala) Sala.sala.mostrar(list.length - done);
+    if (Sala.sala && !Sala.sala.tirada() && !states.some(s => s.done || s.cls === "blue")) {
+      box.classList.add("por-tirar");
+      box.innerHTML = "<div><h2>Desafio do dia</h2><p>Quatro jogos, iguais para toda a gente. Cada um pinta uma parte do azulejo de hoje.</p></div>";
+      const t = el("button", { class: "btn primary", type: "button" }, "Tirar senha");
+      t.onclick = () => { t.disabled = true; Sala.sala.tirar(); };
+      box.appendChild(t); return;
+    }
+    const head = el("div", { class: "daily-head" }, '<span class="dn" aria-label="Senha ' + Sala.sala.numero() + '">' + Sala.sala.numero() + '</span><div><h2>Desafio do dia</h2><p>' + esc(daily.long().replace(/^./, c => c.toUpperCase())) + ". " + (done === list.length ? "Feito. Volta amanhã." : "Igual para todos; só a primeira tentativa conta.") + "</p></div>");
     if (done) {
       const b = el("button", { class: "btn", type: "button", "aria-label": "Partilhar o desafio do dia" }, ui.ICON.share + "<span>Partilhar</span>");
       b.onclick = () => shareDay(list, states);
@@ -49,7 +58,9 @@
       row.appendChild(b);
     });
     box.append(head, row);
+    if (nova) { const f = row.querySelector(".dg"); if (f) f.focus({ preventScroll: true }); }
   }
+  Sala.redesenhaDesafio = drawDaily;
   function shareDay(list, states) {
     const ds = daily.today();
     let total = 0;
@@ -150,7 +161,7 @@
     }
     if (!g || g.rankAs !== "casino") casinoOk = null;
     if (g && g.ready) {
-      $("v-menu").hidden = true; $("v-game").hidden = false;
+      $("v-menu").hidden = true; $("v-game").hidden = false; if (Sala.sala) Sala.sala.esconder();
       const t = duelData ? "Duelo · " + g.name : isDaily ? (g.dailyTitle || g.name + " do dia") : g.name;
       $("g-title").textContent = t; document.title = t + " · Sala de Espera";
       $("g-rank").hidden = !!g.noRank; /* jogos sem ranking (Pastel de Nata) */
