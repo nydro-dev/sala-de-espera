@@ -88,20 +88,26 @@
     const x = cv.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0);
     const c = size / 2, R = c - 2;
     x.clearRect(0, 0, size, size);
-    x.beginPath(); x.arc(c, c, R, 0, 7); x.fillStyle = "#E0A526"; x.fill();
+    const disco = (raio, cor) => { x.beginPath(); x.arc(c, c, raio, 0, 7); x.fillStyle = cor; x.fill(); };
+    const volta = (r0, r1, ...cores) => { const g = x.createRadialGradient(c, c, r0, c, c, r1); cores.forEach((k, i) => g.addColorStop(i / (cores.length - 1), k)); return g; };
+    disco(R, volta(R * .93, R, "#7d4f0e", "#ffe39a", "#b57d1c", "#6e430a"));
     ORDER.forEach((n, k) => {
       const a0 = -Math.PI / 2 + k * SEG - SEG / 2;
       x.beginPath(); x.moveTo(c, c); x.arc(c, c, R - 6, a0, a0 + SEG); x.closePath();
       x.fillStyle = { red: "#C0262D", black: "#14213D", green: "#0B6E4F" }[colorOf(n)]; x.fill();
-      x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 1; x.stroke();
       x.save(); x.translate(c, c); x.rotate(a0 + SEG / 2 + Math.PI / 2);
-      x.fillStyle = "#fff"; x.font = "700 " + Math.round(size * .042) + "px Roboto, system-ui, sans-serif"; x.textAlign = "center";
+      x.fillStyle = "#fff"; x.font = "700 " + Math.round(size * .042) + "px Jost, system-ui, sans-serif"; x.textAlign = "center";
       x.fillText(String(n), 0, -(R - 6) + size * .06); x.restore();
     });
-    x.beginPath(); x.arc(c, c, R * .62, 0, 7); x.fillStyle = "#0B6E4F"; x.fill();
-    x.beginPath(); x.arc(c, c, R * .55, 0, 7); x.fillStyle = "#1E4FA3"; x.fill();
-    x.beginPath(); x.arc(c, c, R * .16, 0, 7); x.fillStyle = "#E0A526"; x.fill();
-    for (let i = 0; i < 8; i++) { x.save(); x.translate(c, c); x.rotate(i * Math.PI / 4); x.fillStyle = "#14213D"; x.fillRect(-2, -R * .5, 4, R * .34); x.restore(); }
+    /* As casas onde a bola cai ficam mais fundas, separadas por travessas de latão. */
+    x.beginPath(); x.arc(c, c, R * .81, 0, 7); x.arc(c, c, R * .6, 0, 7, true); x.fillStyle = volta(R * .6, R * .81, "rgba(0,0,0,.55)", "rgba(0,0,0,.18)", "rgba(0,0,0,.42)"); x.fill();
+    x.strokeStyle = "#d9a441"; x.lineWidth = Math.max(1, size * .005); ORDER.forEach((_, k) => { const a = -Math.PI / 2 + (k + .5) * SEG; x.beginPath(); x.moveTo(c + Math.cos(a) * R * .6, c + Math.sin(a) * R * .6); x.lineTo(c + Math.cos(a) * (R - 6), c + Math.sin(a) * (R - 6)); x.stroke(); });
+    x.beginPath(); x.arc(c, c, R * .81, 0, 7); x.stroke();
+    /* O cone de madeira torneada, com o eixo e os quatro braços em latão. */
+    disco(R * .62, volta(R * .58, R * .62, "#8a5a12", "#ffdf8a", "#8a5a12")); disco(R * .585, volta(0, R * .585, "#b06a35", "#8d4c22", "#a55f2e", "#6b3516", "#4a210c"));
+    x.strokeStyle = "rgba(40,15,4,.28)"; x.lineWidth = 1; [.2, .29, .37, .44, .5, .55].forEach(f => { x.beginPath(); x.arc(c, c, R * f, 0, 7); x.stroke(); });
+    for (let i = 0; i < 4; i++) { x.save(); x.translate(c, c); x.rotate(i * Math.PI / 2); const g = x.createLinearGradient(-R * .03, 0, R * .03, 0); g.addColorStop(0, "#7d4f0e"); g.addColorStop(.45, "#ffe39a"); g.addColorStop(1, "#8a5a12"); x.fillStyle = g; x.fillRect(-R * .025, -R * .36, R * .05, R * .3); x.translate(0, -R * .37); x.beginPath(); x.arc(0, 0, R * .05, 0, 7); x.fill(); x.restore(); }
+    disco(R * .15, volta(0, R * .15, "#fff3c4", "#e9ae2b", "#a8700f", "#6e430a")); disco(R * .06, volta(0, R * .06, "#fffbe6", "#e0a526"));
   }
   function setAngle(a) { const cv = document.getElementById("rl-cv"); if (cv) cv.style.transform = "rotate(" + a + "rad)"; }
   /* Bola: ângulo no ecrã (−π/2 é o topo) e raio em fração do raio da roda. */
@@ -117,7 +123,7 @@
   /* Onde a bola fica parada (nas versões antigas a roda parava com o número no topo). */
   const restAngle = () => S.ballRel != null ? S.angle + S.ballRel : TOP;
   function animate(n, done) {
-    /* A roda pára num sítio ao acaso: o número só se sabe quando a bola assenta na casa. */
+    /* A roda para num sítio ao acaso: o número só se sabe quando a bola assenta na casa. */
     const from = S.angle % (2 * Math.PI);
     const to = from - 2 * Math.PI * (4 + Math.random()) - Math.random() * 2 * Math.PI;
     const rel = pocketOf(n);
@@ -258,7 +264,7 @@
     lastDiff: () => "banca",
     meta() {
       if (!S) load();
-      const out = [{ text: "Saldo " + fmtNum(C.balance) + " fichas", cls: "blue" }];
+      const out = [{ text: "Saldo " + fmtNum(C.balance) + " fichas", cls: C.rounds ? "blue" : "" }];
       if (S.history.length) out.push({ text: "Último: " + S.history[0] });
       return out;
     },

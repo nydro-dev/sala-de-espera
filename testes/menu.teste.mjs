@@ -9,7 +9,7 @@ for (const largura of [375, 1280]) for (const tema of ["light", "dark"]) test(`m
   const { p, c, erros } = await pagina(A.b, A.url, { largura, tema });
   assert.ok(await transborda(p) <= 0, "o menu passa da largura do ecrã");
   const jogos = await p.evaluate(() => Sala.games.filter(g => g.ready).map(g => ({ id: g.id, casino: g.rankAs === "casino" })));
-  assert.ok(jogos.length >= 9);
+  assert.ok(jogos.length >= 10);
   for (const g of jogos) {
     await p.evaluate(id => { localStorage.setItem("sde:seenHelp:" + id, "true"); location.hash = "#/" + id; }, g.id);
     if (g.casino) await p.getByRole("button", { name: /18 anos ou mais · Entrar/ }).click();

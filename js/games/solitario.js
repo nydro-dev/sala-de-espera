@@ -231,7 +231,7 @@
   }
   function layout() {
     const b = els && els.board; if (!b) return;
-    const W = b.clientWidth, gap = Math.max(4, Math.round(W * .014)), cw = (W - gap * 8) / 7, ch = cw * 1.4;
+    const W = b.clientWidth, gap = Math.max(4, Math.round(W * .013)), cw = (W - gap * 8) / 7, ch = cw * 1.4;
     const wide = innerWidth >= 900;
     const y0 = gap + ch + Math.max(10, gap * 2.5);
     const maxH = Math.max(y0 + ch * 3.6, innerHeight - (wide ? 120 : 175));

@@ -1,7 +1,7 @@
 /* Sala de Espera — menu, navegação entre ecrãs, relógio comum e arranque. */
 (function () {
   "use strict";
-  const { $, el, esc, fmtNum, fmtTime, store, settings, ranking, modal, sound, toast, games, gameById, daily, ui } = Sala;
+  const { $, el, esc, fmtNum, fmtTime, store, settings, ranking, modal, sound, motion, games, gameById, daily, ui } = Sala;
 
   /* ---------- Migração da versão anterior (ficheiro único) ---------- */
   if (!store.get("migrated", false)) {
@@ -16,9 +16,6 @@
     } catch (e) {}
     store.set("migrated", true);
   }
-
-  /* ---------- Jogos que vêm a seguir ---------- */
-  const SOON = []; /* jogos por fazer: { name, desc, art } */
 
   /* ---------- Desafio do dia (topo do menu) ---------- */
   const SHORT = { palavras: "🔤", sudoku: "🔢", minas: "💣", soli: "🃏" };
@@ -53,7 +50,7 @@
     list.forEach((g, k) => {
       const s = states[k];
       const b = el("button", { class: "dg" + (s.done ? " done" : ""), type: "button", "aria-label": g.name + " do dia, " + s.text });
-      b.innerHTML = '<span class="art">' + g.art + '</span><span class="dg-txt"><b>' + esc(g.name) + '</b><span class="chip ' + s.cls + '">' + esc(s.text) + "</span></span>";
+      b.innerHTML = '<span class="art">' + Sala.miniCartaz(g.id) + '</span><span class="dg-txt"><b>' + esc(g.name) + '</b><span class="chip ' + s.cls + '">' + esc(s.text) + "</span></span>";
       b.onclick = () => { sound.tap(); go(g.id + "/dia"); };
       row.appendChild(b);
     });
@@ -73,41 +70,64 @@
   }
 
   /* ---------- Menu ----------
-     Secções com cartões quadrados (2 colunas no telemóvel). Jogos que não estejam
-     em nenhuma secção vão para "Outros", para nunca desaparecerem do menu. */
-  const SECTIONS = [
-    { id: "puz", label: "Puzzles", ids: ["sudoku", "minas", "palavras", "soli"] },
-    { id: "arc", label: "Arcada", ids: ["dobra", "cobra", "nata"] },
-    { id: "cas", label: "Casino", ids: ["blackjack", "roleta"] }
-  ];
-  function tile(g, sec, soon) {
-    const art = (Sala.menuArt && Sala.menuArt[g.id]) ? Sala.menuArt[g.id]() : '<span class="mn-small">' + g.art + "</span>";
-    const meta = soon ? [{ text: "Em breve", cls: "yellow" }] : (g.meta ? g.meta() : []);
-    const chip = meta[0] ? '<span class="chip mn-chip ' + (meta[0].cls || "") + '">' + esc(meta[0].text) + "</span>" : "";
-    const b = el("button", { class: "mn-tile mn-" + sec, type: "button", "aria-label": g.name + (meta.length ? ", " + meta.map(m => m.text).join(", ") : "") });
-    if (soon) b.disabled = true;
-    b.innerHTML = '<span class="mn-art">' + art + "</span>" + chip + '<span class="mn-txt"><b>' + esc(g.name) + '</b><span class="mn-desc">' + esc(g.desc) + "</span></span>";
-    if (!soon) b.onclick = () => { sound.tap(); go(g.id); };
+     Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
+     para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
+  const ORDEM = ["sudoku", "sueca", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const TEMPOS = [1, 5, 15];
+  let tempo = 0;
+  const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);
+  const lugar = g => { const k = ORDEM.indexOf(g.id); return k < 0 ? ORDEM.length : k; };
+  /* Selo "Novo" até se abrir o jogo pela primeira vez. */
+  const novo = g => !!(Sala.cartazes[g.id] || {}).novo && !store.get("vistos", {})[g.id];
+  function duracao(g) {
+    const t = (Sala.cartazes[g.id] || {}).tempo; if (!t) return "";
+    return t.length > 1 ? t[0] + " a " + t[t.length - 1] + " min" : "Cerca de " + t[0] + " min";
+  }
+  function tile(g) {
+    const c = Sala.cartazes[g.id], meta = g.meta ? g.meta() : [], nota = meta.find(m => !m.cls), chip = meta.find(m => m.cls), n = novo(g);
+    const b = el("button", { class: "mn-tile", type: "button", "data-g": g.id, "aria-label": g.name + (n ? ", jogo novo" : "") + (meta.length ? ", " + meta.map(m => m.text).join(", ") : "") + ", " + duracao(g).toLowerCase() });
+    b.innerHTML = '<span class="mn-cartaz">' + (c ? '<svg viewBox="0 0 300 400" aria-hidden="true" focusable="false">' + c.d() + "</svg>" : g.art) + (chip ? '<span class="mn-chip">' + esc(chip.text) + "</span>" : "") + (n ? '<span class="mn-novo">Novo</span>' : "") + "</span>" +
+      '<span class="mn-nota">' + esc(nota ? nota.text : duracao(g)) + "</span>";
+    b.onclick = () => { sound.loica(); abre(b.querySelector(".mn-cartaz"), g.id); };
     return b;
+  }
+  /* Do cartaz para o jogo: o cartaz cresce até ser o ecrã. Onde o browser não sabe fazer isto, muda logo. */
+  function abre(cartaz, id) {
+    if (!motion() || !document.startViewTransition) return go(id);
+    const jogo = $("v-game"), nome = (e, n) => { e.style.viewTransitionName = n; };
+    nome(cartaz, "jogo");
+    const t = document.startViewTransition(() => new Promise(r => {
+      addEventListener("hashchange", () => { if (!jogo.hidden) { nome(cartaz, ""); nome(jogo, "jogo"); } r(); }, { once: true }); setTimeout(r, 600); go(id);
+    }));
+    const fim = () => { nome(cartaz, ""); nome(jogo, ""); };
+    t.ready.catch(() => {}); t.finished.then(fim, fim);
   }
   function drawMenu() {
     drawDaily();
     const box = $("m-cards"); box.innerHTML = "";
-    const ready = games.filter(g => g.ready), used = new Set();
-    const secs = SECTIONS.map(s => ({ ...s, list: s.ids.map(gameById).filter(g => g && g.ready) }));
-    secs.forEach(s => s.list.forEach(g => used.add(g.id)));
-    const rest = ready.filter(g => !used.has(g.id));
-    if (rest.length || SOON.length) secs.push({ id: "out", label: "Outros", list: rest, soon: SOON });
-    secs.forEach(s => {
-      if (!s.list.length && !(s.soon && s.soon.length)) return;
-      const sec = el("section", { class: "mn-shelf mn-shelf-" + s.id, "aria-labelledby": "mn-h-" + s.id });
-      sec.appendChild(el("h2", { class: "mn-shelf-title", id: "mn-h-" + s.id }, esc(s.label)));
-      const grid = el("div", { class: "mn-tiles" });
-      s.list.forEach(g => grid.appendChild(tile(g, s.id)));
-      (s.soon || []).forEach(g => grid.appendChild(tile(g, s.id, true)));
-      sec.appendChild(grid); box.appendChild(sec);
+    games.filter(g => g.ready).sort((a, b) => lugar(a) - lugar(b)).forEach(g => box.appendChild(tile(g)));
+    arruma();
+  }
+  /* Põe à frente os que cabem no tempo escolhido; cada cartaz desliza para o sítio novo. */
+  function arruma() {
+    const box = $("m-cards"), l = [...box.children], antes = new Map(l.map(b => [b, b.getBoundingClientRect()]));
+    l.sort((a, b) => { const x = gameById(a.dataset.g), y = gameById(b.dataset.g); return cabe(y) - cabe(x) || lugar(x) - lugar(y); })
+      .forEach(b => { b.classList.toggle("fora", !cabe(gameById(b.dataset.g))); box.appendChild(b); });
+    if (!motion() || !box.animate) return;
+    l.forEach(b => {
+      const a = antes.get(b), d = b.getBoundingClientRect(), x = a.left - d.left, y = a.top - d.top;
+      if (x || y) b.animate([{ transform: "translate(" + x + "px," + y + "px)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)" });
     });
   }
+  (function escolheTempo() {
+    const s = el("div", { class: "seg", id: "m-tempo", role: "group", "aria-labelledby": "m-tempo-h" });
+    TEMPOS.forEach(n => {
+      const b = el("button", { type: "button", "aria-pressed": "false" }, n + " min");
+      b.onclick = () => { tempo = tempo === n ? 0 : n; sound.loica(); [...s.children].forEach((x, k) => x.setAttribute("aria-pressed", String(TEMPOS[k] === tempo))); arruma(); };
+      s.appendChild(b);
+    });
+    $("m-tempo-h").after(s);
+  })();
 
   /* ---------- Navegação (#/sudoku, #/minas) ---------- */
   let active = null, fromMenu = false, passOk = false, casinoOk = null;
@@ -165,8 +185,10 @@
       const t = duelData ? "Duelo · " + g.name : isDaily ? (g.dailyTitle || g.name + " do dia") : g.name;
       $("g-title").textContent = t; document.title = t + " · Sala de Espera";
       $("g-rank").hidden = !!g.noRank; /* jogos sem ranking (Pastel de Nata) */
+      $("v-game").dataset.g = g.id; /* cada jogo tem o seu material (css) */
+      if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       active = g; g.mount(body, { daily: !!isDaily, duel: duelData });
-      if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showHelp(g.id), 250); }
+      if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
       drawMenu();

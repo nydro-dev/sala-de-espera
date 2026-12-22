@@ -217,7 +217,7 @@
     document.getElementById("m-grid").style.setProperty("--cs", cs + "px");
     const sc = els.board.querySelector(".mscroll");
     sc.classList.toggle("zoomed", zoom);
-    sc.style.maxHeight = zoom ? Math.max(300, innerHeight - 340) + "px" : ""; /* deixa à vista os botões Abrir e Bandeira */
+    sc.style.maxHeight = zoom ? Math.max(300, ui.sobra(sc)) + "px" : "";
     const b = document.getElementById("m-zoom");
     if (b) {
       b.hidden = !small;
@@ -436,7 +436,7 @@
   Sala.registerGame({
     id: "minas", name: "Minas", ready: true, diffs: DIFFS,
     desc: "Lógica e números para limpar o campo sem rebentar nada.",
-    art: '<svg viewBox="0 0 36 36"><rect x="2" y="2" width="32" height="32" rx="6" fill="var(--cover)"/><rect x="2" y="18" width="16" height="16" rx="0" fill="var(--open)"/><path d="M8 3v13M3 9.5h11M4.5 5l7 7M11.5 5l-7 7" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" transform="translate(16 0)"/><circle cx="24" cy="9.5" r="3.6" fill="var(--ink)"/><path d="M7 21.5v9" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><path d="M7.6 22h6l-1.6 2.2 1.6 2.3h-6z" fill="var(--yellow)" stroke="var(--ink)" stroke-width=".9"/><text x="27" y="31" font-size="11" font-weight="900" text-anchor="middle" fill="var(--blue-ink)" font-family="Roboto,sans-serif">3</text></svg>',
+    art: '<svg viewBox="0 0 36 36"><rect x="2" y="2" width="32" height="32" rx="6" fill="var(--cover)"/><rect x="2" y="18" width="16" height="16" rx="0" fill="var(--open)"/><path d="M8 3v13M3 9.5h11M4.5 5l7 7M11.5 5l-7 7" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" transform="translate(16 0)"/><circle cx="24" cy="9.5" r="3.6" fill="var(--ink)"/><path d="M7 21.5v9" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><path d="M7.6 22h6l-1.6 2.2 1.6 2.3h-6z" fill="var(--yellow)" stroke="var(--ink)" stroke-width=".9"/><text x="27" y="31" font-size="11" font-weight="900" text-anchor="middle" fill="var(--blue-ink)" font-family="Jost,sans-serif">3</text></svg>',
     lastDiff,
     daily: true, dailyLost: "Rebentou",
     duel: true, duelTime: true,

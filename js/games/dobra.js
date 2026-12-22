@@ -200,7 +200,7 @@
     statsKind: "score",
     id: "dobra", name: "Dobra", ready: true, diffs: DIFFS.map(d => ({ id: d.id, label: d.label })),
     desc: "Juntar peças iguais, que dobram de valor, até ao tabuleiro encher.",
-    art: '<svg viewBox="0 0 36 36"><rect x="2" y="2" width="15" height="15" rx="3" fill="var(--blue)"/><rect x="19" y="2" width="15" height="15" rx="3" fill="var(--yellow)"/><rect x="2" y="19" width="15" height="15" rx="3" fill="var(--cover)"/><rect x="19" y="19" width="15" height="15" rx="3" fill="var(--ink)"/><text x="26.5" y="30.5" font-size="9" font-weight="900" text-anchor="middle" fill="var(--yellow)" font-family="Roboto,sans-serif">×2</text></svg>',
+    art: '<svg viewBox="0 0 36 36"><rect x="2" y="2" width="15" height="15" rx="3" fill="var(--blue)"/><rect x="19" y="2" width="15" height="15" rx="3" fill="var(--yellow)"/><rect x="2" y="19" width="15" height="15" rx="3" fill="var(--cover)"/><rect x="19" y="19" width="15" height="15" rx="3" fill="var(--ink)"/><text x="26.5" y="30.5" font-size="9" font-weight="900" text-anchor="middle" fill="var(--yellow)" font-family="Jost,sans-serif">×2</text></svg>',
     lastDiff,
     duel: true,
     /* Código curto: tabuleiro, semente, pontos e maior peça (em potência de 2). O tempo não conta na Dobra. */

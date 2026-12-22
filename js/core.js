@@ -47,7 +47,7 @@
     if (settings.theme === "light" || settings.theme === "dark") root.dataset.theme = settings.theme;
     else delete root.dataset.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#F5F7FB";
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#E4EBF5";
   }
   darkMQ.addEventListener ? darkMQ.addEventListener("change", applyTheme) : darkMQ.addListener(applyTheme);
   applyTheme();
@@ -79,12 +79,12 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
   }
-  function noise(dur, vol) {
+  function noise(dur, vol, corte) {
     const a = audio(); if (!a) return;
     const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2);
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    f.type = "lowpass"; f.frequency.value = 900; g.gain.value = vol || 0.5;
+    f.type = "lowpass"; f.frequency.value = corte || 900; g.gain.value = vol || 0.5;
     s.buffer = buf; s.connect(f).connect(g).connect(a.destination); s.start();
   }
   const sound = {
@@ -99,6 +99,10 @@
     /* Máquina das senhas (roquete do papel) e azulejo a assentar. */
     senha() { tone(300, 0, .07, "square", .04, 180); for (let i = 0; i < 9; i++) tone(1500 + (i % 2) * 260, .16 + i * .075, .022, "square", .022); tone(900, .9, .12, "triangle", .06, 1250); },
     azulejo() { noise(.09, .5); tone(240, 0, .12, "sine", .16, 120); tone(2100, .012, .16, "sine", .035); },
+    /* Azulejo na mão, carta na mesa e a campainha do elétrico. */
+    loica() { noise(.03, .3, 3200); tone(1900, 0, .07, "sine", .04); },
+    carta(v) { noise(.07, v || .5, 1300); },
+    sino() { [1318, 2640, 3950].forEach((f, k) => { tone(f, 0, .45, "sine", .06 / (k + 1)); tone(f, .13, .6, "sine", .06 / (k + 1)); }); },
     boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); }
   };
   /* O Safari do iPhone não tem navigator.vibrate. Em troca, o interruptor nativo (input type="checkbox" switch)
@@ -275,6 +279,8 @@
 
   /* ---------- Componentes do ecrã de jogo ---------- */
   const ui = {
+    /* Altura que um tabuleiro pode ter para os botões que vêm a seguir ficarem à vista. */
+    sobra(e) { const v = $("v-game"), a = e.getBoundingClientRect(), b = $("g-controls").getBoundingClientRect(); return innerHeight - parseFloat(getComputedStyle(v).paddingBottom) - (a.top + scrollY) - Math.max(0, b.bottom - a.bottom); },
     stat(label, id, cls) { return '<div class="stat' + (cls ? " " + cls : "") + '"><small>' + esc(label) + '</small><b id="' + id + '">—</b></div>'; },
     seg(items, current, onPick, label) {
       const s = el("div", { class: "seg", role: "group", "aria-label": label || "" });
@@ -304,9 +310,9 @@
   /* ---------- Partilhar: texto e imagem nas cores da casa ---------- */
   /* d: { title, sub, big, unit, lines: [texto], grid: [[0 | 1 | 2]], text } */
   async function shareImage(d) {
-    try { if (document.fonts) await Promise.race([Promise.all([document.fonts.load("900 100px Roboto"), document.fonts.load("500 40px Roboto")]), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
+    try { if (document.fonts) await Promise.race([Promise.all([document.fonts.load("900 100px Jost"), document.fonts.load("500 40px Jost")]), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
     const W = 1080, H = 1080, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const x = c.getContext("2d"), F = (w, s) => w + " " + s + 'px Roboto, "Segoe UI", system-ui, sans-serif';
+    const x = c.getContext("2d"), F = (w, s) => w + " " + s + 'px Jost, "Segoe UI", system-ui, sans-serif';
     const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
     const fit = (txt, w, size, max) => { x.font = F(w, size); while (size > 24 && x.measureText(txt).width > max) { size -= 4; x.font = F(w, size); } return size; };
     x.fillStyle = "#14213D"; x.fillRect(0, 0, W, H);
@@ -634,7 +640,7 @@
     const mine = duel.mine(D.bid);
     if (!mine) return D;
     /* Já joguei este tabuleiro (ou fui eu que desafiei): mostra logo a comparação. */
-    /* (o código curto guarda o tempo até 4,5 h, e na Dobra e na Cobra nem o guarda, porque aí não conta) */
+    /* (o código curto guarda o tempo até 4,5 h, e na Dobra e no Elétrico nem o guarda, porque aí não conta) */
     const sameT = !g.duelTime || Math.min(mine.t || 0, 16383) === Math.min(D.t || 0, 16383);
     if (nameKey(D.n) === nameKey(settings.name) && mine.s === D.s && (mine.p || 0) === (D.p || 0) && sameT) {
       modal.open({ title: "Este desafio é teu", body: "<p>É o link que criaste. Manda-o a quem quiseres desafiar: quem o abrir joga o mesmo tabuleiro.</p>", actions: [{ label: "Fechar", primary: true }] });
@@ -794,7 +800,7 @@
   /* ---------- Janela de ranking e estatísticas ---------- */
   function showRanking(gameId, diff, highlightId, view) {
     /* Jogos que partilham ranking (o casino) aparecem uma só vez, com o nome do grupo. */
-    const ready = games.filter(x => !x.noRank && ((x.ready && !x.rankAs) || x.rankable));
+    const ready = games.filter(x => (!x.noRank || x.soStats) && ((x.ready && !x.rankAs) || x.rankable));
     const asked = gameById(gameId);
     if (asked && asked.rankAs) gameId = asked.rankAs;
     let g = gameById(gameId) || ready[0];
@@ -802,9 +808,11 @@
     const DIA = { id: "dia", label: "Do dia" }, ALL = { id: "*", label: "Todas" };
     const OL = Sala.online, olOk = x => !!(OL && OL.supports(x.id));
     /* No separador Online, só os modos que o servidor sabe confirmar (js/online.js). */
+    /* A Sueca não tem ranking: só aparece nas estatísticas. */
+    const lista = () => ready.filter(x => mode === "stats" || (!x.soStats && (mode !== "online" || olOk(x))));
     const olDiffs = () => { const m = OL ? OL.modes(g.id) : []; return g.diffs.filter(x => m.includes(x.id)).concat(m.includes("dia") && !g.diffs.some(x => x.id === "dia") ? [DIA] : []); };
     const diffsOf = () => mode === "online" ? olDiffs() : (mode === "stats" && g.diffs.length > 1 ? [ALL] : []).concat(g.diffs, g.daily && !g.diffs.some(x => x.id === "dia") ? [DIA] : []);
-    /* Jogos com modos (a Cobra: com ou sem paredes) guardam o ranking em "dificuldade + sufixo do modo". */
+    /* Jogos com modos (o Elétrico: com ou sem paredes) guardam o ranking em "dificuldade + sufixo do modo". */
     const split = k => {
       if (!g.rankModes || k === "dia" || k === "*") return [k, g.rankModes ? g.rankModes[0].id : null];
       const m = g.rankModes.find(x => x.suffix && k.endsWith(x.suffix)) || g.rankModes.find(x => !x.suffix) || g.rankModes[0];
@@ -817,7 +825,7 @@
     if (view === "online" && OL) mode = "online";
     const tabs = ui.seg([{ id: "rank", label: "Ranking" }].concat(OL ? [{ id: "online", label: "Online" }] : [], [{ id: "stats", label: "Estatísticas" }, { id: "rivals", label: "Rivais" }]), mode, id => {
       mode = id;
-      if (mode === "online" && !gameId && !olOk(g)) { g = ready.find(olOk) || g; mo = g.rankModes ? g.rankModes[0].id : null; }
+      if (!gameId && !lista().includes(g)) { g = lista()[0] || g; mo = g.rankModes ? g.rankModes[0].id : null; }
       if (mode !== "rivals" && !diffsOf().some(x => x.id === d)) d = (diffsOf()[0] || g.diffs[0]).id;
       draw();
     }, "Ver");
@@ -827,7 +835,7 @@
     const draw = () => {
       filters.innerHTML = "";
       if (mode === "rivals") { drawRivals(); return; }
-      if (!gameId) { const sg = ui.seg(ready.filter(x => mode !== "online" || olOk(x)).map(x => ({ id: x.id, label: x.name })), g.id, id => { g = gameById(id); if (!diffsOf().some(x => x.id === d)) d = g.diffs[0].id; mo = g.rankModes ? g.rankModes[0].id : null; draw(); }, "Jogo"); sg.classList.add("wrap"); filters.appendChild(sg); }
+      if (!gameId) { const sg = ui.seg(lista().map(x => ({ id: x.id, label: x.name })), g.id, id => { g = gameById(id); if (!diffsOf().some(x => x.id === d)) d = g.diffs[0].id; mo = g.rankModes ? g.rankModes[0].id : null; draw(); }, "Jogo"); sg.classList.add("wrap"); filters.appendChild(sg); }
       const ds = diffsOf();
       if (ds.length > 1) { const sd = ui.seg(ds, d, id => { d = id; draw(); }, "Dificuldade"); if (ds.length > 3) sd.classList.add("wrap"); filters.appendChild(sd); }
       if (g.rankModes && d !== "dia" && d !== "*" && mode !== "online") filters.appendChild(ui.seg(g.rankModes, mo, id => { mo = id; drawTable(); }, "Modo"));
@@ -883,6 +891,12 @@
     modal.open({ title: "Como jogar · " + g.name, body: html, className: "help", actions: [{ label: "Percebido", primary: true }] });
   }
 
+  /* A primeira vez num jogo: o cartaz, o objetivo e dois botões. As regras todas ficam a um toque. */
+  function showIntro(gameId) {
+    const g = gameById(gameId), obj = g && /<h4>Objetivo<\/h4>(<p>.*?<\/p>)/.exec(g.help()); if (!obj) return showHelp(gameId);
+    modal.open({ title: g.name, body: '<div class="in-cartaz">' + Sala.cartazInteiro(g.id) + "</div>" + obj[1], className: "help intro", actions: [{ label: "Ver as regras", onClick: () => { setTimeout(() => showHelp(gameId), 0); } }, { label: "Jogar", primary: true }] });
+  }
+
   /* ---------- Janela de definições ---------- */
   function showSettings() {
     const box = el("div");
@@ -933,5 +947,5 @@
     modal.open({ title: "Definições", body: box, onClose: () => setSetting("name", inp.value.trim().slice(0, 16)), actions: [{ label: "Fechar", primary: true }] });
   }
 
-  window.Sala = { duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, games, gameById, ui, finish, showRanking, showHelp, showSettings };
+  window.Sala = { duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, games, gameById, ui, finish, showRanking, showHelp, showIntro, showSettings };
 })();

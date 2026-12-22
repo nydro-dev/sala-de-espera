@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F5F7FB">
+<meta name="theme-color" content="#E4EBF5">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sala de Espera">
-<meta name="description" content="Sudoku, Minas, Palavras, Solitário, Dobra, Cobra, Pastel de Nata, Blackjack e Roleta para os intervalos, com desafio do dia, duelos por link, estatísticas e ranking local.">
+<meta name="description" content="Sudoku, Sueca, Elétrico, Palavras, Minas, Solitário, Dobra, Pastel de Nata, Blackjack e Roleta para os intervalos, com desafio do dia, duelos por link, estatísticas e ranking local.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>Sala de Espera</title>
-<link rel="preload" href="fonts/roboto-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sala.css">
 <script>
@@ -28,24 +28,25 @@
 
   <!-- Menu de entrada -->
   <main class="view menu" id="v-menu">
-    <header class="menu-head">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22" fill="#1E4FA3"/><path d="M29.0 14H71.0A15.0 15.0 0 0 0 86 29.0V71.0A15.0 15.0 0 0 0 71.0 86H29.0A15.0 15.0 0 0 0 14 71.0V29.0A15.0 15.0 0 0 0 29.0 14Z" fill="#F5F7FB"/><circle cx="50.0" cy="38.5" r="8.5" fill="#1E4FA3"/><circle cx="61.5" cy="50.0" r="8.5" fill="#1E4FA3"/><circle cx="50.0" cy="61.5" r="8.5" fill="#1E4FA3"/><circle cx="38.5" cy="50.0" r="8.5" fill="#1E4FA3"/><circle cx="50.0" cy="50.0" r="6.5" fill="#E0A526"/><path d="M33.0 28.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z" fill="#1E4FA3"/><path d="M67.0 28.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z" fill="#1E4FA3"/><path d="M33.0 62.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z" fill="#1E4FA3"/><path d="M67.0 62.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z" fill="#1E4FA3"/></svg>
-        <div>
-          <h1>Sala de Espera</h1>
-          <p class="sub">Jogos curtos para os intervalos</p>
+    <div class="mn-sala">
+      <section class="sl3" id="m-sala" aria-label="A sala"></section>
+      <header class="menu-head">
+        <h1>Sala de Espera</h1>
+        <div class="head-actions">
+          <button class="icon-btn" id="m-rank" aria-label="Ranking e estatísticas"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/></svg></button>
+          <button class="icon-btn" id="m-settings" aria-label="Definições"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         </div>
+      </header>
+    </div>
+    <div class="mn-parede">
+      <div class="mn-hoje">
+        <section class="daily" id="m-daily" aria-label="Desafio do dia" hidden></section>
+        <button class="duel-in-btn" id="m-duel-in" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span><span class="txt"><b>Duelo recebido</b><small>Escreve o código que te mandaram</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <div class="head-actions">
-        <button class="icon-btn" id="m-rank" aria-label="Ranking e estatísticas"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/></svg></button>
-        <button class="icon-btn" id="m-settings" aria-label="Definições"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      </div>
-    </header>
-    <section class="sl3" id="m-sala" aria-label="A sala"></section>
-    <section class="daily" id="m-daily" aria-label="Desafio do dia" hidden></section>
-    <button class="duel-in-btn" id="m-duel-in" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span><span class="txt"><b>Duelo recebido</b><small>Escreve o código que te mandaram</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    <div class="mn-shelves" id="m-cards"></div>
-    <footer class="menu-foot">Os jogos e o ranking ficam guardados só neste aparelho. <a href="privacidade.html">Privacidade</a></footer>
+      <div class="mn-tempo"><h2 id="m-tempo-h">Quanto tempo tens?</h2></div>
+      <div class="mn-cartazes" id="m-cards"></div>
+      <footer class="menu-foot">Os jogos e o ranking ficam guardados só neste aparelho. <a href="privacidade.html">Privacidade</a></footer>
+    </div>
   </main>
 
   <!-- Ecrã de jogo (estrutura comum a todos os jogos) -->
@@ -69,7 +70,7 @@
 <dialog id="modal" aria-labelledby="modal-title">
   <div class="modal-card">
     <header class="modal-head">
-      <h3 id="modal-title"></h3>
+      <h3 id="modal-title" tabindex="-1" autofocus></h3>
       <button class="icon-btn" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div class="modal-body" id="modal-body"></div>
@@ -87,10 +88,12 @@
 <script src="js/logic/solitario.js"></script>
 <script src="js/logic/palavras.js"></script>
 <script src="js/logic/nata.js"></script>
+<script src="js/logic/sueca.js"></script>
 <script src="js/core.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/online.js"></script>
 <script src="js/mudanca.js"></script>
+<script src="js/cartazes.js"></script>
 <script src="js/games/sudoku.js"></script>
 <script src="js/games/minas.js"></script>
 <script src="js/games/dobra.js"></script>
@@ -105,11 +108,11 @@
 <script src="js/games/palavras.js"></script>
 <script src="js/games/solitario.js"></script>
 <script src="js/games/cobra.js"></script>
+<script src="js/games/sueca.js"></script>
 <script src="js/games/nata.js"></script>
 <script src="js/games/casino.js"></script>
 <script src="js/games/blackjack.js"></script>
 <script src="js/games/roleta.js"></script>
-<script src="js/menu-art.js"></script>
 <script src="js/painel.js"></script>
 <script src="js/sala.js"></script>
 <script src="js/app.js"></script>

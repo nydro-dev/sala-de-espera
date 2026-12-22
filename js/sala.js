@@ -6,7 +6,11 @@
   const { $, el, esc, store, settings, setSetting, sound, vibrate, toast, motion, daily, painel } = Sala;
   /* Medidas em metros, iguais às de js/sala3d.js. "olho" é a câmara em repouso: mais larga nos ecrãs largos. */
   const G = {
-    olho(razao) { let l = Math.max(0, Math.min(1, (razao - 1) / .9)); l = l * l * (3 - 2 * l); const m = (a, b) => a + (b - a) * l; return { o: [m(1.12, 1.02), m(1.5, 1.42), m(2.95, 2.75)], a: [m(.21, .2), 1.5, 0], fov: m(43.5, 33.5) }; },
+    olho(razao) {
+      /* Mais alta do que larga (telemóvel): vê-se a mesma largura da sala e mais parede em cima e em baixo. */
+      if (razao < 1) return { o: [1.12, 1.5, 2.95], a: [.21, 1.5, 0], fov: Math.atan(Math.tan(43.5 * Math.PI / 360) / razao) * 360 / Math.PI };
+      let l = Math.max(0, Math.min(1, (razao - 1) / .9)); l = l * l * (3 - 2 * l); const m = (a, b) => a + (b - a) * l; return { o: [m(1.12, 1.02), m(1.5, 1.42), m(2.95, 2.75)], a: [m(.21, .2), 1.5, 0], fov: m(43.5, 33.5) };
+    },
     s: .15, painel: { x: -.525, y: 1.91 }, relogio: { x: .87, y: 2.06, r: .168 }, maquina: { x: .87, y: 1.33 }
   };
   const LARGO = 700; /* a partir desta largura de janela, a sala é panorâmica */
@@ -21,7 +25,7 @@
     return { alt, d: lim(alt, -6, 7), g: lim(alt, -7, 0) * (1 - lim(alt, 4, 20)), h: lim(alt, 0, 65), az: Math.max(-1, Math.min(1, h / 6)), fase: alt < -2 ? "noite" : alt < 9 ? "fim" : "dia" };
   }
 
-  const F = (w, s) => w + " " + s + 'px Roboto,"Segoe UI",sans-serif';
+  const F = (w, s) => w + " " + s + 'px Jost,"Segoe UI",sans-serif';
   const diaNum = () => SalaLogica.palavras.dayNumber(daily.today());
   const senhaDe = n => "A" + String(((n % 1000) + 1000) % 1000).padStart(3, "0"), numero = () => senhaDe(diaNum());
   /* Antes de se tirar a senha, a máquina mostra a de ontem. */
@@ -76,7 +80,7 @@
     const alvo = (b, x0, x1, y0, y1, z) => { const p = [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(q => proj(...q)), X = p.map(q => q.x), Y = p.map(q => q.y), l = Math.max(2, Math.min(...X)), t = Math.max(2, Math.min(...Y)), d = Math.min(caixa.clientWidth - 2, Math.max(...X)), e = Math.min(caixa.clientHeight - 2, Math.max(...Y)); b.style.cssText = "left:" + l.toFixed(1) + "px;top:" + t.toFixed(1) + "px;width:" + (d - l).toFixed(1) + "px;height:" + (e - t).toFixed(1) + "px"; return { l, t, d, e }; };
     alvo(botoes.painel, G.painel.x, G.painel.x + 7 * G.s, G.painel.y - 6 * G.s, G.painel.y, .03);
     const q = alvo(botoes.maquina, G.maquina.x - .2, G.maquina.x + .25, G.maquina.y - .38, G.maquina.y + .4, .2), w = botoes.dica.offsetWidth || 130, meio = (q.l + q.d) / 2, x = Math.max(8, Math.min(caixa.clientWidth - w - 8, meio - w / 2));
-    botoes.dica.style.left = x + "px"; botoes.dica.style.top = Math.min(caixa.clientHeight - 40, q.e + 6) + "px"; botoes.dica.style.setProperty("--bico", (meio - x) + "px");
+    botoes.dica.style.left = x + "px"; botoes.dica.style.top = Math.min(caixa.clientHeight - 56, q.e + 6) + "px"; botoes.dica.style.setProperty("--bico", (meio - x) + "px");
   }
   function rotulos() {
     botoes.maquina.setAttribute("aria-label", tirada() ? "A tua senha de hoje, " + numero() : "Tirar a senha de hoje"); botoes.dica.hidden = tirada();
@@ -131,7 +135,7 @@
   async function carrega3d() {
     if (cena || aCarregar || !podeIr()) return; aCarregar = true; let c = null;
     try {
-      const M = await import(new URL("js/sala3d.js", document.baseURI).href); try { await Promise.all([document.fonts.load("900 60px Roboto"), document.fonts.load("500 60px Roboto"), document.fonts.load("700 60px Roboto")]); } catch (e) {}
+      const M = await import(new URL("js/sala3d.js", document.baseURI).href); try { await Promise.all([document.fonts.load("900 60px Jost"), document.fonts.load("500 60px Jost"), document.fonts.load("700 60px Jost")]); } catch (e) {}
       cv3.style.display = "block";
       c = M.criar(cv3, G, { forcar: modo() === "sim", movimento: motion, poeira: innerWidth < LARGO ? 220 : 420, desenhaSenha: (x, w, h) => senha(x, w, h), desenhaPainel: (x, s) => pintaPainel(x, s), vidrados, assentou() { vistoSalta = null; },
         hora: () => { const t = new Date(agora()); if (!motion()) t.setSeconds(0, 0); return t; },
