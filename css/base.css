@@ -25,7 +25,7 @@
   --latao:linear-gradient(135deg,#f0cf8a,#a87425 35%,#e2b35a 60%,#7c5115);
   --shadow:0 1px 2px rgba(16,27,54,.10),0 10px 24px -8px rgba(16,27,54,.28);
   --font:Jost,Futura,"Century Gothic",system-ui,sans-serif;
-  --num:Cartaz,"Bodoni 72",Didot,Georgia,serif;
+  --num:Cartaz,"Bodoni 72",Didot,"Times New Roman",serif; /* Georgia não: os algarismos dela descem abaixo da linha */
   --r:20px; --r-sm:14px;
   color-scheme:light;
 }

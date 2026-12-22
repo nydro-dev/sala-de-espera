@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v26 → sala-v27).
-const VERSION = "sala-v26";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v27 → sala-v28).
+const VERSION = "sala-v27";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js", "js/logic/sueca.js",
@@ -15,11 +15,17 @@ const CORE = [
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
 ];
 
+// O alojamento encaminha index.html para "/" e privacidade.html para "privacidade", e o browser recusa abrir uma página
+// a partir de uma resposta encaminhada (a app não abria sem rede). Guarda-se uma cópia limpa, lida até ao fim logo que
+// chega: com respostas por ler, as ligações ficam ocupadas e as restantes nunca começam.
+const limpa = r => r.blob().then(b => new Response(b, { headers: { "Content-Type": r.headers.get("Content-Type") || b.type } }));
+const guardado = req => caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }));
+
 self.addEventListener("install", e => {
-  // "reload" evita apanhar cópias antigas da cache HTTP do browser.
+  // "reload" evita apanhar cópias antigas da cache HTTP do browser. Ou entra tudo, ou não entra nada.
   e.waitUntil(
-    caches.open(VERSION)
-      .then(c => c.addAll(CORE.map(u => new Request(u, { cache: "reload" }))))
+    Promise.all(CORE.map(u => fetch(new Request(u, { cache: "reload" })).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return limpa(r); })))
+      .then(rs => caches.open(VERSION).then(c => Promise.all(rs.map((r, i) => c.put(CORE[i], r)))))
       .then(() => self.skipWaiting())
   );
 });
@@ -44,15 +50,16 @@ self.addEventListener("fetch", e => {
   // O servidor (/api) nunca passa pela cache.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Página: rede primeiro (para receber atualizações), cópia guardada se estiver offline.
+  // Página: rede primeiro (para receber atualizações). Sem rede, ou com a rede parada há 4 segundos, abre a cópia guardada.
   if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req).then(res => {
-        // Só a página da app: privacidade.html e moderar.html não podem ficar no lugar dela.
-        if (res.ok && /\/(index\.html)?$/.test(url.pathname)) { const copy = res.clone(); caches.open(VERSION).then(c => c.put("index.html", copy)); }
-        return res;
-      }).catch(() => caches.match("index.html"))
-    );
+    const copia = () => guardado(req).then(r => r || guardado(url.pathname + ".html")).then(r => r || guardado("./"));
+    const rede = fetch(req).then(res => {
+      // Só a página da app: privacidade.html e moderar.html não podem ficar no lugar dela.
+      if (res.ok && /\/(index\.html)?$/.test(url.pathname)) { const nova = res.clone(); caches.open(VERSION).then(c => c.put("./", nova)); }
+      return res;
+    });
+    const espera = new Promise(ok => setTimeout(ok, 4000)).then(copia).then(r => r || rede);
+    e.respondWith(Promise.race([rede, espera]).catch(copia)); espera.catch(() => {});
     return;
   }
 

@@ -5,9 +5,9 @@ const servir = createRequire(import.meta.url)("../scripts/servir.js");
 
 export const HOJE = "2026-12-22";
 export async function arranca() {
-  const { url, fechar } = await servir();
+  const rede = await servir(), { url, fechar } = rede;
   const b = await chromium.launch(process.env.CHROME ? { channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] } : { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  return { url, b, fim: async () => { await b.close(); fechar(); } };
+  return { url, b, rede, fim: async () => { await b.close(); fechar(); } };
 }
 /* Página nova, com relógio certo, definições dadas e a lista de erros de JavaScript. */
 export async function pagina(b, url, o = {}) {
