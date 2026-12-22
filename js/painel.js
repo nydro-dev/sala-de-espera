@@ -103,7 +103,7 @@
     }
     if (hoje && n < 4) {
       c.strokeStyle = n ? OCRE : "#C98A10"; c.lineWidth = 5; c.strokeRect(-46, -46, 92, 92);
-      if (!n) { c.fillStyle = "#14213D"; c.font = '900 44px Roboto,"Segoe UI",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(+ds.slice(8)), 0, 3); }
+      if (!n) { c.fillStyle = "#14213D"; c.font = '900 44px Jost,"Segoe UI",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(+ds.slice(8)), 0, 3); }
     }
     c.restore();
   }
@@ -166,15 +166,15 @@
   }
   async function partilhar(a, m) {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350; const x = c.getContext("2d");
-    try { await Promise.race([document.fonts.load("900 60px Roboto"), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
+    try { await Promise.race([document.fonts.load("900 60px Jost"), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
     x.fillStyle = "#14213D"; x.fillRect(0, 0, 1080, 1350);
     const s = 138, px = (1080 - 7 * s) / 2, py = 236;
-    x.fillStyle = "#EEF2F8"; x.font = "900 76px Roboto,sans-serif"; x.fillText(nomeMes(a, m), px, 118);
-    x.fillStyle = "#A9B4C8"; x.font = "400 36px Roboto,sans-serif"; x.fillText(resumo(contas(a, m)), px, 178);
+    x.fillStyle = "#EEF2F8"; x.font = "900 76px Jost,sans-serif"; x.fillText(nomeMes(a, m), px, 118);
+    x.fillStyle = "#A9B4C8"; x.font = "400 36px Jost,sans-serif"; x.fillText(resumo(contas(a, m)), px, 178);
     x.fillStyle = OCRE; x.fillRect(px - 10, py - 10, 7 * s + 20, 6 * s + 20);
     painel(x, px, py, s, a, m);
-    x.fillStyle = "#EEF2F8"; x.font = "900 44px Roboto,sans-serif"; x.fillText("Sala de Espera", px, 1196);
-    x.fillStyle = "#8DB3F2"; x.font = "500 34px Roboto,sans-serif"; x.fillText(Sala.SITE.replace(/^https:\/\//, "").replace(/\/$/, ""), px, 1248);
+    x.fillStyle = "#EEF2F8"; x.font = "900 44px Jost,sans-serif"; x.fillText("Sala de Espera", px, 1196);
+    x.fillStyle = "#8DB3F2"; x.font = "500 34px Jost,sans-serif"; x.fillText(Sala.SITE.replace(/^https:\/\//, "").replace(/\/$/, ""), px, 1248);
     const blob = new Promise(r => { try { c.toBlob(r, "image/png"); } catch (e) { r(null); } });
     Sala.share({ title: "O meu painel", text: "O meu painel de azulejos de " + nomeMes(a, m).toLowerCase() + " na Sala de Espera. " + resumo(contas(a, m)) + "\n" + Sala.SITE }, blob);
   }

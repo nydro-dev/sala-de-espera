@@ -241,9 +241,9 @@
       cx.fillStyle = "#14213D"; cx.strokeStyle = "#E0A526"; cx.lineWidth = Math.max(2, size * .006);
       cx.beginPath(); if (cx.roundRect) cx.roundRect(px, py, pw, ph, pr); else cx.rect(px, py, pw, ph); cx.fill(); cx.stroke();
       cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.textBaseline = "middle";
-      cx.font = "900 " + Math.round(size * .075) + "px Roboto,system-ui,sans-serif";
+      cx.font = "900 " + Math.round(size * .075) + "px Jost,system-ui,sans-serif";
       cx.fillText(S.state === "pause" ? "Pausa" : "Pronta?", size / 2, py + ph * .38);
-      cx.font = "500 " + Math.round(size * .042) + "px Roboto,system-ui,sans-serif";
+      cx.font = "500 " + Math.round(size * .042) + "px Jost,system-ui,sans-serif";
       cx.fillStyle = "#D2DAE6";
       cx.fillText(S.state === "pause" ? sub.replace("começar", "continuar") : sub, size / 2, py + ph * .74);
     }

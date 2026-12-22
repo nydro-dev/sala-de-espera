@@ -262,7 +262,7 @@
     id: "blackjack", name: "Blackjack", ready: true, rankAs: "casino",
     diffs: [{ id: "banca", label: "Maior saldo" }],
     desc: "Chegar o mais perto possível de 21 sem passar, contra a banca.",
-    art: '<svg viewBox="0 0 36 36"><rect x="4" y="6" width="17" height="24" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" transform="rotate(-8 12 18)"/><rect x="15" y="6" width="17" height="24" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="23.5" y="22.5" font-size="11" font-weight="900" text-anchor="middle" fill="var(--blue-ink)" font-family="Roboto,sans-serif">21</text></svg>',
+    art: '<svg viewBox="0 0 36 36"><rect x="4" y="6" width="17" height="24" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" transform="rotate(-8 12 18)"/><rect x="15" y="6" width="17" height="24" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="23.5" y="22.5" font-size="11" font-weight="900" text-anchor="middle" fill="var(--blue-ink)" font-family="Jost,sans-serif">21</text></svg>',
     lastDiff: () => "banca",
     meta() {
       if (!S) load();

@@ -169,7 +169,7 @@ export function criar(canvas, G, op) {
   add(extrude(arco(.325, .66, .03), .15, .028, bom, 40), 0, .012, .105, mq);
   { const p = arco(.262, .56, 0), pl = add(extrude(p, .008, .003, esmalte(0x0C2C6E), 40), 0, .016, .183, mq); pl.castShadow = false;
     const aro = new T.TubeGeometry(new T.CatmullRomCurve3(arco(.266, .564, 0).getSpacedPoints(120).map(q => V3(q.x, q.y, 0)), true), 220, .0055, 8, true); add(new T.Mesh(aro, bom), 0, .016, .185, mq); }
-  { const c = tela(512, 300, (x, w) => { x.clearRect(0, 0, 512, 300); x.fillStyle = "#F4E9CF"; x.textAlign = "center"; x.font = "900 96px Roboto,sans-serif"; x.letterSpacing = "6px"; x.fillText("Senhas", w / 2 + 3, 150); x.letterSpacing = "0px"; x.font = "500 40px Roboto,sans-serif"; x.fillText("uma por dia", w / 2, 214); x.strokeStyle = "#E0A526"; x.lineWidth = 5; x.beginPath(); x.moveTo(96, 246); x.lineTo(416, 246); x.stroke(); x.fillStyle = "#E0A526"; x.beginPath(); x.moveTo(256, 232); x.lineTo(270, 246); x.lineTo(256, 260); x.lineTo(242, 246); x.fill(); });
+  { const c = tela(512, 300, (x, w) => { x.clearRect(0, 0, 512, 300); x.fillStyle = "#F4E9CF"; x.textAlign = "center"; x.font = "900 96px Jost,sans-serif"; x.letterSpacing = "6px"; x.fillText("Senhas", w / 2 + 3, 150); x.letterSpacing = "0px"; x.font = "500 40px Jost,sans-serif"; x.fillText("uma por dia", w / 2, 214); x.strokeStyle = "#E0A526"; x.lineWidth = 5; x.beginPath(); x.moveTo(96, 246); x.lineTo(416, 246); x.stroke(); x.fillStyle = "#E0A526"; x.beginPath(); x.moveTo(256, 232); x.lineTo(270, 246); x.lineTo(256, 260); x.lineTo(242, 246); x.fill(); });
     const t = new T.Mesh(new T.PlaneGeometry(.225, .132), new T.MeshPhysicalMaterial({ map: textura(c), transparent: true, roughness: .35, clearcoat: 1, clearcoatRoughness: .06 })); add(t, 0, .165, .1885, mq).castShadow = false; }
   /* Tambores com os algarismos, atrás de um vidro. */
   const tamb = [], tambC = [], RT = .066, LT = .0445, AT = .086, DT = .064;
@@ -177,7 +177,7 @@ export function criar(canvas, G, op) {
     const mold = new T.Shape(), q = (s, w, h, r) => { s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h); };
     q(mold, .112, .058, .018); const fu = new T.Path(); q(fu, .095, .041, .010); mold.holes.push(fu); add(extrude(mold, .034, .006, bom), 0, .035, .203, mq);
     for (let k = 0; k < 4; k++) {
-      const c = tela(128, 1280, (x, w) => { for (let i = 0; i < 10; i++) { x.fillStyle = "#F3EAD3"; x.fillRect(0, i * 128, w, 128); x.fillStyle = "rgba(60,40,20,.20)"; x.fillRect(0, i * 128, w, 2); x.save(); x.translate(w / 2, i * 128 + 64); x.fillStyle = k ? "#14213D" : "#1E4FA3"; x.font = "900 104px Roboto,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(k ? String(i) : "A", 0, 6); x.restore(); } });
+      const c = tela(128, 1280, (x, w) => { for (let i = 0; i < 10; i++) { x.fillStyle = "#F3EAD3"; x.fillRect(0, i * 128, w, 128); x.fillStyle = "rgba(60,40,20,.20)"; x.fillRect(0, i * 128, w, 2); x.save(); x.translate(w / 2, i * 128 + 64); x.fillStyle = k ? "#14213D" : "#1E4FA3"; x.font = "900 104px Jost,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(k ? String(i) : "A", 0, 6); x.restore(); } });
       const g = new T.PlaneGeometry(LT, AT, 1, 20), po = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < po.count; i++) { const y = po.getY(i); po.setZ(i, Math.sqrt(RT * RT - y * y) - RT); uv.setY(i, y / DT / 10); } g.computeVertexNormals();
       const t = textura(c); t.wrapT = T.RepeatWrapping; tambC.push(c); add(new T.Mesh(g, new T.MeshStandardMaterial({ map: t, roughness: .55 })), (k - 1.5) * .0465, .035, .2095, mq); tamb.push(t);
     } }
@@ -200,7 +200,7 @@ export function criar(canvas, G, op) {
   function mostrador(c, W) {
     c.translate(W / 2, W / 2); c.beginPath(); c.arc(0, 0, W * .497, 0, 7); c.fillStyle = "#F6F0E0"; c.fill(); c.strokeStyle = "#14213D"; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, W * .435, 0, 7); c.stroke(); c.beginPath(); c.arc(0, 0, W * .405, 0, 7); c.stroke();
     for (let k = 0; k < 60; k++) { c.save(); c.rotate(k * Math.PI / 30); c.fillStyle = "#14213D"; if (k % 5) c.fillRect(-1.5, -W * .435, 3, W * .03); else c.fillRect(-5, -W * .435, 10, W * .03); c.restore(); }
-    c.fillStyle = "#14213D"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 " + W * .098 + "px Roboto,sans-serif"; for (let k = 1; k <= 12; k++) { const a = k * Math.PI / 6; c.fillText(String(k), Math.sin(a) * W * .335, -Math.cos(a) * W * .335 + 4); }
+    c.fillStyle = "#14213D"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 " + W * .098 + "px Jost,sans-serif"; for (let k = 1; k <= 12; k++) { const a = k * Math.PI / 6; c.fillText(String(k), Math.sin(a) * W * .335, -Math.cos(a) * W * .335 + 4); }
     c.fillStyle = "#1E4FA3"; for (let k = 0; k < 4; k++) { c.save(); c.translate(0, -W * .17); c.rotate(k * Math.PI / 2); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(12, -16, 0, -34); c.quadraticCurveTo(-12, -16, 0, 0); c.fill(); c.restore(); } c.fillStyle = "#E0A526"; c.beginPath(); c.arc(0, -W * .17, 6, 0, 7); c.fill();
   }
   const rel = new T.Group(); add(rel, RX, RY, 0); const RR = .168;

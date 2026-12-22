@@ -3,7 +3,7 @@
    sempre escuro, por isso usa cores fixas. */
 (function () {
   "use strict";
-  const F = 'font-family="Roboto,system-ui,sans-serif" text-anchor="middle"';
+  const F = 'font-family="Jost,system-ui,sans-serif" text-anchor="middle"';
   const svg = body => '<svg viewBox="0 0 160 110" aria-hidden="true" focusable="false">' + body + "</svg>";
   const txt = (x, y, s, size, fill, w) => '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="' + (w || 900) + '" fill="' + fill + '" ' + F + ">" + s + "</text>";
   /* Naipes desenhados (não dependem da fonte), centrados em 0,0, com cerca de 10 de altura. */

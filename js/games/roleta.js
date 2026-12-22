@@ -95,7 +95,7 @@
       x.fillStyle = { red: "#C0262D", black: "#14213D", green: "#0B6E4F" }[colorOf(n)]; x.fill();
       x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 1; x.stroke();
       x.save(); x.translate(c, c); x.rotate(a0 + SEG / 2 + Math.PI / 2);
-      x.fillStyle = "#fff"; x.font = "700 " + Math.round(size * .042) + "px Roboto, system-ui, sans-serif"; x.textAlign = "center";
+      x.fillStyle = "#fff"; x.font = "700 " + Math.round(size * .042) + "px Jost, system-ui, sans-serif"; x.textAlign = "center";
       x.fillText(String(n), 0, -(R - 6) + size * .06); x.restore();
     });
     x.beginPath(); x.arc(c, c, R * .62, 0, 7); x.fillStyle = "#0B6E4F"; x.fill();

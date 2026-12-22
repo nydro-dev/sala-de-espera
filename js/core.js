@@ -304,9 +304,9 @@
   /* ---------- Partilhar: texto e imagem nas cores da casa ---------- */
   /* d: { title, sub, big, unit, lines: [texto], grid: [[0 | 1 | 2]], text } */
   async function shareImage(d) {
-    try { if (document.fonts) await Promise.race([Promise.all([document.fonts.load("900 100px Roboto"), document.fonts.load("500 40px Roboto")]), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
+    try { if (document.fonts) await Promise.race([Promise.all([document.fonts.load("900 100px Jost"), document.fonts.load("500 40px Jost")]), new Promise(r => setTimeout(r, 900))]); } catch (e) {}
     const W = 1080, H = 1080, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const x = c.getContext("2d"), F = (w, s) => w + " " + s + 'px Roboto, "Segoe UI", system-ui, sans-serif';
+    const x = c.getContext("2d"), F = (w, s) => w + " " + s + 'px Jost, "Segoe UI", system-ui, sans-serif';
     const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
     const fit = (txt, w, size, max) => { x.font = F(w, size); while (size > 24 && x.measureText(txt).width > max) { size -= 4; x.font = F(w, size); } return size; };
     x.fillStyle = "#14213D"; x.fillRect(0, 0, W, H);
