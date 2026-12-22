@@ -39,6 +39,9 @@ const MIN_T = {
   minas: { beginner: 1, easy: 2, medium: 5, hard: 15, extreme: 25, dia: 3 },
   soli: 40
 };
+/* Dobra: não há recorde de tempo que sirva, porque o jogo dura o que durar. Limita-se o ritmo médio, com folga
+   (a animação da app só deixa fazer umas 9 jogadas por segundo; sem animações, o limite é o dos dedos). */
+const DOBRA_POR_S = 20;
 const MAX_T = 86400;
 
 const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -112,6 +115,7 @@ export function validar(b, hoje) {
     const r = L.dobra.repetir({ diff: modo, seed, log: b.log });
     if (r.erro) return erro(r.erro);
     if (!r.over) return erro("por acabar");
+    if (tempo < Math.floor(b.log.length / DOBRA_POR_S)) return erro("tempo");
     return out(r.score, true, modo + ":" + seed);
   }
 
