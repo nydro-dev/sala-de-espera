@@ -1,9 +1,9 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v27 → sala-v28).
-const VERSION = "sala-v27";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v28 → sala-v29).
+const VERSION = "sala-v28";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js", "js/logic/sueca.js",
-  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/app.js", "js/painel.js", "js/sala.js", "js/games/sudoku.js", "js/games/minas.js",
+  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/app.js", "js/natal.js", "js/painel.js", "js/sala.js", "js/games/sudoku.js", "js/games/minas.js",
   "js/games/dobra.js", "js/games/palavras.js", "js/data/validas.js", "js/data/solucoes.js",
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
   "js/games/casino.js", "js/games/blackjack.js", "js/games/roleta.js",
@@ -11,7 +11,7 @@ const CORE = [
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
-  "js/sala3d.js", "js/vendor/three.js",
+  "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
 ];
 

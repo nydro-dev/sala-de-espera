@@ -24,9 +24,16 @@ test("abre sem rede", async () => {
   const { p, c, erros } = await pagina(A.b, A.url, { sw: true });
   await guardada(p);
   await c.setOffline(true); await p.reload(); await p.waitForFunction(() => window.Sala && Sala.sala && document.querySelector(".mn-tile"));
-  assert.ok(await p.evaluate(async () => { const i = document.querySelector("#m-sala img"); await i.decode(); return i.naturalWidth > 0; }));
+  /* É Natal, mas as fotografias da época ainda não se guardaram: fica a sala do costume. */
+  await p.waitForFunction(() => { const i = document.querySelector("#m-sala img"); return i.complete && i.naturalWidth > 0; }); assert.equal(await p.locator("#m-sala.natal").count(), 0);
   assert.equal(await p.evaluate(async () => typeof (await import(new URL("js/sala3d.js", document.baseURI).href)).criar), "function");
   await p.evaluate(() => { location.hash = "#/sudoku"; }); await p.locator("#g-board > *").first().waitFor();
   assert.deepEqual(erros.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);
   await p.goto(A.url + "privacidade.html"); assert.match(await p.locator("h1").first().textContent(), /Privacidade/); await c.close();
+});
+
+test("depois de vista com rede, a sala de Natal abre sem ela", async () => {
+  const { p, c } = await pagina(A.b, A.url, { sw: true }), pronta = () => p.waitForFunction(() => { const l = [...document.querySelectorAll("#m-sala.natal img")]; return l.length === 2 && l.every(i => i.complete && i.naturalWidth > 0); });
+  await guardada(p); await p.reload(); await pronta(); await p.waitForFunction(async () => !!(await caches.match(document.querySelector("#m-sala .sl3-n img").currentSrc)));
+  await c.setOffline(true); await p.reload(); await pronta(); await c.close();
 });

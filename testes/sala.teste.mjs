@@ -28,10 +28,11 @@ test("um desafio feito assenta o azulejo de hoje e abre no painel", async () => 
   assert.deepEqual(erros, []); await c.close();
 });
 
-for (const largura of [375, 768, 1280]) test(`botões e telas dentro da sala a ${largura} px`, async () => {
-  const { p, c } = await pagina(A.b, A.url, { largura, guardado: { senha: HOJE } });
-  const m = await p.evaluate(() => { const q = document.getElementById("m-sala").getBoundingClientRect(), r = s => [...document.querySelectorAll(s)].map(e => { const b = e.getBoundingClientRect(); return { l: b.left - q.left, t: b.top - q.top, d: q.right - b.right, e: q.bottom - b.bottom, w: b.width, h: b.height }; }); return { botoes: r(".sl3-b"), telas: r(".sl3-f") }; });
-  assert.equal(m.botoes.length, 2); assert.equal(m.telas.length, 4);
+/* No Natal há mais um botão, o do presépio, e nos ecrãs largos a câmara é outra. */
+for (const [hora, botoes, epoca] of [[HOJE + "T10:30:00", 3, "no Natal"], ["2026-05-12T10:30:00", 2, "no resto do ano"]]) for (const largura of [375, 768, 1280]) test(`botões e telas dentro da sala a ${largura} px, ${epoca}`, async () => {
+  const { p, c } = await pagina(A.b, A.url, { largura, hora, guardado: { senha: hora.slice(0, 10) } });
+  const m = await p.evaluate(() => { const q = document.getElementById("m-sala").getBoundingClientRect(), r = s => [...document.querySelectorAll(s)].map(e => { const b = e.getBoundingClientRect(); return { l: b.left - q.left, t: b.top - q.top, d: q.right - b.right, e: q.bottom - b.bottom, w: b.width, h: b.height }; }); return { botoes: r(".sl3-b:not([hidden])"), telas: r(".sl3-f") }; });
+  assert.equal(m.botoes.length, botoes); assert.equal(m.telas.length, 4);
   for (const x of [...m.botoes, ...m.telas]) assert.ok(Math.min(x.l, x.t, x.d, x.e) >= 0, JSON.stringify(x));
   for (const x of m.botoes) assert.ok(x.w >= 44 && x.h >= 44, "botão pequeno demais");
   /* A tela do painel tem de cair dentro do botão do painel. */
