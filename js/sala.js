@@ -152,7 +152,7 @@
   }
   function aproxima(nascer, frase, fim) {
     if (!cena || !cena.presepio(nascer, () => { longe(); if (fim) fim(); }, () => legenda(""))) return diz(frase);
-    caixa.classList.add("perto"); botoes.presepio.setAttribute("aria-label", "Voltar à sala"); clearTimeout(legendaT); legendaT = setTimeout(() => legenda(frase), nascer ? 3600 : 900);
+    legenda(""); botoes.legenda.textContent = ""; caixa.classList.add("perto"); botoes.presepio.setAttribute("aria-label", "Voltar à sala"); legendaT = setTimeout(() => legenda(frase), nascer ? 3600 : 900);
   }
   /* O que já se viu esta época em 3D: o último dia mostrado e se o Menino já tinha chegado. Quem abre a sala
      pela primeira vez no próprio dia de Natal também o vê chegar. */

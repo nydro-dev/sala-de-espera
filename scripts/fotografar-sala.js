@@ -18,6 +18,7 @@ const so = process.argv.slice(2);
     const p = await b.newPage({ viewport: { width: w, height: h }, timezoneId: "Europe/Lisbon" }); p.on("pageerror", e => { falhas++; console.error(e.message); });
     await p.addInitScript(() => localStorage.setItem("sde:settings", JSON.stringify({ sala3d: "nao" }))); await p.goto(url);
     const r = await p.evaluate(async ([hora, w, h, folhas]) => {
+      Sala.agora = () => new Date(hora); /* a página decide pela hora se é Natal */
       const M = await import(new URL("js/sala3d.js", document.baseURI).href), N = folhas && await import(new URL("js/natal3d.js", document.baseURI).href), S = Sala.sala, cv = document.createElement("canvas"); await document.fonts.load("900 60px Jost"); await document.fonts.load("500 60px Jost"); await document.fonts.load("700 60px Jost");
       cv.style.cssText = "position:fixed;inset:0;z-index:99;width:" + w + "px;height:" + h + "px"; document.body.appendChild(cv); S.G.natal = !!folhas;
       const c = M.criar(cv, S.G, { forcar: true, fotografia: true, manual: true, razao: 1, natal: N, movimento: () => false, desenhaSenha() {}, vidrados: () => Array(42).fill(true), desenhaPainel: (x, s) => { x.fillStyle = "#FBFCFE"; x.fillRect(0, 0, 7 * s, 6 * s); }, lento() {} });

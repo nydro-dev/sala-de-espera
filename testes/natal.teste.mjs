@@ -24,9 +24,9 @@ test("a época vai de 8 de dezembro ao Dia de Reis e o presépio muda com os dia
 
 test("fora da época a sala é a do costume", async () => {
   for (const hora of ["2026-12-07T10:30:00", "2027-01-07T10:30:00", "2027-07-15T10:30:00"]) {
-    const { p, c, erros } = await pagina(A.b, A.url, { hora });
+    const { p, c, erros, pedidos } = await pagina(A.b, A.url, { hora });
     assert.equal(await p.locator("#m-sala.natal").count(), 0); assert.equal(await p.locator(".sl3-b-presepio").isVisible(), false);
-    assert.deepEqual(await folhas(p), []); assert.equal(await p.evaluate(() => performance.getEntriesByType("resource").filter(r => /natal\/|natal3d|presepio3d/.test(r.name)).length), 0);
+    assert.deepEqual(await folhas(p), []); assert.ok(pedidos.some(u => /js\/natal\.js/.test(u))); assert.deepEqual(pedidos.filter(u => /natal\/|natal3d|presepio3d/.test(u)), []);
     assert.deepEqual(erros, []); await c.close();
   }
 });
@@ -77,10 +77,18 @@ test("as datas especiais têm azulejo próprio, com uma parte por jogo", async (
   assert.deepEqual(erros, []); await c.close();
 });
 
+test("um aparelho que só não aguenta a sala enfeitada volta a ter 3D depois dos Reis", async () => {
+  for (const [hora, tenta] of [["2026-12-28T10:30:00", false], ["2027-01-07T10:30:00", true]]) {
+    const { c, pedidos } = await pagina(A.b, A.url, { hora, sala3d: "auto", guardado: { sala3dLenta: "natal" } }), pediu = () => pedidos.some(u => /js\/sala3d\.js/.test(u));
+    for (let k = 0; k < (tenta ? 100 : 25) && !pediu(); k++) await new Promise(r => setTimeout(r, 100));
+    assert.equal(pediu(), tenta, hora); await c.close();
+  }
+});
+
 test("em 3D, a sala enfeita-se e guarda o dia já visto", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { largura: 320, sala3d: "sim", parado: true, guardado: { natal: { epoca: 2026, n: 20, menino: false } } });
+  const { p, c, erros, pedidos } = await pagina(A.b, A.url, { largura: 320, sala3d: "sim", parado: true, guardado: { natal: { epoca: 2026, n: 20, menino: false } } });
   await p.waitForFunction(() => Sala.sala.em3d && document.getElementById("m-sala").classList.contains("tem3d"), null, { timeout: 120000 });
-  await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:natal")).n === 22, null, { timeout: 30000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:natal")).n === 22, null, { timeout: 30000 }); assert.ok(pedidos.some(u => /js\/natal3d\.js/.test(u)));
   /* Com movimento reduzido a câmara não sai do sítio: fica só a legenda. */
   await p.getByRole("button", { name: /^Ver o presépio/ }).click({ timeout: 60000 }); assert.match(await p.locator(".sl3-leg.ve").textContent(), /^Faltam 3 dias/);
   assert.equal(await p.locator("#m-sala.perto").count(), 0); assert.deepEqual(erros, []); await c.close();
