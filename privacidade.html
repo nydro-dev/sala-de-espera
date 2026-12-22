@@ -24,9 +24,9 @@
 <main class="pv">
   <a class="btn pv-back" href="./">← Voltar aos jogos</a>
   <h1>Privacidade</h1>
-  <p class="meta">Atualizada a 22 de dezembro de 2026 (denúncia e moderação de alcunhas).</p>
+  <p class="meta">Atualizada a 22 de dezembro de 2026 (amigos e duelos na app).</p>
 
-  <p>A Sala de Espera é um projeto pessoal de jogos curtos. Foi feita para se jogar sem conta, sem publicidade e sem recolher dados sobre quem joga. Há um ranking online opcional, que só funciona se o ligares. Esta página explica, sem letra miudinha, o que fica no teu aparelho e o pouco que chega ao servidor.</p>
+  <p>A Sala de Espera é um projeto pessoal de jogos curtos. Foi feita para se jogar sem conta, sem publicidade e sem recolher dados sobre quem joga. Há uma conta opcional, para o ranking online e para os amigos, que só funciona se a criares. Esta página explica, sem letra miudinha, o que fica no teu aparelho e o pouco que chega ao servidor.</p>
 
   <h2>O que fica no teu aparelho</h2>
   <p>Jogos a meio, definições, nome no ranking, recordes, estatísticas, desafios do dia e rivais ficam guardados no armazenamento local do teu browser (ou da app instalada). Não saem de lá, exceto quando tu decides:</p>
@@ -43,17 +43,18 @@
     <li><b>Uma contagem de visitas, no máximo uma vez por dia e por aparelho.</b> O pedido diz apenas há quanto tempo este aparelho abriu a app pela primeira vez (em escalões: hoje, 1 a 6 dias, 7 a 29 ou 30 ou mais) e se entrou por um link de duelo. O servidor soma 1 ao total desse dia e deita fora o resto: não guarda IP, aparelho, browser, nome nem identificador de espécie alguma. Serve só para saber quantas pessoas jogam e quantas voltam.</li>
   </ul>
 
-  <h2>Ranking online (só se o ligares)</h2>
-  <p>Vem desligado. Liga-se nas Definições, com uma alcunha, uma palavra-passe e a confirmação de que tens 13 anos ou mais (a idade a partir da qual, em Portugal, se pode dar este consentimento sem os pais). Desligado, nada do que está descrito aqui acontece.</p>
+  <h2>Ranking online e amigos (só se criares conta)</h2>
+  <p>Vem desligado. Liga-se nas Definições ou em Amigos, com uma alcunha, uma palavra-passe e a confirmação de que tens 13 anos ou mais (a idade a partir da qual, em Portugal, se pode dar este consentimento sem os pais). Desligado, nada do que está descrito aqui acontece.</p>
   <ul>
     <li><b>O que o servidor guarda:</b> a alcunha que escolheres (é única, por isso é também o nome com que entras); um resumo da palavra-passe (PBKDF2, com sal), que não permite saber a palavra-passe; um resumo do código de reserva; um resumo de cada sessão aberta (uma por aparelho onde entraste), com a data do último uso; durante uma hora, as tentativas falhadas de entrar, por alcunha, para travar quem tente adivinhar palavras-passe; e os teus resultados (jogo, dificuldade, pontos, tempo, data e qual o tabuleiro, para o mesmo não contar duas vezes). Nada de email, nome verdadeiro, IP, aparelho ou localização.</li>
+    <li><b>Amigos:</b> se juntares amigos, o servidor guarda de quem és amigo, os pedidos de amizade (feitos, recebidos e recusados), o teu código de convite e, por cada duelo entre os dois, o jogo, o tabuleiro, os dois resultados, a data e quem ganhou, além do total de vitórias, derrotas e empates. Os teus amigos veem a tua alcunha, os teus resultados no desafio do dia e os duelos que têm contigo; mais ninguém vê a tua lista. Quem recebe um pedido vê só a tua alcunha. Os duelos por acabar são apagados ao fim de 30 dias; os acabados e os pedidos sem resposta, ao fim de 90. Remover um amigo apaga os duelos entre os dois; fica só a indicação de que essa conta não te pode voltar a pedir amizade, até tu a pedires ou uma das contas ser apagada.</li>
     <li><b>Denúncias e moderação:</b> se denunciares uma alcunha, o servidor guarda a alcunha denunciada, a tua conta (para contar uma só vez) e a data, até 90 dias ou até ser tomada uma decisão. Quem gere o site vê quantas denúncias há, mas a página de moderação não mostra quem as fez. Uma alcunha ofensiva pode ser ocultada (os resultados ficam e podes escolher outra) ou a conta pode ser removida, com todos os resultados. As alcunhas ocultadas ou bloqueadas ficam guardadas, sem mais dados, para não voltarem a ser usadas.</li>
     <li><b>O que vai em cada envio:</b> as jogadas do jogo acabado, para o servidor as repetir e confirmar os pontos. Servem só para essa verificação e não ficam guardadas.</li>
-    <li><b>Quem vê:</b> a alcunha, os pontos e os tempos aparecem no ranking a quem o abrir. Por isso, não uses o teu nome completo nem nada que te identifique.</li>
+    <li><b>Quem vê:</b> a alcunha, os pontos e os tempos aparecem no ranking a quem o abrir, e a alcunha aparece também a quem receber o teu convite. Por isso, não uses o teu nome completo nem nada que te identifique.</li>
     <li><b>Onde:</b> numa base de dados da Cloudflare, na Europa ocidental, a mesma empresa que aloja a app.</li>
     <li><b>Durante quanto tempo:</b> os desafios do dia e a lista de tabuleiros enviados, 90 dias; o melhor resultado de cada jogo, enquanto a conta existir; uma sessão, até 12 meses sem uso ou até a terminares. Uma conta sem atividade durante 12 meses é apagada com tudo o que tem.</li>
-    <li><b>Palavra-passe e código de reserva:</b> a palavra-passe só tu a sabes (o gestor de palavras-passe do teu aparelho pode guardá-la). O código de reserva aparece uma vez, ao criar a conta, e serve para definir uma palavra-passe nova se a esqueceres; usado, deixa de valer e recebes outro. Não há email: quem perder a palavra-passe e o código perde a conta. No aparelho fica só a alcunha e um código de sessão (que também vai no código de "Levar o progresso"); "Terminar sessão" apaga-o.</li>
-    <li><b>Apagar:</b> nas Definições, "Apagar conta" (pede a palavra-passe) apaga do servidor, na hora, a alcunha, as sessões e todos os resultados. "Terminar sessão" só deixa de enviar a partir daquele aparelho, ou de todos.</li>
+    <li><b>Palavra-passe e código de reserva:</b> a palavra-passe só tu a sabes (o gestor de palavras-passe do teu aparelho pode guardá-la). O código de reserva aparece uma vez, ao criar a conta, e serve para definir uma palavra-passe nova se a esqueceres; usado, deixa de valer e recebes outro. Não há email: quem perder a palavra-passe e o código perde a conta. No aparelho ficam só a alcunha, um código de sessão e uma cópia da tua lista de amigos e duelos (que também vão no código de "Levar o progresso"); "Terminar sessão" apaga o código e a lista.</li>
+    <li><b>Apagar:</b> nas Definições, "Apagar conta" (pede a palavra-passe) apaga do servidor, na hora, a alcunha, as sessões, os amigos, os duelos e todos os resultados. "Terminar sessão" só deixa de enviar a partir daquele aparelho, ou de todos.</li>
   </ul>
 
   <h2>O que não há</h2>

@@ -5,7 +5,7 @@
      remover  - apaga a conta e os resultados, para sempre, e bloqueia a alcunha
      ignorar  - a alcunha está bem: apaga as denúncias
      repor    - volta a mostrar uma alcunha oculta, ou deixa usar outra vez uma bloqueada */
-import { json, falha, agora, corpo, chaveNome, resumo, apagarContaSQL } from "../../server/lib/comum.js";
+import { json, falha, agora, corpo, chaveNome, resumo, apagarContaSQL, tabelasAmigos } from "../../server/lib/comum.js";
 
 const CHAVE_MIN = 24;
 
@@ -45,6 +45,7 @@ export async function onRequestPost({ request, env }) {
   if (b.acao !== "ocultar" && b.acao !== "remover") return falha(400, "Ação desconhecida.");
   const c = await DB.prepare("SELECT id FROM contas WHERE nome = ?1").bind(nome).first();
   if (!c) return falha(404, "Não há nenhuma conta com essa alcunha.");
+  await tabelasAmigos(env);
   /* Num só lote: ou fica tudo feito, ou nada. */
   await DB.batch(b.acao === "ocultar" ? [marca("oculta"), semDenuncias] : [marca("bloqueada"), ...apagarContaSQL(env, c.id)]);
   return json({ ok: true });

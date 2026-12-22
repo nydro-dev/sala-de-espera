@@ -132,7 +132,7 @@
     board.addEventListener("pointercancel", () => { touch = null; });
     build(); render();
     if (S.over) msg(duelD ? "Duelo terminado." : "Sem jogadas possíveis. Começa outro jogo.", true);
-    else if (duelD) msg("As mesmas peças, pela mesma ordem, que " + duelD.n + " teve.");
+    else if (duelD) msg("As mesmas peças, pela mesma ordem, que " + duelD.n + (duelD.espera ? " vai ter." : " teve."));
     addEventListener("resize", layout);
   }
   function unmount() { save(); removeEventListener("resize", layout); els = null; if (duelD) { S = null; duelD = null; } }

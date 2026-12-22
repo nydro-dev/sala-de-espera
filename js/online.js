@@ -6,7 +6,7 @@
    Pedidos só ao próprio site (/api/...), sem cookies. */
 (function () {
   "use strict";
-  const { el, esc, toast, modal, store, fmtNum, fmtTime, copyText, daily, settings } = Sala;
+  const { el, esc, toast, modal, store, fmtNum, fmtTime, copyText, daily, settings, ui } = Sala;
   /* Só no endereço da app (o servidor vive lá) e em testes locais. */
   const ATIVO = location.hostname === "saladeespera.pages.dev" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   /* Jogos e modos com ranking online (o mesmo que server/lib/validar.js aceita). */
@@ -33,7 +33,7 @@
   const guardar = (alcunha, s) => store.set("online", { alcunha, sessao: s });
   function sessaoTerminou() {
     const c = conta(); if (!c || !c.sessao) return;
-    store.set("online", { alcunha: c.alcunha, sessao: null });
+    store.set("online", { alcunha: c.alcunha, sessao: null }); if (Sala.amigos) Sala.amigos.menu();
     toast("A sessão do ranking online terminou. Entra outra vez nas Definições: os resultados ficam à espera.", 5000);
   }
 
@@ -147,6 +147,7 @@
       err.textContent = "A criar a conta…";
       const r = await api("POST", "conta", { alcunha: a, senha: pw.value, idade: true });
       if (!r.ok) { err.textContent = erroDe(r, "Não foi possível criar a conta."); return; }
+      if (Sala.amigos) Sala.amigos.limpar(true);
       guardar(r.data.alcunha, r.data.sessao); store.del("online:erro");
       modal.close(true); showReserva(r.data.reserva, "criada"); flush(false);
     });
@@ -173,9 +174,9 @@
       if (!r.ok) { err.textContent = erroDe(r, "Não foi possível entrar."); return; }
       const antes = conta();
       /* Outra conta neste aparelho: os resultados à espera eram da anterior e não seguem com esta. */
-      if (antes && antes.alcunha && antes.alcunha.toLowerCase() !== r.data.alcunha.toLowerCase()) store.del("online:fila");
+      if (antes && antes.alcunha && antes.alcunha.toLowerCase() !== r.data.alcunha.toLowerCase()) { store.del("online:fila"); if (Sala.amigos) Sala.amigos.limpar(true); }
       guardar(r.data.alcunha, r.data.sessao); store.del("online:erro");
-      modal.close(true); toast("Bem-vindo de volta, " + r.data.alcunha + "."); flush(true);
+      modal.close(true); toast("Sessão iniciada: olá, " + r.data.alcunha + "."); flush(true); entrou();
     });
     modal.open({ title: "Entrar no ranking online", body: f, actions: [{ label: "Criar conta", onClick: depois(showJoin) }, { label: "Entrar", primary: true, close: false, onClick: enviar }] });
   }
@@ -204,13 +205,14 @@
   }
 
   /* Mostra o código de reserva (só aparece esta vez) */
+  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); };
   function showReserva(codigo, porque) {
     const c = conta();
     const box = el("div", { class: "duel-in-box ol-box" });
     box.innerHTML = (porque === "criada" ? "<p>Conta criada. Bem-vindo ao ranking, <b>" + esc(c ? c.alcunha : "") + "</b>!</p>" : porque === "recuperada" ? "<p>Palavra-passe mudada. Entraste outra vez, e a sessão terminou nos outros aparelhos.</p>" : "") +
       "<p>O teu código de reserva:</p>" + '<div class="duel-code" id="ol-code">' + esc(codigo) + "</div>" +
       '<p class="bk-note">Só serve se esqueceres a palavra-passe, e <b>só aparece agora</b>. Guarda-o no gestor de palavras-passe (numa nota da conta) ou noutro sítio seguro. Sem ele e sem a palavra-passe, a conta não se recupera. ' + (porque === "recuperada" ? "O código que usaste já não vale." : "") + "</p>";
-    modal.open({ title: "Código de reserva", body: box, actions: [{ label: "Copiar código", close: false, onClick: () => { copyText(codigo, "Código copiado. Guarda-o bem."); } }, { label: "Já guardei", primary: true }] });
+    modal.open({ title: "Código de reserva", body: box, onClose: porque === "nova" ? null : entrou, actions: [{ label: "Copiar código", close: false, onClick: () => { copyText(codigo, "Código copiado. Guarda-o bem."); } }, { label: "Já guardei", primary: true }] });
   }
   /* Gerar um código de reserva novo (pede a palavra-passe) */
   function showNovaReserva() {
@@ -259,7 +261,7 @@
       const r = await api("PATCH", "conta", { alcunha: inp.value.trim() }, c.sessao);
       if (r.status === 401) { modal.close(true); sessaoTerminou(); return; }
       if (!r.ok) { err.textContent = erroDe(r, "Não foi possível mudar."); return; }
-      guardar(r.data.alcunha, c.sessao);
+      guardar(r.data.alcunha, c.sessao); if (Sala.amigos) Sala.amigos.atualiza(true);
       modal.close(true); toast("Agora és " + r.data.alcunha + " no ranking online.");
     });
     modal.open({ title: "Mudar alcunha", body: f, actions: [{ label: "Cancelar" }, { label: "Guardar", primary: true, close: false, onClick: enviar }] });
@@ -273,7 +275,7 @@
         const r = await api("DELETE", "sessao" + (todas ? "?todas=1" : ""), null, c.sessao);
         if (!r.ok && r.status !== 401) { toast(erroDe(r, "Não foi possível terminar a sessão. Tenta outra vez.")); return false; }
       }
-      store.set("online", { alcunha: c.alcunha, sessao: null }); store.del("online:fila"); store.del("online:erro");
+      store.set("online", { alcunha: c.alcunha, sessao: null }); store.del("online:fila"); store.del("online:erro"); if (Sala.amigos) Sala.amigos.limpar();
       modal.close(true); toast(todas ? "Sessão terminada em todos os aparelhos." : "Sessão terminada neste aparelho."); return false;
     };
     modal.open({
@@ -284,7 +286,7 @@
     });
   }
   /* Esquecer a conta neste aparelho (sessão já terminada ou conta antiga) */
-  function forget() { store.del("online"); store.del("online:fila"); store.del("online:erro"); toast("Ranking online desligado neste aparelho."); }
+  function forget() { store.del("online"); store.del("online:fila"); store.del("online:erro"); if (Sala.amigos) Sala.amigos.limpar(); toast("Ranking online desligado neste aparelho."); }
 
   /* Apagar a conta (pede a palavra-passe) */
   function askDelete() {
@@ -352,6 +354,7 @@
   const supports = id => !!MODOS[id];
   const modes = id => MODOS[id] || [];
   const somaDias = (ds, n) => { const [y, m, d] = ds.split("-").map(Number); const x = new Date(y, m - 1, d + n), p = v => String(v).padStart(2, "0"); return x.getFullYear() + "-" + p(x.getMonth() + 1) + "-" + p(x.getDate()); };
+  let soAmigos = false; /* "Só amigos" no separador Online */
   let diaVisto = null; /* dia escolhido nas setas do "Do dia" (null = hoje) */
   async function drawRanking(box, g, d, manter) {
     if (!ATIVO) { box.innerHTML = '<p class="empty">O ranking online está na app em <b>saladeespera.pages.dev</b>.</p>'; return; }
@@ -378,25 +381,26 @@
       next.onclick = () => { diaVisto = somaDias(dia, 1); drawRanking(box, g, d, true); };
       nav.append(prev, lbl, next); box.appendChild(nav);
     }
-    const out = el("div", {}, '<p class="empty">A carregar…</p>'); box.appendChild(out);
-    const r = await api("GET", "ranking?jogo=" + encodeURIComponent(g.id) + "&modo=" + encodeURIComponent(d) + (dia ? "&dia=" + dia : ""), null, sessao());
-    if (!out.isConnected || (isDay && dia !== diaVisto)) return;
+    if (ligado() && Sala.amigos) { const s2 = ui.seg([{ id: "", label: "Toda a gente" }, { id: "1", label: "Só amigos" }], soAmigos ? "1" : "", v => { soAmigos = !!v; drawRanking(box, g, d, true); }, "Quem aparece"); s2.classList.add("ol-quem"); box.appendChild(s2); }
+    const deAmigos = soAmigos && ligado(), out = el("div", {}, '<p class="empty">A carregar…</p>'); box.appendChild(out);
+    const r = await api("GET", "ranking?jogo=" + encodeURIComponent(g.id) + "&modo=" + encodeURIComponent(d) + (dia ? "&dia=" + dia : "") + (deAmigos ? "&amigos=1" : ""), null, sessao());
+    if (!out.isConnected || (isDay && dia !== diaVisto) || deAmigos !== (soAmigos && ligado())) return;
     if (!r.ok) { out.innerHTML = '<p class="empty">' + (r.status ? "O ranking online não respondeu. Tenta daqui a pouco." : "Sem ligação à internet.<br>O ranking local continua no separador Ranking.") + "</p>"; return; }
     const { lista, eu, total } = r.data;
     let html = "";
-    if (!lista.length) html = '<p class="empty">' + (isDay ? (dia === hoje ? "Ainda ninguém fez o desafio de hoje." : "Ninguém fez o desafio deste dia.") : "Ainda não há resultados online aqui.") + (ligado() && (!isDay || dia === hoje) ? "<br>O primeiro pode ser o teu." : "") + (isDay && dia === hoje ? "<br>Usa a seta ‹ para ver os dias anteriores." : "") + "</p>";
+    if (!lista.length) html = '<p class="empty">' + (deAmigos ? "Nem tu nem os teus amigos têm resultados aqui." : isDay ? (dia === hoje ? "Ainda ninguém fez o desafio de hoje." : "Ninguém fez o desafio deste dia.") : "Ainda não há resultados online aqui.") + (ligado() && (!isDay || dia === hoje) ? "<br>O primeiro pode ser o teu." : "") + (isDay && dia === hoje ? "<br>Usa a seta ‹ para ver os dias anteriores." : "") + "</p>";
     else html = '<table class="rank"><thead><tr><th>#</th><th>Alcunha</th><th>Tempo</th><th class="pts">Pontos</th>' + (ligado() ? '<th><span class="ol-sr">Denunciar</span></th>' : "") + "</tr></thead><tbody>" +
       lista.map(e => '<tr' + (e.eu ? ' class="me"' : "") + '><td class="pos">' + e.pos + "</td><td" + (e.oculta ? ' class="ol-nome ol-oculta"' : ' class="ol-nome"') + ">" + esc(e.alcunha) + "</td><td>" + fmtTime(e.tempo) + '</td><td class="pts">' + fmtNum(e.pontos) + "</td>" + (!ligado() ? "" : e.eu || e.oculta ? "<td></td>" : '<td class="ol-den"><button type="button" data-den="' + esc(e.alcunha) + '" title="Denunciar" aria-label="Denunciar a alcunha ' + esc(e.alcunha) + '">' + BANDEIRA + "</button></td>") + "</tr>").join("") + "</tbody></table>";
     const notes = [];
     if (r.data.oculta) notes.push('<span class="ol-bad">A tua alcunha foi ocultada por ser considerada ofensiva. Escolhe outra em Definições, "Mudar alcunha", para voltar a aparecer.</span>');
     if (eu && eu.pos && !lista.some(e => e.eu)) notes.push("O teu lugar: <b>" + eu.pos + ".º</b> · " + fmtNum(eu.pontos) + " pts em " + fmtTime(eu.tempo));
     if (eu && eu.perdeu) notes.push(isDay ? "Neste dia não correu bem: a tentativa que conta não chegou ao fim." : "");
-    if (total) notes.push(fmtNum(total) + (total === 1 ? " jogador" : " jogadores") + (isDay ? " no desafio de " + esc(daily.label(dia)) : ", o melhor resultado de cada um"));
+    if (total) notes.push(fmtNum(total) + (total === 1 ? " jogador" : " jogadores") + (deAmigos ? " entre amigos" : "") + (isDay ? " no desafio de " + esc(daily.label(dia)) : ", o melhor resultado de cada um"));
     if (g.id === "palavras") notes.push("Online contam só os pontos da tentativa, sem o bónus de sequência.");
     html += notes.filter(Boolean).map(n => '<p class="hint st-note">' + n + "</p>").join("");
     out.innerHTML = html;
     out.querySelectorAll("[data-den]").forEach(b => { b.onclick = () => showDenuncia(b.dataset.den, () => Sala.showRanking(g.id, d, null, "online")); });
   }
 
-  Sala.online = { ATIVO, ligado, conta, submit, flush, settingsField, supports, modes, drawRanking, showJoin, showLogin, showRecover };
+  Sala.online = { ATIVO, ligado, conta, submit, flush, settingsField, supports, modes, drawRanking, showJoin, showLogin, showRecover, showDenuncia, api, sessao, sessaoTerminou, erroDe };
 })();

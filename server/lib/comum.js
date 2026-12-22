@@ -14,6 +14,30 @@ export async function corpo(request, max = 300000) {
   try { const t = await request.text(); return t.length > max ? null : JSON.parse(t); } catch (e) { return null; }
 }
 
+export const diasAtras = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 19).replace("T", " ");
+export const OCULTA = "Alcunha oculta";
+
+/* ---------- Amigos e duelos (Fase 9): tabelas ----------
+   Criam-se sozinhas da primeira vez que são precisas (só se não existirem; não mexe em mais nada). */
+const TABELAS_AMIGOS = [
+  /* de -> para. estado: pedido | recusado (quem pediu continua a vê-lo à espera) | bloqueado (removido: não pode voltar a pedir)
+     | amigo (uma linha em cada sentido, com as vitórias, derrotas e empates de "de" contra "para"). */
+  "CREATE TABLE IF NOT EXISTS amigos (de INTEGER NOT NULL, para INTEGER NOT NULL, estado TEXT NOT NULL, quando TEXT NOT NULL, v INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0, e INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (de, para))",
+  "CREATE INDEX IF NOT EXISTS amigos_para ON amigos (para, estado)",
+  "CREATE TABLE IF NOT EXISTS convites (conta INTEGER PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, criado TEXT NOT NULL)",
+  /* Um tabuleiro para duas pessoas. Resultado de cada lado: s pontos, t segundos, p progresso, w ganhou (NULL = por jogar).
+     venceu: 1 = de, -1 = para, 0 = empate, NULL = por acabar. */
+  "CREATE TABLE IF NOT EXISTS duelos (id INTEGER PRIMARY KEY AUTOINCREMENT, de INTEGER NOT NULL, para INTEGER NOT NULL, jogo TEXT NOT NULL, modo TEXT NOT NULL, tab TEXT NOT NULL, quando TEXT NOT NULL, de_s INTEGER, de_t INTEGER, de_p INTEGER, de_w INTEGER, para_s INTEGER, para_t INTEGER, para_p INTEGER, para_w INTEGER, venceu INTEGER, acabou TEXT, visto_de INTEGER NOT NULL DEFAULT 0, visto_para INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS duelos_de ON duelos (de, quando)",
+  "CREATE INDEX IF NOT EXISTS duelos_para ON duelos (para, quando)"
+];
+let prontas = false;
+export async function tabelasAmigos(env) {
+  if (prontas) return;
+  await env.DB.batch(TABELAS_AMIGOS.map(s => env.DB.prepare(s)));
+  prontas = true;
+}
+
 /* ---------- Códigos ao acaso e resumos ----------
    Códigos de reserva: 16 caracteres em Crockford base32 (80 bits ao acaso), em grupos de 4, dados uma vez.
    Sessões: 32 bytes ao acaso em base64url. O servidor guarda só o SHA-256 de uns e de outros. */
@@ -27,6 +51,11 @@ export function novoCodigo() {
 export function normCodigo(c) {
   const s = String(c || "").toUpperCase().replace(/[\s-]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
   return /^[0-9A-HJKMNP-TV-Z]{16}$/.test(s) ? s : null;
+}
+/* Código de convite: 10 caracteres, com ou sem "AMI-" à frente. */
+export function normConvite(c) {
+  const s = String(c || "").toUpperCase().replace(/^\s*AMI[\s-]*/, "").replace(/[\s-]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+  return /^[0-9A-HJKMNP-TV-Z]{10}$/.test(s) ? s : null;
 }
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
 export async function resumo(tipo, valor) {
@@ -135,12 +164,19 @@ export function normAlcunha(a) {
 }
 
 /* ---------- Limpeza (prazos de apagamento, ver privacidade.html) ----------
-   Desafios do dia, tabuleiros enviados e denúncias: 90 dias. Contas sem atividade há 12 meses: apagadas com tudo.
+   Desafios do dia, tabuleiros enviados, denúncias, pedidos de amizade e duelos acabados: 90 dias. Duelos por acabar: 30 dias. Contas sem atividade há 12 meses: apagadas com tudo.
    Corre de vez em quando, a reboque de um envio de resultado (não há tarefas agendadas no plano gratuito). */
 export async function limpar(env) {
   const DB = env.DB, d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d365 = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
   const velhas = "SELECT id FROM contas WHERE visto < ?1";
+  await tabelasAmigos(env);
   await DB.batch([
+    DB.prepare("DELETE FROM duelos WHERE quando < ?1 OR (venceu IS NULL AND quando < ?2)").bind(d90, diasAtras(30)),
+    DB.prepare("DELETE FROM amigos WHERE estado = 'pedido' AND quando < ?1").bind(d90),
+    DB.prepare("UPDATE amigos SET estado = 'bloqueado' WHERE estado = 'recusado' AND quando < ?1").bind(d90),
+    DB.prepare("DELETE FROM duelos WHERE de IN (" + velhas + ") OR para IN (" + velhas + ")").bind(d365),
+    DB.prepare("DELETE FROM amigos WHERE de IN (" + velhas + ") OR para IN (" + velhas + ")").bind(d365),
+    DB.prepare("DELETE FROM convites WHERE conta IN (" + velhas + ")").bind(d365),
     DB.prepare("DELETE FROM diarios WHERE dia < ?1").bind(d90),
     DB.prepare("DELETE FROM tabuleiros WHERE quando < ?1").bind(d90),
     DB.prepare("DELETE FROM denuncias WHERE quando < ?1").bind(d90),
@@ -155,11 +191,13 @@ export async function limpar(env) {
   ]);
 }
 
-/* Apaga uma conta e tudo o que tem (resultados, sessões e denúncias, as que fez e as que recebeu). */
+/* Apaga uma conta e tudo o que tem (resultados, sessões, amigos, duelos e denúncias, as que fez e as que recebeu).
+   Quem usar apagarContaSQL chama antes tabelasAmigos. */
 export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncias WHERE autor = ?1 OR nome = (SELECT nome FROM contas WHERE id = ?1)").bind(id)]
-  .concat(["melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
+  .concat(["amigos", "duelos"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE de = ?1 OR para = ?1").bind(id)))
+  .concat(["convites", "melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));
-export const apagarConta = (env, id) => env.DB.batch(apagarContaSQL(env, id));
+export const apagarConta = async (env, id) => { await tabelasAmigos(env); return env.DB.batch(apagarContaSQL(env, id)); };
 
 /* Confere a palavra-passe de uma conta ({ id, nome, senha }) com o limite de tentativas; atualiza um resumo fraco.
    Devolve null se está certa, ou uma resposta de erro pronta a enviar. */
