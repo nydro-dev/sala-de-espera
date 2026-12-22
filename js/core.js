@@ -47,7 +47,7 @@
     if (settings.theme === "light" || settings.theme === "dark") root.dataset.theme = settings.theme;
     else delete root.dataset.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#F5F7FB";
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--bg").trim() || "#E4EBF5";
   }
   darkMQ.addEventListener ? darkMQ.addEventListener("change", applyTheme) : darkMQ.addListener(applyTheme);
   applyTheme();
@@ -79,12 +79,12 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
   }
-  function noise(dur, vol) {
+  function noise(dur, vol, corte) {
     const a = audio(); if (!a) return;
     const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2);
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    f.type = "lowpass"; f.frequency.value = 900; g.gain.value = vol || 0.5;
+    f.type = "lowpass"; f.frequency.value = corte || 900; g.gain.value = vol || 0.5;
     s.buffer = buf; s.connect(f).connect(g).connect(a.destination); s.start();
   }
   const sound = {
@@ -99,6 +99,10 @@
     /* Máquina das senhas (roquete do papel) e azulejo a assentar. */
     senha() { tone(300, 0, .07, "square", .04, 180); for (let i = 0; i < 9; i++) tone(1500 + (i % 2) * 260, .16 + i * .075, .022, "square", .022); tone(900, .9, .12, "triangle", .06, 1250); },
     azulejo() { noise(.09, .5); tone(240, 0, .12, "sine", .16, 120); tone(2100, .012, .16, "sine", .035); },
+    /* Azulejo na mão, carta na mesa e a campainha do elétrico. */
+    loica() { noise(.03, .3, 3200); tone(1900, 0, .07, "sine", .04); },
+    carta(v) { noise(.07, v || .5, 1300); },
+    sino() { [1318, 2640, 3950].forEach((f, k) => { tone(f, 0, .45, "sine", .06 / (k + 1)); tone(f, .13, .6, "sine", .06 / (k + 1)); }); },
     boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); }
   };
   /* O Safari do iPhone não tem navigator.vibrate. Em troca, o interruptor nativo (input type="checkbox" switch)
@@ -634,7 +638,7 @@
     const mine = duel.mine(D.bid);
     if (!mine) return D;
     /* Já joguei este tabuleiro (ou fui eu que desafiei): mostra logo a comparação. */
-    /* (o código curto guarda o tempo até 4,5 h, e na Dobra e na Cobra nem o guarda, porque aí não conta) */
+    /* (o código curto guarda o tempo até 4,5 h, e na Dobra e no Elétrico nem o guarda, porque aí não conta) */
     const sameT = !g.duelTime || Math.min(mine.t || 0, 16383) === Math.min(D.t || 0, 16383);
     if (nameKey(D.n) === nameKey(settings.name) && mine.s === D.s && (mine.p || 0) === (D.p || 0) && sameT) {
       modal.open({ title: "Este desafio é teu", body: "<p>É o link que criaste. Manda-o a quem quiseres desafiar: quem o abrir joga o mesmo tabuleiro.</p>", actions: [{ label: "Fechar", primary: true }] });
@@ -804,7 +808,7 @@
     /* No separador Online, só os modos que o servidor sabe confirmar (js/online.js). */
     const olDiffs = () => { const m = OL ? OL.modes(g.id) : []; return g.diffs.filter(x => m.includes(x.id)).concat(m.includes("dia") && !g.diffs.some(x => x.id === "dia") ? [DIA] : []); };
     const diffsOf = () => mode === "online" ? olDiffs() : (mode === "stats" && g.diffs.length > 1 ? [ALL] : []).concat(g.diffs, g.daily && !g.diffs.some(x => x.id === "dia") ? [DIA] : []);
-    /* Jogos com modos (a Cobra: com ou sem paredes) guardam o ranking em "dificuldade + sufixo do modo". */
+    /* Jogos com modos (o Elétrico: com ou sem paredes) guardam o ranking em "dificuldade + sufixo do modo". */
     const split = k => {
       if (!g.rankModes || k === "dia" || k === "*") return [k, g.rankModes ? g.rankModes[0].id : null];
       const m = g.rankModes.find(x => x.suffix && k.endsWith(x.suffix)) || g.rankModes.find(x => !x.suffix) || g.rankModes[0];

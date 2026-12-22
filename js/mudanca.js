@@ -21,10 +21,9 @@
     if (shown) return;
     ["v-menu", "v-game"].forEach(id => { const n = document.getElementById(id); if (n) n.hidden = true; });
     const has = Sala.backup && Sala.backup.hasData();
-    const logo = document.querySelector(".brand-mark");
     const v = el("main", { class: "view mv", id: "v-mudanca" });
     v.innerHTML =
-      '<div class="mv-card">' + (logo ? logo.outerHTML : "") +
+      '<div class="mv-card">' + '<img class="brand-mark" src="icon-192.png" alt="">' +
       "<h1>Mudámo-nos!</h1>" +
       '<p class="mv-lead">A Sala de Espera tem casa nova: <a href="' + esc(NEW) + '"><b>' + esc(NEW.replace(/^https:\/\//, "").replace(/\/$/, "")) + "</b></a>. Os jogos são os mesmos, com cara nova.</p>" +
       (has ? '<p>Os teus recordes, estatísticas, rivais e jogos a meio estão guardados neste endereço. O botão leva-os contigo.</p>' : "<p>Este browser ainda não tem progresso guardado aqui, por isso é só seguir.</p>") +

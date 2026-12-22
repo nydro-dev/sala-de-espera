@@ -6,7 +6,7 @@
 
   const DIFFS = [{ id: "beginner", label: "Iniciante" }, { id: "easy", label: "Fácil" }, { id: "medium", label: "Médio" }, { id: "hard", label: "Difícil" }, { id: "evil", label: "Diabólico" }];
   /* Gerador, avaliador e pontuação em js/logic/sudoku.js (o servidor usa o mesmo código, Fase 8). */
-  const { BASE, PEERS, unitsOf, rowOf, colOf, count, solve, generate, score, packBoard, unpackBoard } = SalaLogica.sudoku;
+  const { BASE, PEERS, UNITS, unitsOf, rowOf, colOf, count, solve, generate, score, packBoard, unpackBoard } = SalaLogica.sudoku;
 
   /* ---------- Estado ---------- */
   let S = null, els = null, hist = [], anims = {}, isDaily = false, duelD = null;
@@ -44,7 +44,7 @@
     const ph = { diff, puzzle: zero.slice(), solution: zero.slice(), vals: zero.slice(), notes: zero.slice(), sel: -1, errors: 0, hints: 0, time: 0, done: false, noteMode: false, pending: true, log: [] };
     if (dD) ph.bid = dD.bid;
     else if (daily_) { ph.daily = ds; if (practice) ph.practice = true; }
-    S = ph; hist = []; anims = {};
+    S = ph; hist = []; anims = {}; pintados = marca = null;
     const id = ++genId;
     if (els) { msg("A preparar o tabuleiro…"); syncDiff(); render(); }
     const build = () => {
@@ -60,7 +60,7 @@
       if (k != null) ph.k = k; /* tentativa do gerador: o servidor reconstrói a solução com ela (ranking online) */
       delete ph.pending;
       save();
-      if (els) { msg(dD ? "Mesmo tabuleiro de " + dD.n + ". Os pontos contam como num jogo normal." : daily_ ? dailyMsg() : ""); syncDiff(); render(); animateBoardIn(); }
+      if (els) { msg(dD ? "Mesmo tabuleiro de " + dD.n + ". Os pontos contam como num jogo normal." : daily_ ? dailyMsg() : "Completa um quadrado e o azulejo aparece."); syncDiff(); render(); animateBoardIn(); }
     };
     setTimeout(build, 40);
   }
@@ -89,12 +89,14 @@
     const grid = el("div", { class: "sgrid", role: "grid", "aria-label": "Tabuleiro de Sudoku" });
     for (let i = 0; i < 81; i++) {
       const cell = el("div", { class: "sc", role: "gridcell" });
-      cell.addEventListener("click", () => { S.sel = i; sound.tap(); render(); });
+      cell.addEventListener("click", () => { S.sel = i; marca = null; sound.tap(); render(); });
       cell.addEventListener("animationend", () => { delete anims[i]; cell.classList.remove("pop", "wave"); cell.style.removeProperty("--d"); });
       grid.appendChild(cell);
     }
+    const painel = el("div", { class: "sd-painel", id: "s-painel" });
+    grid.insertAdjacentHTML("beforeend", pinturaSVG()); painel.appendChild(grid); pintados = null;
     const m = el("div", { class: "msg", id: "s-msg", role: "status" });
-    c.board.append(grid, m);
+    c.board.append(painel, m);
 
     const diffSeg = duelD ? Sala.duel.tag(duelD) : isDaily
       ? el("div", { class: "mode-tag" }, ui.ICON.cal + "Desafio de " + esc(daily.label(S.daily)) + " · Médio")
@@ -133,11 +135,12 @@
     tool("s-hintb", ui.ICON.bulb, "Pista", hint);
 
     const kb = el("p", { class: "hint for-mouse" }, "Teclado: setas, <kbd>1</kbd>–<kbd>9</kbd>, <kbd>N</kbd> notas, <kbd>⌫</kbd> apagar, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfazer.");
-    c.controls.append(diffSeg, pad, tools, top, kb);
+    if (isDaily || duelD) c.controls.append(diffSeg, pad, tools, top, kb); else c.controls.append(pad, tools, diffSeg, top, kb);
 
     if (duelD) msg(S.done ? "Duelo terminado." : "Mesmo tabuleiro de " + duelD.n + ". Os pontos contam como num jogo normal.");
     else if (isDaily) msg(dailyMsg());
     else if (S.done) msg("Resolvido. Começa outro quando quiseres.");
+    else if (!progress()) msg("Completa um quadrado e o azulejo aparece.");
     if (S.pending) msg("A preparar o tabuleiro…");
     render();
     animateBoardIn();
@@ -177,6 +180,7 @@
       if (peers.has(i)) cls += " peer";
       if (sv && v === sv && i !== S.sel) cls += " same";
       if (v && !S.puzzle[i] && v !== S.solution[i]) cls += " err";
+      if (marca && marca.has(i) && i !== S.sel) cls += " pista";
       if (i === S.sel) cls += " sel";
       if (anims[i]) cls += " " + anims[i];
       c.className = cls;
@@ -197,6 +201,7 @@
       b.disabled = n >= 9 || S.done;
       b.querySelector(".left").textContent = 9 - n || "";
     });
+    pinta();
     pad.classList.toggle("notes-on", !!S.noteMode);
     const nb = document.getElementById("s-notes");
     nb.classList.toggle("on", !!S.noteMode); nb.setAttribute("aria-pressed", String(!!S.noteMode));
@@ -210,6 +215,67 @@
     const b = ranking.best("sudoku", isDaily ? "dia" : S.diff); set("s-best", b ? fmtNum(b.score) : "—");
     const ag = document.getElementById("s-again"); if (ag) ag.hidden = !S.done;
     const gu = document.getElementById("s-giveup"); if (gu) gu.disabled = !!S.done;
+  }
+
+  /* ---------- O painel ----------
+     Cada quadrado completo e certo fica pintado, a começar na casa que o fechou. */
+  const caixa = i => (rowOf(i) / 3 | 0) * 3 + (colOf(i) / 3 | 0);
+  let pintados = null, marca = null; /* pintados: null antes do primeiro desenho; marca: casas para onde a pista manda olhar */
+  function pinturaSVG() {
+    let h = "";
+    for (let b = 0; b < 9; b++) h += '<clipPath id="sd-corte' + b + '"><circle r="0"/></clipPath><g clip-path="url(#sd-corte' + b + ')"><g transform="translate(' + b % 3 * 90 + " " + (b / 3 | 0) * 90 + ')">' + Sala.azulejoSVG(b % 2) + "</g></g>";
+    return '<svg class="sd-pintura" viewBox="0 0 270 270" aria-hidden="true" focusable="false">' + h + "</svg>";
+  }
+  function pinta() {
+    const primeira = !pintados, antes = pintados || new Set(), cheios = new Set(S.pending ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    for (let i = 0; i < 81; i++) if (S.vals[i] !== S.solution[i]) cheios.delete(caixa(i));
+    for (let b = 0; b < 9; b++) {
+      if (!primeira && cheios.has(b) === antes.has(b)) continue;
+      const c = document.querySelector("#sd-corte" + b + " circle"); if (!c) return;
+      const i = S.sel >= 0 && caixa(S.sel) === b ? S.sel : (b / 3 | 0) * 27 + b % 3 * 3 + 10;
+      c.setAttribute("cx", colOf(i) * 30 + 15); c.setAttribute("cy", rowOf(i) * 30 + 15);
+      if (!cheios.has(b)) { c.setAttribute("r", 0); continue; }
+      if (primeira || !motion()) { c.setAttribute("r", 130); continue; }
+      const t0 = performance.now(); sound.azulejo();
+      (function cresce(t) { const k = Math.max(0, Math.min(1, (t - t0) / 750)); if (!c.isConnected || !pintados.has(b)) return; c.setAttribute("r", 130 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(cresce); })(t0);
+    }
+    pintados = cheios;
+    const p = document.getElementById("s-painel"); if (p) p.classList.toggle("pronto", !!S.done && isSolved());
+  }
+
+  /* ---------- A pista explica ----------
+     Procura o passo mais simples a partir do que está no tabuleiro e diz onde olhar e porquê; quem escreve
+     o número é o jogador. Devolve { i, v, casas, texto }. */
+  const BIT = v => 1 << v, conta = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; }, algarismos = m => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => m & BIT(v));
+  const tipo = u => rowOf(u[0]) === rowOf(u[8]) ? 0 : colOf(u[0]) === colOf(u[8]) ? 1 : 2, NESTA = ["Nesta linha", "Nesta coluna", "Neste quadrado"], DA = ["da linha", "da coluna", "do quadrado"], NESSA = ["nessa linha", "nessa coluna", "nesse quadrado"];
+  const TODAS = UNITS.slice().sort((a, b) => tipo(b) - tipo(a)); /* primeiro os quadrados, que se veem melhor */
+  function explica() {
+    const g = S.vals, cand = g.map((v, i) => { if (v) return 0; let m = 0x3FE; for (const p of PEERS[i]) if (g[p]) m &= ~BIT(g[p]); return m; });
+    const unico = i => { /* esta casa já tem resposta à vista? */
+      for (const u of TODAS) if (u.includes(i)) for (const v of algarismos(cand[i])) if (!u.some(k => k !== i && cand[k] & BIT(v))) return { i, v, casas: u, texto: NESTA[tipo(u)] + ", o " + v + " só cabe aqui." };
+      if (conta(cand[i]) === 1) { const v = algarismos(cand[i])[0]; return { i, v, casas: PEERS[i], texto: "À volta desta casa já estão todos os outros: só falta o " + v + "." }; }
+      return null;
+    };
+    const procura = () => { if (S.sel >= 0 && !g[S.sel]) { const r = unico(S.sel); if (r) return r; } for (let i = 0; i < 81; i++) if (!g[i]) { const r = unico(i); if (r) return r; } return null; };
+    const tira = (casas, m) => { let mudou = false; for (const i of casas) if (cand[i] & m) { cand[i] &= ~m; mudou = true; } return mudou; };
+    /* Candidatos alinhados e pares: o último corte feito é o que abre o passo, e é esse que se conta. */
+    const corta = () => {
+      for (const a of TODAS) for (const b of TODAS) {
+        if (a === b) continue; const meio = a.filter(i => b.includes(i)); if (meio.length !== 3) continue;
+        for (let v = 1; v <= 9; v++) { const onde = a.filter(i => cand[i] & BIT(v)); if (onde.length && onde.every(i => meio.includes(i)) && tira(b.filter(i => !meio.includes(i)), BIT(v))) return { casas: a, texto: NESTA[tipo(a)] + ", o " + v + " fica numa das casas marcadas, por isso sai do resto " + DA[tipo(b)] + "." }; }
+      }
+      for (const u of TODAS) {
+        const l = u.filter(i => cand[i]);
+        for (const a of l) if (conta(cand[a]) === 2) for (const b of l) if (b > a && cand[b] === cand[a]) { const [x, y] = algarismos(cand[a]); if (tira(l.filter(i => i !== a && i !== b), cand[a])) return { casas: [a, b], texto: "As duas casas marcadas ficam com o " + x + " e o " + y + ": mais ninguém os pode ter " + NESSA[tipo(u)] + "." }; }
+      }
+      return null;
+    };
+    let r = procura(), corte = null;
+    for (let k = 0; !r && k < 200; k++) { const c = corta(); if (!c) break; corte = c; r = procura(); }
+    if (r && corte) return { i: r.i, v: r.v, casas: corte.casas, texto: corte.texto + " Assim, nesta casa fica o " + r.v + "." };
+    if (r) return r;
+    let i = -1; for (let k = 0; k < 81; k++) if (!g[k] && (i < 0 || conta(cand[k]) < conta(cand[i]))) i = k;
+    return i < 0 ? null : { i, v: S.solution[i], casas: PEERS[i], texto: "Este passo já pede técnicas avançadas. Nesta casa fica o " + S.solution[i] + "." };
   }
 
   /* ---------- Animações ---------- */
@@ -240,13 +306,15 @@
       push(); S.vals[i] = 0; rec(i, 0, 0); sound.tap();
     } else {
       const before = unitsOf(i).map(unitDone);
-      push(); S.vals[i] = v; S.notes[i] = 0; rec(i, v, 0);
+      const dica = S.pistaEm && S.pistaEm.i === i && v === S.solution[i];
+      push(); S.vals[i] = v; S.notes[i] = 0; rec(i, v, dica ? 1 : 0); marca = null;
+      if (dica) S.pistaEm = null;
       if (v !== S.solution[i]) {
         S.errors++; sound.error(); vibrate(60); anim(i, "pop");
         if (!(S.errors % 3)) toast(S.errors + " erros: cada um custa pontos.");
       } else {
         for (const p of PEERS[i]) S.notes[p] &= ~(1 << v);
-        anim(i, "pop"); sound.place(); vibrate(10);
+        anim(i, "pop"); sound.loica(); vibrate(10); msg("");
         const fresh = unitsOf(i).filter((u, k) => !before[k] && unitDone(u));
         if (fresh.length && !isSolved()) {
           setTimeout(() => sound.line(), 90); vibrate([15, 40, 15]);
@@ -269,24 +337,22 @@
     h.vals.forEach((v, i) => { if (v !== S.vals[i]) rec(i, v, 2); });
     S.vals = h.vals; S.notes = h.notes; sound.tap(); save(); render();
   }
+  /* A pista paga-se quando se pede e fica por usar (S.pistaEm) até se escrever o número nessa casa: é essa
+     jogada que vai no registo com o tipo 1, para o servidor contar as mesmas pistas. */
   function hint() {
     if (S.done || S.pending) return;
-    let i = S.sel;
-    if (i < 0 || S.vals[i] === S.solution[i]) {
-      const cand = []; for (let k = 0; k < 81; k++) if (S.vals[k] !== S.solution[k]) cand.push(k);
-      if (!cand.length) return; i = cand[Math.random() * cand.length | 0];
-    }
-    push(); S.vals[i] = S.solution[i]; S.notes[i] = 0; S.sel = i; S.hints++; rec(i, S.solution[i], 1);
-    for (const p of PEERS[i]) S.notes[p] &= ~(1 << S.solution[i]);
-    sound.place(); anim(i, "pop");
-    msg("Pista usada: custa " + fmtNum(BASE[S.diff] * 0.1) + " pontos.");
-    check(); save(); render();
+    const mal = S.vals.findIndex((v, i) => v && v !== S.solution[i]);
+    if (mal >= 0) { S.sel = mal; marca = null; sound.tap(); msg("Antes de continuar, revê esta casa: o " + S.vals[mal] + " não fica aqui.", true); render(); return; }
+    const velha = S.pistaEm, p = velha && !S.vals[velha.i] ? velha : explica(); if (!p) return;
+    if (p !== velha) { S.hints++; S.pistaEm = { i: p.i, v: p.v, casas: p.casas.slice(), texto: p.texto }; }
+    S.sel = p.i; S.noteMode = false; marca = new Set(p.casas);
+    sound.place(); msg(p.texto + (p !== velha ? " (−" + fmtNum(BASE[S.diff] * 0.1) + " pontos)" : ""));
+    save(); render();
   }
   const isSolved = () => S.vals.every((v, i) => v === S.solution[i]);
   function check() {
     if (!isSolved()) return;
     S.done = true; save();
-    if (motion() && els) for (let i = 0; i < 81; i++) anim(i, "wave", (rowOf(i) + colOf(i)) * 35);
     const sc = score(S), dl = DIFFS.find(d => d.id === S.diff).label;
     msg("Resolvido em " + fmtTime(S.time) + ".");
     const dd = S.daily, practice = !!(dd && (S.practice || daily.result("sudoku", dd)));
@@ -304,7 +370,7 @@
         onNew: () => dd ? Sala.go("sudoku") : newGame(S.diff)
       });
       if (dd && els) msg(dailyMsg());
-    }, motion() ? 900 : 100);
+    }, motion() ? 1900 : 100);
   }
 
   function onKey(e) {
@@ -318,7 +384,7 @@
       const r = rowOf(i), c = colOf(i);
       if (k === "ArrowUp") i = ((r + 8) % 9) * 9 + c; if (k === "ArrowDown") i = ((r + 1) % 9) * 9 + c;
       if (k === "ArrowLeft") i = r * 9 + (c + 8) % 9; if (k === "ArrowRight") i = r * 9 + (c + 1) % 9;
-      S.sel = i; render(); e.preventDefault();
+      S.sel = i; marca = null; render(); e.preventDefault();
     }
   }
   function tick() {
@@ -338,6 +404,8 @@
       "<li><b>Notas:</b> com as notas ligadas, os números ficam como apontamentos pequenos na casa.</li>" +
       "<li><b>Teclado:</b> setas para mover, <kbd>1</kbd>–<kbd>9</kbd> para escrever, <kbd>N</kbd> para as notas, <kbd>⌫</kbd> para apagar, <kbd>Ctrl</kbd>+<kbd>Z</kbd> para desfazer.</li>" +
       "<li>O número pequeno por baixo de cada tecla diz quantos faltam colocar.</li></ul>" +
+      "<h4>O painel</h4><p>Cada quadrado de 3×3 que completas fica pintado. Com os nove, tens um painel de azulejos.</p>" +
+      "<h4>Pistas</h4><p>A pista mostra o passo mais simples: marca as casas para onde olhar e explica porquê. O número és tu que o escreves.</p>" +
       "<h4>Pontuação</h4><ul>" +
       "<li>Base: 500 no Iniciante, 1000 no Fácil, 2000 no Médio, 3500 no Difícil e 5000 no Diabólico.</li>" +
       "<li>O tempo vai descontando: a base esgota-se aos 20 minutos no Iniciante, aos 40 no Fácil, Médio e Difícil, e aos 60 no Diabólico.</li>" +

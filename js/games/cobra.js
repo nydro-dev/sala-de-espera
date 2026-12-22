@@ -1,4 +1,6 @@
-/* Sala de Espera — Cobra */
+/* Sala de Espera — Elétrico (id "cobra": era a Cobra até à versão 25).
+   As regras, as sementes, os pontos e os duelos são os mesmos; mudou o que se vê: um elétrico, à noite,
+   a apanhar passageiros pela calçada. A "maçã" do código é um passageiro e a "dourada" um fadista. */
 (function () {
   "use strict";
   const { el, fmtNum, fmtTime, store, sound, vibrate, motion, fx, modal, ranking, ui, finish } = Sala;
@@ -14,7 +16,7 @@
   let S = null, els = null, cv = null, cx = null, raf = 0, last = 0, acc = 0, queue = [], swipe = null, born = 0, deadAt = 0, duelD = null;
   const KEY = () => duelD ? "cobra:duelo" : "cobra";
   const parseKey = k => { const livre = /-livre$/.test(k); return { speed: k.replace(/-livre$/, ""), mode: livre ? "livre" : "paredes" }; };
-  let prevSnake = null, frac = 1, frame = 0, bgCache = null, bgKey = "";
+  let frac = 1, bgCache = null, bgKey = "";
 
   /* ---------- Estado ---------- */
   /* As maçãs saem da semente do jogo, pela ordem (a n.ª maçã aparece sempre no mesmo sítio, se estiver livre):
@@ -26,7 +28,7 @@
   function load() {
     const d = store.get(KEY(), null);
     if (d && d.snake && d.snake.length && (!duelD || d.bid === duelD.bid)) {
-      S = d; if (S.state === "run") S.state = "pause";
+      S = d; rasto = []; brilhos = []; if (S.state === "run") S.state = "pause";
       if (!S.seed) { S.seed = Sala.duel.newSeed(); S.appleN = 0; S.legacy = true; } /* jogo de antes das sementes: não dá para desafiar */
       return true;
     }
@@ -44,7 +46,7 @@
       store.set("cobraPrefs", { speed, mode });
       S = fresh(speed, mode);
     }
-    queue = []; acc = 0;
+    queue = []; acc = 0; frac = 1; brilhos = []; rasto = [3, 2, 1].map(k => [N / 2 | 0, k]);
     S.apple = nextApple(); born = performance.now();
     save(); if (els) { els.wrap.classList.remove("shake"); syncSegs(); msg(""); draw(); stats(); }
   }
@@ -74,7 +76,7 @@
   const interval = () => speedOf(S.speed).ms * Math.max(.55, 1 - S.apples * .012);
 
   /* ---------- Jogo ---------- */
-  function start() { if (S.state === "ready" || S.state === "pause") { S.state = "run"; acc = 0; prevSnake = null; last = performance.now(); sound.tap(); syncPause(); lock(true); } }
+  function start() { if (S.state === "ready" || S.state === "pause") { S.state = "run"; acc = 0; last = performance.now(); sound.tap(); syncPause(); lock(true); } }
   function pause() { if (S.state === "run") { S.state = "pause"; save(); syncPause(); lock(false); draw(); } }
   /* Com o jogo a correr, a página não desliza: um dedo fora do tabuleiro não faz scroll sem querer. */
   function lock(on) { document.documentElement.classList.toggle("cb-lock", !!on); if (on) scrollTo(0, 0); }
@@ -91,7 +93,6 @@
     if (queue.length < 3) queue.push(d);
   }
   function step() {
-    prevSnake = S.snake.map(p => p.slice()); /* para desenhar o movimento suave entre casas */
     if (queue.length) S.dir = queue.shift();
     const h = S.snake[0];
     let r = h[0] + S.dir[0], c = h[1] + S.dir[1];
@@ -105,38 +106,38 @@
     let ate = false;
     if (S.apple && S.apple[0] === r && S.apple[1] === c) {
       S.score += APPLE * mult; S.apples++; S.grow += 1; ate = true;
-      sound.place(); vibrate(10);
+      brilhos.push({ p: [r, c], s: "+" + APPLE * mult, t0: performance.now() }); sound.sino(); vibrate(10);
       S.apple = null; S.apple = nextApple(); born = performance.now();
       if (!S.gold && Sala.rng("cobra:" + S.seed + ":gc:" + S.apples)() < GOLD_CHANCE) { const p = freeCell("g:" + S.apples); if (p) S.gold = { p, life: GOLD_STEPS, born: performance.now() }; }
     }
     if (S.gold && S.gold.p[0] === r && S.gold.p[1] === c) {
       S.score += GOLD * mult; S.golds++; S.grow += 2; S.gold = null; ate = true;
-      sound.line(); vibrate(25);
+      brilhos.push({ p: [r, c], s: "+" + GOLD * mult, o: true, t0: performance.now() }); sound.sino(); sound.line(); vibrate(25);
     }
     if (S.gold && --S.gold.life <= 0) S.gold = null;
-    if (S.grow > 0) S.grow--; else S.snake.pop();
+    if (S.grow > 0) S.grow--; else { rasto.unshift(S.snake.pop()); rasto.length = Math.min(rasto.length, 8); } /* rasto: só para os carris */
     if (ate) stats();
     if (!S.apple) return die(true); /* encheu o tabuleiro */
   }
   function die(full) {
-    S.state = "over"; deadAt = performance.now(); prevSnake = null; lock(false); save(); syncPause(); draw(); stats();
-    if (full) { msg("Encheste o tabuleiro todo!"); }
+    S.state = "over"; deadAt = performance.now(); lock(false); save(); syncPause(); draw(); stats();
+    if (full) { msg("Encheste a cidade toda!"); }
     else {
       sound.boom(); vibrate([40, 40, 90]);
       if (els) {
         els.wrap.classList.remove("shake"); void els.wrap.offsetWidth; els.wrap.classList.add("shake");
-        const rc = cv.getBoundingClientRect(), cs = rc.width / N, h = S.snake[0];
-        fx.burst(rc.left + (h[1] + .5) * cs, rc.top + (h[0] + .5) * cs);
+        const rc = cv.getBoundingClientRect(), { M, cs } = medidas(), h = S.snake[0];
+        fx.burst(rc.left + M + (h[1] + .5) * cs, rc.top + M + (h[0] + .5) * cs);
       }
     }
     if (!S.score && !duelD) { Sala.stats.record("cobra", keyOf(S.speed, S.mode), { time: S.time, score: 0 }); msg("Sem pontos desta vez. Tenta outra vez.", true); return; }
-    msg(duelD ? "Duelo terminado." : full ? "" : "Fim de jogo.", !full);
+    msg(duelD ? "Duelo terminado." : full ? "" : "Fim da linha.", !full);
     const lbl = labelOf(S.speed, S.mode), dD = duelD;
     setTimeout(() => {
       if (!els || S.state !== "over") return;
       finish({
-        game: "cobra", diff: keyOf(S.speed, S.mode), diffLabel: lbl, title: full ? "Ganhaste" : "Fim de jogo", score: S.score, time: S.time, duel: dD, progress: S.snake.length,
-        breakdown: [["Modo", lbl], ["Maçãs", fmtNum(S.apples)], ["Maçãs douradas", fmtNum(S.golds)], ["Tamanho final", fmtNum(S.snake.length)], ["Tempo", fmtTime(S.time)]],
+        game: "cobra", diff: keyOf(S.speed, S.mode), diffLabel: lbl, title: full ? "Ganhaste" : "Fim da linha", score: S.score, time: S.time, duel: dD, progress: S.snake.length,
+        breakdown: [["Modo", lbl], ["Passageiros", fmtNum(S.apples)], ["Fadistas", fmtNum(S.golds)], ["Carruagens", fmtNum(S.snake.length)], ["Tempo", fmtTime(S.time)]],
         extra: { len: S.snake.length }, onNew: () => newGame(),
         challenge: S.legacy ? null : { d: keyOf(S.speed, S.mode), b: S.seed, p: S.snake.length }
       });
@@ -157,96 +158,122 @@
     draw(now);
   }
 
-  /* ---------- Desenho ---------- */
-  let col = {};
-  function readColors() {
-    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
-    col = { bg: v("--surface"), alt: v("--surface-2"), line: v("--line"), wall: v("--line-strong"), body: v("--blue"), head: v("--blue-ink"), ink: v("--ink"), apple: "#E8352E", gold: v("--yellow"), bad: v("--bad"), muted: v("--muted") };
-  }
-  function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, r) : cx.rect(x, y, w, h); cx.fill(); }
-  /* Fundo xadrez guardado numa imagem: só se redesenha quando muda o tamanho ou o tema. */
-  function background(size, cs) {
-    const dpr = devicePixelRatio || 1, key = size + "|" + dpr + "|" + col.bg + col.alt;
-    if (bgKey !== key) {
-      bgCache = document.createElement("canvas"); bgCache.width = bgCache.height = Math.round(size * dpr);
-      const b = bgCache.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0);
-      b.fillStyle = col.bg; b.fillRect(0, 0, size, size); b.fillStyle = col.alt;
-      for (let r = 0; r < N; r++) for (let c = (r % 2); c < N; c += 2) b.fillRect(c * cs, r * cs, cs, cs);
-      bgKey = key;
+  /* ---------- Desenho ----------
+     Vista de cima. O chão (calçada, telhados e candeeiros) desenha-se uma vez; em cada imagem vão por cima os
+     carris, as pessoas, o elétrico e a noite, que é uma máscara escura com as luzes recortadas. */
+  const VIVOS = ["#C2452D", "#2C6FD8", "#17805C", "#E8E2D2", "#8C4FA8"];
+  const dprDe = () => Math.min(2.5, devicePixelRatio || 1);
+  let luz = null, lx = null, rasto = [], brilhos = [], candeeiros = [];
+  const medidas = () => { const size = cv.width / dprDe(), M = Math.round(size * .02) + 5; return { size, M, cs: (size - 2 * M) / N }; };
+  function background() {
+    const { size, M, cs } = medidas(), dpr = dprDe(), livre = S.mode === "livre", key = size + "|" + dpr + "|" + livre;
+    if (bgKey === key) return bgCache;
+    bgKey = key; bgCache = document.createElement("canvas"); bgCache.width = bgCache.height = cv.width;
+    const b = bgCache.getContext("2d"), r = Sala.rng("calcada"), G = N * cs; b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (livre) { b.fillStyle = "#6f6a5e"; b.fillRect(0, 0, size, size); }
+    else { /* telhados à volta */
+      b.fillStyle = "#7c2918"; b.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 6) for (let x = (y / 6 % 2) * 5 - 5; x < size; x += 10) { b.fillStyle = "hsl(" + (10 + r() * 9) + " " + (56 + r() * 12) + "% " + (31 + r() * 13) + "%)"; b.beginPath(); rrect(b, x, y, 9, 7.5, 3); b.fill(); }
+      b.fillStyle = "#2a130c"; b.fillRect(M - 4, M - 4, G + 8, G + 8);
     }
+    /* Calçada: pedras claras com a onda de basalto. */
+    b.fillStyle = "#8f897b"; b.fillRect(M, M, G, G);
+    const p = cs / 4, a = livre ? 0 : M, z = livre ? size : M + G;
+    for (let y = a; y < z - .5; y += p) for (let x = a; x < z - .5; x += p) {
+      const u = (x - M) / cs, w = (y - M) / cs, f = ((w + Math.sin(u * Math.PI / 2.5) * .8) % 4 + 4) % 4, preta = f < 1.15, l = preta ? 27 + r() * 9 : 74 + r() * 14;
+      b.fillStyle = "hsl(" + (preta ? 218 : 42) + " " + (preta ? 12 : 14) + "% " + l + "%)"; b.fillRect(x + r() * .5 + .3, y + r() * .5 + .3, Math.min(p, z - x) - 1, Math.min(p, z - y) - 1);
+    }
+    candeeiros = [];
+    for (let k = 0; k < 4; k++) { const q = M + (k + .5) * G / 4; candeeiros.push([M / 2, q], [size - M / 2, q]); if (k % 2) candeeiros.push([q - G / 8, M / 2], [q - G / 8, size - M / 2]); }
+    candeeiros.forEach(([x, y]) => { b.fillStyle = "#12151d"; b.beginPath(); b.arc(x, y, M * .42, 0, 7); b.fill(); b.fillStyle = "#fff1c2"; b.beginPath(); b.arc(x, y, M * .24, 0, 7); b.fill(); });
     return bgCache;
   }
-  /* Posição de cada segmento entre a casa anterior e a atual (t de 0 a 1). */
-  function segPos(i, t) {
-    const now = S.snake[i], was = prevSnake && prevSnake[i];
-    if (!was || t >= 1) return [now[0], now[1]];
-    if (Math.abs(was[0] - now[0]) + Math.abs(was[1] - now[1]) !== 1) return [now[0], now[1]]; /* atravessou a parede */
-    return [was[0] + (now[0] - was[0]) * t, was[1] + (now[1] - was[1]) * t];
-  }
+  function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
   function draw(now) {
     if (!cx || !S) return;
     now = now || performance.now();
-    if (frame++ % 30 === 0 || !col.bg) readColors();
-    const dpr = devicePixelRatio || 1, size = cv.width / dpr, cs = size / N;
-    cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(background(size, cs), 0, 0);
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const anim = motion(), t = anim ? frac : 1;
-    /* Maçã (cresce ao aparecer) */
-    if (S.apple) {
-      const k = anim ? Math.min(1, (now - born) / 220) : 1, s = .5 + .5 * (1 - Math.pow(1 - k, 3));
-      const [r, c] = S.apple, x = (c + .5) * cs, y = (r + .5) * cs;
-      cx.fillStyle = col.apple; cx.beginPath(); cx.arc(x, y + cs * .04, cs * .36 * s, 0, 6.29); cx.fill();
-      cx.fillStyle = "#1D7A3E"; cx.beginPath(); cx.ellipse(x + cs * .12 * s, y - cs * .3 * s, cs * .13 * s, cs * .07 * s, -.6, 0, 6.29); cx.fill();
-    }
-    if (S.gold) {
-      const [r, c] = S.gold.p, x = (c + .5) * cs, y = (r + .5) * cs;
-      const pulse = anim ? 1 + .08 * Math.sin(now / 120) : 1, f = S.gold.life / GOLD_STEPS;
-      cx.strokeStyle = col.gold; cx.lineWidth = Math.max(2, cs * .1);
-      cx.beginPath(); cx.arc(x, y, cs * .46, -Math.PI / 2, -Math.PI / 2 + f * 6.283); cx.stroke();
-      cx.fillStyle = col.gold; cx.beginPath(); cx.arc(x, y, cs * .3 * pulse, 0, 6.29); cx.fill();
-      cx.fillStyle = "rgba(255,255,255,.8)"; cx.beginPath(); cx.arc(x - cs * .09, y - cs * .09, cs * .07, 0, 6.29); cx.fill();
-    }
-    /* Corpo: uma linha grossa e redonda pelos centros dos segmentos, cortada onde atravessa a parede */
-    const pts = S.snake.map((_, i) => segPos(i, t));
-    cx.strokeStyle = col.body; cx.lineWidth = cs * .78; cx.lineCap = "round"; cx.lineJoin = "round";
-    cx.beginPath();
-    pts.forEach((p, i) => {
-      const x = (p[1] + .5) * cs, y = (p[0] + .5) * cs, q = pts[i - 1];
-      if (!q || Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) > 1.01) cx.moveTo(x, y); else cx.lineTo(x, y);
+    const { size, M, cs } = medidas(), dpr = dprDe(), G = N * cs, anim = motion(), t = anim ? frac : 1, livre = S.mode === "livre";
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(background(), 0, 0); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* Caminho sem saltos: quem sai por um lado entra pelo outro, por isso desfaz-se o salto e desenha-se em cada volta. */
+    const P = []; let ox = 0, oy = 0;
+    S.snake.concat(rasto).forEach(p => { const q = P[P.length - 1]; if (q) { const dx = p[1] + ox - q[0], dy = p[0] + oy - q[1]; if (dx > N / 2) ox -= N; else if (dx < -N / 2) ox += N; if (dy > N / 2) oy -= N; else if (dy < -N / 2) oy += N; } P.push([p[1] + ox, p[0] + oy]); });
+    const n = S.snake.length, cru = d => { const s = Math.max(0, Math.min(P.length - 1, d + 1 - t)), i = Math.min(P.length - 2, s | 0), a = P[i], b = P[i + 1], f = s - i; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    /* Ponto a d casas da frente, com as curvas arredondadas pela média dos vizinhos. */
+    const em = d => { let x = 0, y = 0; for (const o of [-.4, -.2, 0, .2, .4]) { const p = cru(Math.max(d + o, 0)); x += p[0]; y += p[1]; } return [M + (x / 5 + .5) * cs, M + (y / 5 + .5) * cs]; };
+    const ang = d => { const a = em(d), b = em(d + .5); return a[0] === b[0] && a[1] === b[1] ? Math.atan2(S.dir[0], S.dir[1]) : Math.atan2(a[1] - b[1], a[0] - b[0]); };
+    const voltas = livre ? [...new Set(P.map(p => Math.floor(p[0] / N) + "," + Math.floor(p[1] / N)))].map(k => k.split(",").map(v => -v * G)) : [[0, 0]];
+    /* No limite, a carruagem vê-se dos dois lados. */
+    if (livre) voltas.slice().forEach(([a, b]) => { for (const [x, y] of [[G, 0], [-G, 0], [0, G], [0, -G]]) if (!voltas.some(v => Math.abs(v[0] - a - x) + Math.abs(v[1] - b - y) < 1)) voltas.push([a + x, b + y]); });
+    const emCada = f => voltas.forEach(([x, y]) => { cx.save(); cx.translate(x, y); f(); cx.restore(); });
+    cx.save(); cx.beginPath(); cx.rect(livre ? 0 : M - 3, livre ? 0 : M - 3, livre ? size : G + 6, livre ? size : G + 6); cx.clip();
+    emCada(() => { /* carris */
+      const fim = Math.min(n + 6, P.length - 1);
+      for (const lado of [-1, 1]) for (let d = 0; d < fim; d += .34) {
+        const a = em(d), b = em(d + .34), q = ang(d) + Math.PI / 2, o = lado * cs * .19, al = d < n ? 1 : Math.max(0, 1 - (d - n) / 6);
+        cx.strokeStyle = "rgba(40,44,56," + al * .85 + ")"; cx.lineWidth = Math.max(2, cs * .1); cx.beginPath(); cx.moveTo(a[0] + Math.cos(q) * o, a[1] + Math.sin(q) * o); cx.lineTo(b[0] + Math.cos(q) * o, b[1] + Math.sin(q) * o); cx.stroke();
+        cx.strokeStyle = "rgba(222,230,245," + al * .8 + ")"; cx.lineWidth = Math.max(.8, cs * .035); cx.stroke();
+      }
     });
-    if (pts.length === 1) cx.lineTo((pts[0][1] + .5) * cs + .1, (pts[0][0] + .5) * cs);
-    cx.stroke();
-    /* Cabeça com olhos a olhar para onde vai */
-    const dead = S.state === "over" && S.apple !== null;
-    const [hr, hc] = pts[0], hx = hc * cs, hy = hr * cs, pad = cs * .06;
-    cx.fillStyle = dead ? col.bad : col.head; rr(hx + pad, hy + pad, cs - pad * 2, cs - pad * 2, cs * .32);
-    const [dr, dc] = S.dir, ex = (hc + .5 + dc * .14) * cs, ey = (hr + .5 + dr * .14) * cs, off = cs * .18;
-    const eyes = dr ? [[ex - off, ey], [ex + off, ey]] : [[ex, ey - off], [ex, ey + off]];
-    eyes.forEach(([x, y]) => {
-      cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(x, y, cs * .12, 0, 6.29); cx.fill();
-      cx.fillStyle = "#14213D"; cx.beginPath(); cx.arc(x + dc * cs * .04, y + dr * cs * .04, cs * .06, 0, 6.29); cx.fill();
-    });
-    /* Moldura: contínua com paredes, tracejada sem elas */
-    cx.strokeStyle = S.mode === "livre" ? col.line : col.wall; cx.lineWidth = S.mode === "livre" ? 2 : 4;
-    cx.setLineDash(S.mode === "livre" ? [6, 6] : []); cx.strokeRect(1, 1, size - 2, size - 2); cx.setLineDash([]);
-    /* Avisos por cima */
+    const lugar = p => [M + (p[1] + .5) * cs, M + (p[0] + .5) * cs], gente = [];
+    if (S.apple) gente.push([...lugar(S.apple), 0]); if (S.gold) gente.push([...lugar(S.gold.p), 1]);
+    if (S.apple) pessoa(...lugar(S.apple), cs, now, anim);
+    if (S.gold) fadista(...lugar(S.gold.p), cs, now, anim);
+    emCada(() => { for (let k = n - 1; k >= 0; k--) carro(em(k), ang(k), cs, k === 0, k === n - 1); });
+    cx.restore();
+    /* A noite: máscara em ponto pequeno (chega para luz difusa) com as luzes recortadas, e depois o brilho quente. */
+    const q4 = Math.max(2, Math.round(size / 4)); if (!luz || luz.width !== q4) { luz = document.createElement("canvas"); luz.width = luz.height = q4; lx = luz.getContext("2d"); }
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-over"; lx.globalAlpha = 1; lx.clearRect(0, 0, q4, q4); lx.fillStyle = "rgba(8,16,58,.66)"; lx.fillRect(0, 0, q4, q4); lx.scale(q4 / size, q4 / size); lx.globalCompositeOperation = "destination-out";
+    const poca = (g, x, y, r, c) => { if (x < -r || y < -r || x > size + r || y > size + r) return; const q = g.createRadialGradient(x, y, 0, x, y, r); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    const furo = f => ["rgba(0,0,0," + f + ")", "rgba(0,0,0," + f * .6 + ")", "rgba(0,0,0,0)"];
+    gente.forEach(([x, y, o]) => poca(lx, x, y, cs * (o ? 4 : 3), furo(.95))); candeeiros.forEach(([x, y]) => poca(lx, x, y, cs * 4.4, furo(.75)));
+    const cone = (g, abre, f) => voltas.forEach(([vx, vy]) => { const [x0, y0] = em(0), x = x0 + vx, y = y0 + vy, a = ang(0), L = cs * 8.5; if (x < -L || y < -L || x > size + L || y > size + L) return; const q = g.createRadialGradient(x, y, 0, x, y, L); f.forEach((v, i) => q.addColorStop(i / (f.length - 1), v)); g.fillStyle = q; abre.forEach(ab => { g.beginPath(); g.moveTo(x, y); g.arc(x, y, L, a - ab, a + ab); g.fill(); }); });
+    voltas.forEach(([vx, vy]) => { for (let k = 0; k < n; k++) { const [x, y] = em(k); poca(lx, x + vx, y + vy, cs * 1.9, furo(.7)); } });
+    lx.globalAlpha = .26; cone(lx, [.5, .43, .36, .29, .22, .15], furo(1)); lx.globalAlpha = 1;
+    cx.imageSmoothingEnabled = true; cx.drawImage(luz, 0, 0, size, size);
+    cx.globalCompositeOperation = "lighter";
+    cx.globalAlpha = .42; cone(cx, [.42, .3, .18], ["rgba(255,214,130,.34)", "rgba(255,190,90,0)"]); cx.globalAlpha = 1;
+    gente.forEach(([x, y, o]) => poca(cx, x, y, cs * 2.4, [o ? "rgba(255,190,60,.42)" : "rgba(255,170,80,.24)", "rgba(0,0,0,0)"]));
+    candeeiros.forEach(([x, y]) => { poca(cx, x, y, cs * 3.4, ["rgba(255,150,50,.32)", "rgba(0,0,0,0)"]); poca(cx, x, y, cs * .7, ["rgba(255,240,200,.95)", "rgba(0,0,0,0)"]); });
+    cx.globalCompositeOperation = "source-over";
+    if (livre) { cx.strokeStyle = "rgba(233,174,43,.7)"; cx.lineWidth = 2; cx.setLineDash([7, 7]); cx.strokeRect(M - 1, M - 1, G + 2, G + 2); cx.setLineDash([]); }
+    /* Pontos a subir de onde entrou o passageiro */
+    cx.textAlign = "center"; cx.textBaseline = "middle"; cx.lineJoin = "round";
+    brilhos = brilhos.filter(b => now - b.t0 < 850);
+    brilhos.forEach(b => { const k = (now - b.t0) / 850, [x, y] = lugar(b.p), Y = Math.max(16, y - cs * (.8 + (anim ? k * 1.2 : 0))); cx.globalAlpha = 1 - k * k; if (anim) { cx.strokeStyle = "#ffdc7a"; cx.lineWidth = 3 * (1 - k); cx.beginPath(); cx.arc(x, y, cs * (.5 + k * 1.8), 0, 7); cx.stroke(); } cx.font = "750 " + (b.o ? 26 : 20) + "px Jost,sans-serif"; cx.lineWidth = 5; cx.strokeStyle = "#101B36"; const X = Math.max(26, Math.min(size - 26, x)); cx.strokeText(b.s, X, Y); cx.fillStyle = "#fff"; cx.fillText(b.s, X, Y); cx.globalAlpha = 1; });
+    /* Convite: no terço de cima, ou em baixo se o elétrico estiver em cima. */
     if (S.state === "ready" || S.state === "pause") {
-      cx.fillStyle = "rgba(0,0,0,.45)"; cx.fillRect(0, 0, size, size);
-      /* Painel opaco no terço de cima: a cobra nasce a meio e o texto não pode ficar por cima dela. */
-      const touch = matchMedia("(hover:none) and (pointer:coarse)").matches;
-      const sub = touch ? "Desliza o dedo para começar" : "Carrega numa seta para começar";
-      /* Em pausa, vai para a metade oposta à cabeça, para se ver onde a cobra está. */
-      const low = S.state === "pause" && S.snake[0][0] < N / 2;
-      const pw = size * .78, ph = size * .24, px = (size - pw) / 2, py = low ? size * .68 : size * .08, pr = size * .04;
-      cx.fillStyle = "#14213D"; cx.strokeStyle = "#E0A526"; cx.lineWidth = Math.max(2, size * .006);
-      cx.beginPath(); if (cx.roundRect) cx.roundRect(px, py, pw, ph, pr); else cx.rect(px, py, pw, ph); cx.fill(); cx.stroke();
-      cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.textBaseline = "middle";
-      cx.font = "900 " + Math.round(size * .075) + "px Jost,system-ui,sans-serif";
-      cx.fillText(S.state === "pause" ? "Pausa" : "Pronta?", size / 2, py + ph * .38);
-      cx.font = "500 " + Math.round(size * .042) + "px Jost,system-ui,sans-serif";
-      cx.fillStyle = "#D2DAE6";
-      cx.fillText(S.state === "pause" ? sub.replace("começar", "continuar") : sub, size / 2, py + ph * .74);
+      const toque = matchMedia("(hover:none) and (pointer:coarse)").matches, pausa = S.state === "pause", k = Math.min(1.15, size / 400), low = pausa && S.snake[0][0] < N / 2, y = low ? size * .78 : size * .2;
+      cx.fillStyle = "rgba(5,10,28,.84)"; cx.beginPath(); rrect(cx, size / 2 - 158 * k, y - 44 * k, 316 * k, 88 * k, 22 * k); cx.fill();
+      cx.fillStyle = "#F6F4EC"; cx.font = "700 " + 28 * k + "px Jost,sans-serif"; cx.fillText(pausa ? "Em pausa" : toque ? "Desliza para partir" : "Carrega numa seta", size / 2, y - 13 * k);
+      cx.font = "450 " + 16.5 * k + "px Jost,sans-serif"; cx.fillText(pausa ? (toque ? "Desliza para continuar." : "Carrega numa seta para continuar.") : "Apanha quem espera. Não batas em ti.", size / 2, y + 19 * k);
     }
+  }
+  function carro([x, y], a, C, frente, cauda) {
+    const L = C * .97, B = C * .8, g = cx, u = C / 34; g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = "rgba(0,0,0,.38)"; g.beginPath(); rrect(g, -L / 2 + 2 * u, -B / 2 + 4 * u, L, B, 6 * u); g.fill();
+    g.fillStyle = "#1a1f30"; g.fillRect(-L / 2 - 4 * u, -2.5 * u, L + 4 * u, 5 * u);
+    const am = g.createLinearGradient(0, -B / 2, 0, B / 2); am.addColorStop(0, "#ffcf4d"); am.addColorStop(.5, "#eeb022"); am.addColorStop(1, "#b97c0e");
+    g.fillStyle = am; g.beginPath(); rrect(g, -L / 2, -B / 2, L, B, frente ? [6 * u, B * .42, B * .42, 6 * u] : cauda ? [B * .36, 5 * u, 5 * u, B * .36] : 5 * u); g.fill();
+    g.fillStyle = "#17213d"; for (let k = 0; k < 3; k++) { g.fillRect(-L * .36 + k * L * .25, -B / 2 + u, L * .17, 2.8 * u); g.fillRect(-L * .36 + k * L * .25, B / 2 - 3.8 * u, L * .17, 2.8 * u); }
+    g.fillStyle = "#f3ecd9"; g.beginPath(); rrect(g, -L * .42, -B * .32, L * .8, B * .64, 5 * u); g.fill();
+    if (frente) { g.strokeStyle = "#22283c"; g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(-L * .2, 0); g.lineTo(L * .12, -5 * u); g.moveTo(-L * .2, 0); g.lineTo(L * .12, 5 * u); g.moveTo(L * .12, -8 * u); g.lineTo(L * .12, 8 * u); g.stroke(); g.fillStyle = "#17213d"; g.beginPath(); rrect(g, L * .33, -B * .28, 4 * u, B * .56, 2 * u); g.fill(); g.fillStyle = "#fff8d4"; g.beginPath(); g.arc(L / 2 - 2 * u, 0, 4.4 * u, 0, 7); g.fill(); }
+    if (cauda) { g.fillStyle = "#ff4b34"; g.fillRect(-L / 2, -B * .3, 3.4 * u, 5 * u); g.fillRect(-L / 2, B * .3 - 5 * u, 3.4 * u, 5 * u); }
+    g.restore();
+  }
+  function pessoa(x, y, C, now, anim) {
+    const g = cx, k = anim ? Math.min(1, (now - born) / 220) : 1, s = C / 27 * (.5 + .5 * k), n = S.appleN || 0, chapeu = n % 2 === 1;
+    g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(2, 5, 13, 9, 0, 0, 7); g.fill();
+    g.fillStyle = VIVOS[n % 5]; g.beginPath(); g.ellipse(0, 2, 12.5, 8, 0, 0, 7); g.fill();
+    g.fillStyle = "#e6b48c"; g.beginPath(); g.arc(12, -4 + (anim ? Math.sin(now / 140) * 3 : 0), 3.4, 0, 7); g.arc(-12, 2, 3.2, 0, 7); g.fill(); /* acena */
+    g.fillStyle = chapeu ? "#3a2415" : "#5b3418"; g.beginPath(); g.arc(0, 0, chapeu ? 8.5 : 6.8, 0, 7); g.fill();
+    if (chapeu) { g.fillStyle = "#56371f"; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.strokeStyle = "#E9AE2B"; g.lineWidth = 1.6; g.stroke(); }
+    g.restore();
+  }
+  /* O fadista: vê-se a guitarra; o anel à volta é o tempo que falta para se ir embora. */
+  function fadista(x, y, C, now, anim) {
+    const g = cx, f = S.gold.life / GOLD_STEPS, s = C / 27 * (anim ? 1 + .06 * Math.sin(now / 120) : 1);
+    g.strokeStyle = "rgba(10,16,40,.8)"; g.lineWidth = Math.max(3.5, C * .22); g.beginPath(); g.arc(x, y, C * .78, 0, 7); g.stroke(); g.strokeStyle = "#ffcf4d"; g.lineWidth = Math.max(2, C * .13); g.beginPath(); g.arc(x, y, C * .78, -Math.PI / 2, -Math.PI / 2 + f * 6.283); g.stroke();
+    g.save(); g.translate(x, y); g.scale(s, s); g.rotate(-.6); g.fillStyle = "#8a4a16"; g.beginPath(); g.ellipse(-4, 0, 11, 10, 0, 0, 7); g.fill(); g.fillStyle = "#E9AE2B"; g.beginPath(); g.ellipse(-4, 0, 9, 8, 0, 0, 7); g.fill(); g.fillStyle = "#17213d"; g.beginPath(); g.arc(-3, 0, 3, 0, 7); g.fill(); g.fillStyle = "#5b2d0c"; g.fillRect(5, -2, 12, 4); g.beginPath(); g.arc(18, 0, 5, 0, 7); g.fill(); g.restore();
   }
 
   /* ---------- Ecrã ---------- */
@@ -257,9 +284,9 @@
     if (!S && !load()) newGame();
     if (!S.apple && S.state !== "over") S.apple = nextApple();
     els = c;
-    c.stats.innerHTML = ui.stat("Pontos", "cb-score", "hl") + ui.stat("Recorde", "cb-best") + ui.stat("Tamanho", "cb-len") + ui.stat("Tempo", "cb-time");
+    c.stats.innerHTML = ui.stat("Pontos", "cb-score", "hl") + ui.stat("Recorde", "cb-best") + ui.stat("Carruagens", "cb-len") + ui.stat("Tempo", "cb-time");
     const wrap = el("div", { class: "cb-wrap", id: "cb-wrap" });
-    cv = el("canvas", { class: "cb-canvas", id: "cb-canvas", role: "img", "aria-label": "Tabuleiro da Cobra" });
+    cv = el("canvas", { class: "cb-canvas", id: "cb-canvas", role: "img", "aria-label": "A cidade à noite, vista de cima, com o elétrico" });
     wrap.appendChild(cv); cx = cv.getContext("2d");
     c.board.append(wrap, el("div", { class: "msg", id: "cb-msg", role: "status" }));
     els.wrap = wrap;
@@ -270,7 +297,7 @@
     const bN = el("button", { class: "btn", type: "button" }, ui.ICON.plus + (duelD ? "Jogo normal" : "Novo jogo")); bN.onclick = () => duelD ? Sala.go("cobra") : askNew();
     row.append(bP, bN);
     const tip = el("p", { class: "hint" }, '<span class="for-touch">Desliza o dedo no tabuleiro para mudar de direção.</span><span class="for-mouse">Setas ou <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para virar, <kbd>Espaço</kbd> para pausa. Também dá para arrastar com o rato.</span>');
-    if (duelD) c.controls.append(Sala.duel.tag(duelD), row, tip); else c.controls.append(segS, segM, row, tip);
+    if (duelD) c.controls.append(Sala.duel.tag(duelD), row, tip); else c.controls.append(row, segS, segM, tip);
     cv.addEventListener("pointerdown", e => { e.preventDefault(); swipe = swNew(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
     cv.addEventListener("pointermove", e => {
       if (swipe) swMove(swipe, e, 22); /* dá para fazer várias curvas sem levantar o dedo */
@@ -282,8 +309,8 @@
     document.addEventListener("pointerup", docUp);
     document.addEventListener("touchmove", noScroll, { passive: false });
     resize(); syncPause(); stats();
-    if (S.state === "over") msg(duelD ? "Duelo terminado." : S.score ? "Fim de jogo. Começa outro quando quiseres." : "Sem pontos desta vez. Tenta outra vez.", true);
-    else if (duelD) msg("As maçãs aparecem nos mesmos sítios, pela mesma ordem, que no jogo de " + duelD.n + ".");
+    if (S.state === "over") msg(duelD ? "Duelo terminado." : S.score ? "Fim da linha. Começa outra viagem quando quiseres." : "Sem pontos desta vez. Tenta outra vez.", true);
+    else if (duelD) msg("Os passageiros esperam nos mesmos sítios, pela mesma ordem, que no jogo de " + duelD.n + ".");
     addEventListener("resize", resize);
     last = performance.now(); raf = requestAnimationFrame(loop);
   }
@@ -294,7 +321,7 @@
     els = null; cv = cx = null; docSwipe = null;
     if (duelD) { S = null; duelD = null; }
   }
-  /* Com o jogo a correr, deslizar em qualquer sítio do ecrã (fora dos botões) também vira a cobra. */
+  /* Com o jogo a correr, deslizar em qualquer sítio do ecrã (fora dos botões) também vira o elétrico. */
   let docSwipe = null;
   function docDown(e) {
     if (!S || S.state !== "run" || e.target === cv || (e.target.closest && e.target.closest("button,input,dialog,a"))) return;
@@ -302,7 +329,7 @@
   }
   function docMove(e) { if (docSwipe) swMove(docSwipe, e, 26); }
   /* Só conta um gesto decidido: a distância feita nos últimos 160 ms. Um dedo pousado que escorrega devagar,
-     ou que rola ao levantar, já não vira a cobra a meio; um gesto em diagonal espera até ficar claro. */
+     ou que rola ao levantar, já não vira o elétrico a meio; um gesto em diagonal espera até ficar claro. */
   const SWIPE_WIN = 160;
   function swNew(e) { return { pts: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], moved: false }; }
   function swMove(g, e, min) {
@@ -319,8 +346,8 @@
   function resize() {
     if (!cv) return;
     const area = els.board, wide = innerWidth >= 900;
-    const size = Math.max(240, Math.floor(Math.min(area.clientWidth, 560, innerHeight - (wide ? 130 : 230))));
-    const dpr = devicePixelRatio || 1;
+    const size = Math.max(240, Math.floor(Math.min(innerWidth <= 600 ? innerWidth : area.clientWidth, 640, innerHeight - (wide ? 130 : 230))));
+    const dpr = dprDe();
     cv.style.width = cv.style.height = size + "px";
     cv.width = cv.height = Math.round(size * dpr);
     draw();
@@ -353,21 +380,22 @@
   function tick() { if (S && S.state === "run") { S.time++; const n = document.getElementById("cb-time"); if (n) n.textContent = fmtTime(S.time); if (S.time % 10 === 0) save(); } }
 
   function help() {
-    return "<h4>Objetivo</h4><p>Comer as maçãs e crescer o mais possível sem bater em nada. A cobra não para: só podes escolher para onde vira.</p>" +
-      "<h4>Controlos</h4><ul><li><b>Toque:</b> desliza o dedo no tabuleiro (dá para fazer várias curvas sem levantar o dedo).</li><li><b>Teclado:</b> setas ou <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>; <kbd>Espaço</kbd> põe em pausa.</li><li><b>Rato:</b> arrasta no tabuleiro.</li><li>O jogo pára sozinho quando sais da app ou abres uma janela.</li></ul>" +
-      "<h4>Modos</h4><ul><li><b>Com paredes:</b> bater na moldura ou no próprio corpo acaba o jogo.</li><li><b>Sem paredes:</b> sai de um lado e entra pelo outro; só acaba se te morderes.</li><li>A velocidade (Lenta, Normal ou Rápida) vai aumentando um pouco a cada maçã.</li></ul>" +
-      "<h4>Pontuação</h4><ul><li>Maçã: 10 pontos × a velocidade (×1 Lenta, ×2 Normal, ×3 Rápida).</li><li>Às vezes aparece uma maçã dourada: vale 50 × a velocidade e desaparece quando o anel à volta se esgota.</li><li>Cada combinação de velocidade e paredes tem o seu top 10.</li></ul>" +
-      "<h4>Duelo</h4><p>No fim, <b>Desafiar</b> manda um link com a mesma velocidade, as mesmas paredes e as maçãs nos mesmos sítios, pela mesma ordem. Ganha quem fizer mais pontos; em empate, a cobra maior.</p>";
+    return "<h4>Objetivo</h4><p>Apanhar os passageiros e não bater em nada. A cada um, o elétrico ganha mais uma carruagem. Nunca para: só escolhes para onde vira.</p>" +
+      "<h4>Controlos</h4><ul><li><b>Toque:</b> desliza o dedo no ecrã (dá para fazer várias curvas sem levantar o dedo).</li><li><b>Teclado:</b> setas ou <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>; <kbd>Espaço</kbd> põe em pausa.</li><li><b>Rato:</b> arrasta na cidade.</li><li>O jogo para sozinho quando sais da app ou abres uma janela.</li></ul>" +
+      "<h4>Modos</h4><ul><li><b>Com paredes:</b> bater nas casas ou no próprio elétrico acaba a viagem.</li><li><b>Sem paredes:</b> sai de um lado e entra pelo outro; só acaba se bateres em ti.</li><li>A velocidade (Lenta, Normal ou Rápida) vai aumentando um pouco a cada passageiro.</li></ul>" +
+      "<h4>Pontuação</h4><ul><li>Passageiro: 10 pontos × a velocidade (×1 Lenta, ×2 Normal, ×3 Rápida).</li><li>Às vezes aparece um fadista com a guitarra: vale 50 × a velocidade, dá duas carruagens e vai-se embora quando o anel à volta se esgota.</li><li>Cada combinação de velocidade e paredes tem o seu top 10.</li></ul>" +
+      "<h4>Duelo</h4><p>No fim, <b>Desafiar</b> manda um link com a mesma velocidade, as mesmas paredes e os passageiros nos mesmos sítios, pela mesma ordem. Ganha quem fizer mais pontos; em empate, quem tiver mais carruagens.</p>" +
+      "<p class=\"hint\">O Elétrico é a antiga Cobra: os teus recordes e duelos são os mesmos.</p>";
   }
 
   Sala.registerGame({
     statsKind: "score",
-    id: "cobra", name: "Cobra", ready: true, diffs: SPEEDS.map(s => ({ id: s.id, label: s.label })), rankModes: MODES,
-    desc: "Comer, crescer e não bater em nada.",
+    id: "cobra", name: "Elétrico", ready: true, diffs: SPEEDS.map(s => ({ id: s.id, label: s.label })), rankModes: MODES,
+    desc: "Apanhar passageiros pela cidade, sem bater em nada.",
     art: '<svg viewBox="0 0 36 36"><path d="M6 28h12V18h12V8" fill="none" stroke="var(--blue)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="8" r="3.5" fill="var(--ink)"/><circle cx="9" cy="10" r="3" fill="var(--yellow)"/></svg>',
     lastDiff,
     duel: true,
-    /* Código curto: velocidade e paredes, semente, pontos e tamanho. O tempo não conta na Cobra. */
+    /* Código curto: velocidade e paredes, semente, pontos e tamanho. O tempo não conta no Elétrico. */
     code: {
       pre: "COB", bits: [3, 16, 16, 10],
       pack(x) {
@@ -382,7 +410,7 @@
     },
     duelOk: D => { const k = parseKey(D.d); return SPEEDS.some(x => x.id === k.speed) && /^[a-z0-9]{4,20}$/.test(D.b); },
     duelLabel: d => { const k = parseKey(d); return labelOf(k.speed, k.mode); },
-    duelText: r => "Tamanho " + fmtNum(r.p),
+    duelText: r => fmtNum(r.p) + " carruagens",
     meta() {
       const out = []; if (!S) load();
       if (S && (S.state === "pause" || S.state === "run") && S.score) out.push({ text: "Em pausa · " + fmtNum(S.score) + " pts", cls: "blue" });
