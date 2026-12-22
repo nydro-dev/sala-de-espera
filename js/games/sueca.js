@@ -54,7 +54,7 @@
   function mount(c) {
     load();
     const M = el("div", { class: "su-mesa", id: "su-mesa" }), $m = q => M.querySelector(q);
-    M.innerHTML = `<svg class="su-pano" viewBox="0 0 180 180" aria-hidden="true">${vezes(4, k => `<g transform="translate(${k % 2 * 90} ${(k / 2 | 0) * 90})">${azulejoSVG(1)}</g>`)}</svg><div class="su-trunfo"></div><div class="su-conta" role="status" aria-live="off"></div><p class="su-convite" role="status" aria-live="polite"></p><button class="btn primary su-dar" type="button" hidden>Dar as cartas</button>`;
+    M.innerHTML = `<svg class="su-pano" viewBox="0 0 180 180" aria-hidden="true">${vezes(4, k => `<g transform="translate(${k % 2 * 90} ${(k / 2 | 0) * 90})">${azulejoSVG(1)}</g>`)}</svg><div class="su-trunfo"></div><div class="su-conta" role="status" aria-live="off"></div><p class="su-convite" role="status" aria-live="polite"></p><p class="sr su-voz" role="log" aria-live="polite"></p><button class="btn primary su-dar" type="button" hidden>Dar as cartas</button>`;
     c.board.append(M);
     const barra = document.querySelector("#v-game .topbar"), temp = new Set(), cartas = {};
     let j = S.j, W, H, T, B, cw, vivo = true, escolhe = null;
@@ -70,7 +70,7 @@
       cw = Math.min(W * .205, H * .135, 104); M.style.setProperty("--cw", cw + "px");
       const l = lugares(), [e, d] = lados(); [1, 2, 3].forEach(i => { gente[i].style.left = l[i][0] + "px"; gente[i].style.top = l[i][1] + "px"; });
       $m(".su-trunfo").style.cssText = "left:" + e + "px;top:" + (T + 6) + "px"; $m(".su-conta").style.cssText = "left:" + d + "px;top:" + (T + 6) + "px";
-      $m(".su-convite").style.top = H - B - cw * 1.45 - (W < 560 ? cw * 1.1 : 0) - 76 + "px"; $m(".su-dar").style.top = l.centro[1] - 24 + "px";
+      $m(".su-convite").style.top = H - B - cw * 1.45 - (W < 560 ? cw * 1.1 : 0) - (H < 700 ? 60 : 76) + "px"; $m(".su-dar").style.top = l.centro[1] - 24 + "px";
       if (j) arruma();
     }
     const poe = (e, x, y, r, z, s) => { e.style.transform = `translate(${x - cw / 2}px,${y - cw * .725}px) rotate(${r}deg) scale(${s == null ? 1 : s})`; e.style.zIndex = z; };
@@ -86,7 +86,7 @@
       filas.forEach((f, q) => f.forEach((c, i) => { const n = f.length, passo = Math.min(cw * (estreita ? .94 : .9), (W - cw - 16) / Math.max(1, n - 1)), d = i - (n - 1) / 2; poe(carta(c), W / 2 + d * passo, H - B - cw * .725 - 20 - (filas.length - 1 - q) * cw * 1.1 + d * d * (estreita ? .6 : 1.1) - (estreita ? 0 : 8), d * (estreita ? .8 : 1.2), 20 + q * 10 + i); }));
       const l = lugares(); [1, 2, 3].forEach(p => j.maos[p].forEach((c, i) => {
         const d = i - (j.maos[p].length - 1) / 2, e = carta(c);
-        if (p === 2) larga() ? poe(e, l[2][0] + d * 5 + 62 + cw * .34, l[2][1] + 6, d * 5, 3 + i, .5) : poe(e, l[2][0] + d * 6, l[2][1] + 58 + cw * .36 + Math.abs(d) * .8, d * 3, 3 + i, .46); else poe(e, l[p][0] + (p === 1 ? 1 : -1) * 4, l[p][1] + 62 + cw * .4 + d * 3, 90 + d * 4, 3 + i, .5);
+        if (p === 2) larga() ? poe(e, l[2][0] + d * 5 + 62 + cw * .34, l[2][1] + 6, d * 5, 3 + i, .5) : poe(e, l[2][0] + d * 6, l[2][1] + 58 + cw * .36 + Math.abs(d) * .8, d * 3, 3 + i, .46); else poe(e, l[p][0] + (p === 1 ? 1 : -1) * 4, l[p][1] + (H < 700 ? 54 : 62) + cw * .4 + d * 3, 90 + d * 4, 3 + i, H < 700 ? .42 : .5);
       }));
       /* A carta do trunfo de quem deu fica à vista até sair. */
       if (!j.saidas.includes(j.carta) && j.quemDa) { mostra(j.carta); poe(carta(j.carta), lados()[0], T + 88 + cw * .48, -6, 2, .66); }
@@ -129,6 +129,7 @@
       } else { convite(""); const t0 = performance.now(); await esp(30); if (!vivo) return; c = R.pensa(j); await esp(Math.max(0, 620 - (performance.now() - t0))); }
       if (!vivo) return;
       const i = j.vaza.length, naipe = i && j.vaza[0][0], quem = [...Array(i + 1)].map((_, k) => (j.abre + k) % 4), vaza = [...j.vaza, c], ganhava = i ? R.ganha(j.vaza, j.trunfo) : 0;
+      if (p) $m(".su-voz").textContent = GENTE[p].n + ": " + nome(c) + "."; /* para quem ouve o ecrã */
       const r = R.joga(j, c); save(); sound.carta(); naMesa(c, p, i); arruma(); vaza.forEach((x, k) => naMesa(x, quem[k], k));
       if (p && naipe && c[0] === j.trunfo && naipe !== j.trunfo && R.ganha(vaza, j.trunfo) === i && i !== ganhava && Math.random() < .75) fala(p, acaso(GENTE[p].corta));
       if (!r) return;
@@ -176,7 +177,7 @@
   }
 
   Sala.registerGame({
-    id: "sueca", name: "Sueca", ready: true, noRank: true,
+    id: "sueca", name: "Sueca", ready: true, noRank: true, soStats: true, diffs: [{ id: "partida", label: "Partidas" }],
     desc: "A pares, contra o Zé Manel e o Avelino.",
     art: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#17563F"/>' + naipeSVG("E", 12, 18, .22, "#F6F4EC") + naipeSVG("C", 25, 18, .22, "#E9AE2B") + "</svg>",
     meta() {

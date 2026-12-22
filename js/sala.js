@@ -80,7 +80,7 @@
     const alvo = (b, x0, x1, y0, y1, z) => { const p = [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(q => proj(...q)), X = p.map(q => q.x), Y = p.map(q => q.y), l = Math.max(2, Math.min(...X)), t = Math.max(2, Math.min(...Y)), d = Math.min(caixa.clientWidth - 2, Math.max(...X)), e = Math.min(caixa.clientHeight - 2, Math.max(...Y)); b.style.cssText = "left:" + l.toFixed(1) + "px;top:" + t.toFixed(1) + "px;width:" + (d - l).toFixed(1) + "px;height:" + (e - t).toFixed(1) + "px"; return { l, t, d, e }; };
     alvo(botoes.painel, G.painel.x, G.painel.x + 7 * G.s, G.painel.y - 6 * G.s, G.painel.y, .03);
     const q = alvo(botoes.maquina, G.maquina.x - .2, G.maquina.x + .25, G.maquina.y - .38, G.maquina.y + .4, .2), w = botoes.dica.offsetWidth || 130, meio = (q.l + q.d) / 2, x = Math.max(8, Math.min(caixa.clientWidth - w - 8, meio - w / 2));
-    botoes.dica.style.left = x + "px"; botoes.dica.style.top = Math.min(caixa.clientHeight - 40, q.e + 6) + "px"; botoes.dica.style.setProperty("--bico", (meio - x) + "px");
+    botoes.dica.style.left = x + "px"; botoes.dica.style.top = Math.min(caixa.clientHeight - 56, q.e + 6) + "px"; botoes.dica.style.setProperty("--bico", (meio - x) + "px");
   }
   function rotulos() {
     botoes.maquina.setAttribute("aria-label", tirada() ? "A tua senha de hoje, " + numero() : "Tirar a senha de hoje"); botoes.dica.hidden = tirada();

@@ -73,7 +73,7 @@
 .game[data-g="sueca"] .topbar .icon-btn{pointer-events:auto;background:rgba(4,20,15,.62);color:#F6F4EC}
 .game[data-g="sueca"] .game-body{display:block}
 .game[data-g="sueca"] .stats,.game[data-g="sueca"] .controls{display:none}
-.su-mesa{position:relative;width:100%;height:100svh;min-height:560px;padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden;color:#F6F4EC;background:radial-gradient(90% 60% at 50% 44%,#2f8a63,#1b5f45 45%,#0c3529 85%);user-select:none;-webkit-user-select:none}
+.su-mesa{position:relative;width:100%;height:100vh;height:100svh;min-height:560px;padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden;color:#F6F4EC;background:radial-gradient(90% 60% at 50% 44%,#2f8a63,#1b5f45 45%,#0c3529 85%);user-select:none;-webkit-user-select:none}
 .su-mesa::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 42% at 50% 42%,rgba(255,226,160,.30),transparent),radial-gradient(130% 90% at 50% 45%,transparent 52%,rgba(0,0,0,.6));pointer-events:none}
 .su-pano{position:absolute;left:50%;top:43%;width:min(86vw,58svh);transform:translate(-50%,-50%) rotate(45deg);opacity:.13;mix-blend-mode:luminosity}
 .su-trunfo,.su-conta{position:absolute;z-index:1;transform:translateX(-50%);text-shadow:0 1px 4px rgba(0,0,0,.6)}

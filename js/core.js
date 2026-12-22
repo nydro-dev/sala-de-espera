@@ -800,7 +800,7 @@
   /* ---------- Janela de ranking e estatísticas ---------- */
   function showRanking(gameId, diff, highlightId, view) {
     /* Jogos que partilham ranking (o casino) aparecem uma só vez, com o nome do grupo. */
-    const ready = games.filter(x => !x.noRank && ((x.ready && !x.rankAs) || x.rankable));
+    const ready = games.filter(x => (!x.noRank || x.soStats) && ((x.ready && !x.rankAs) || x.rankable));
     const asked = gameById(gameId);
     if (asked && asked.rankAs) gameId = asked.rankAs;
     let g = gameById(gameId) || ready[0];
@@ -808,6 +808,8 @@
     const DIA = { id: "dia", label: "Do dia" }, ALL = { id: "*", label: "Todas" };
     const OL = Sala.online, olOk = x => !!(OL && OL.supports(x.id));
     /* No separador Online, só os modos que o servidor sabe confirmar (js/online.js). */
+    /* A Sueca não tem ranking: só aparece nas estatísticas. */
+    const lista = () => ready.filter(x => mode === "stats" || (!x.soStats && (mode !== "online" || olOk(x))));
     const olDiffs = () => { const m = OL ? OL.modes(g.id) : []; return g.diffs.filter(x => m.includes(x.id)).concat(m.includes("dia") && !g.diffs.some(x => x.id === "dia") ? [DIA] : []); };
     const diffsOf = () => mode === "online" ? olDiffs() : (mode === "stats" && g.diffs.length > 1 ? [ALL] : []).concat(g.diffs, g.daily && !g.diffs.some(x => x.id === "dia") ? [DIA] : []);
     /* Jogos com modos (o Elétrico: com ou sem paredes) guardam o ranking em "dificuldade + sufixo do modo". */
@@ -823,7 +825,7 @@
     if (view === "online" && OL) mode = "online";
     const tabs = ui.seg([{ id: "rank", label: "Ranking" }].concat(OL ? [{ id: "online", label: "Online" }] : [], [{ id: "stats", label: "Estatísticas" }, { id: "rivals", label: "Rivais" }]), mode, id => {
       mode = id;
-      if (mode === "online" && !gameId && !olOk(g)) { g = ready.find(olOk) || g; mo = g.rankModes ? g.rankModes[0].id : null; }
+      if (!gameId && !lista().includes(g)) { g = lista()[0] || g; mo = g.rankModes ? g.rankModes[0].id : null; }
       if (mode !== "rivals" && !diffsOf().some(x => x.id === d)) d = (diffsOf()[0] || g.diffs[0]).id;
       draw();
     }, "Ver");
@@ -833,7 +835,7 @@
     const draw = () => {
       filters.innerHTML = "";
       if (mode === "rivals") { drawRivals(); return; }
-      if (!gameId) { const sg = ui.seg(ready.filter(x => mode !== "online" || olOk(x)).map(x => ({ id: x.id, label: x.name })), g.id, id => { g = gameById(id); if (!diffsOf().some(x => x.id === d)) d = g.diffs[0].id; mo = g.rankModes ? g.rankModes[0].id : null; draw(); }, "Jogo"); sg.classList.add("wrap"); filters.appendChild(sg); }
+      if (!gameId) { const sg = ui.seg(lista().map(x => ({ id: x.id, label: x.name })), g.id, id => { g = gameById(id); if (!diffsOf().some(x => x.id === d)) d = g.diffs[0].id; mo = g.rankModes ? g.rankModes[0].id : null; draw(); }, "Jogo"); sg.classList.add("wrap"); filters.appendChild(sg); }
       const ds = diffsOf();
       if (ds.length > 1) { const sd = ui.seg(ds, d, id => { d = id; draw(); }, "Dificuldade"); if (ds.length > 3) sd.classList.add("wrap"); filters.appendChild(sd); }
       if (g.rankModes && d !== "dia" && d !== "*" && mode !== "online") filters.appendChild(ui.seg(g.rankModes, mo, id => { mo = id; drawTable(); }, "Modo"));

@@ -16,7 +16,7 @@
   let S = null, els = null, cv = null, cx = null, raf = 0, last = 0, acc = 0, queue = [], swipe = null, born = 0, deadAt = 0, duelD = null;
   const KEY = () => duelD ? "cobra:duelo" : "cobra";
   const parseKey = k => { const livre = /-livre$/.test(k); return { speed: k.replace(/-livre$/, ""), mode: livre ? "livre" : "paredes" }; };
-  let frac = 1, bgCache = null, bgKey = "";
+  let frac = 1, visto = 0, bgCache = null, bgKey = "";
 
   /* ---------- Estado ---------- */
   /* As maçãs saem da semente do jogo, pela ordem (a n.ª maçã aparece sempre no mesmo sítio, se estiver livre):
@@ -28,7 +28,7 @@
   function load() {
     const d = store.get(KEY(), null);
     if (d && d.snake && d.snake.length && (!duelD || d.bid === duelD.bid)) {
-      S = d; rasto = []; brilhos = []; if (S.state === "run") S.state = "pause";
+      S = d; rasto = []; brilhos = []; frac = 1; if (S.state === "run") S.state = "pause";
       if (!S.seed) { S.seed = Sala.duel.newSeed(); S.appleN = 0; S.legacy = true; } /* jogo de antes das sementes: não dá para desafiar */
       return true;
     }
@@ -76,7 +76,7 @@
   const interval = () => speedOf(S.speed).ms * Math.max(.55, 1 - S.apples * .012);
 
   /* ---------- Jogo ---------- */
-  function start() { if (S.state === "ready" || S.state === "pause") { S.state = "run"; acc = 0; last = performance.now(); sound.tap(); syncPause(); lock(true); } }
+  function start() { if (S.state === "ready" || S.state === "pause") { acc = frac < 1 ? frac * interval() : interval(); /* continua a meio da casa, ou parte logo */ S.state = "run"; last = performance.now(); sound.tap(); syncPause(); lock(true); } }
   function pause() { if (S.state === "run") { S.state = "pause"; save(); syncPause(); lock(false); draw(); } }
   /* Com o jogo a correr, a página não desliza: um dedo fora do tabuleiro não faz scroll sem querer. */
   function lock(on) { document.documentElement.classList.toggle("cb-lock", !!on); if (on) scrollTo(0, 0); }
@@ -154,8 +154,11 @@
       let guard = 0;
       while (acc >= interval() && S.state === "run" && guard++ < 5) { acc -= interval(); step(); }
       frac = S.state === "run" ? Math.min(1, acc / interval()) : 1;
-    } else frac = 1;
-    draw(now);
+    } else {
+      if (S.state !== "pause") frac = 1;
+      if (now - visto < 90 && !brilhos.length) return; /* parado, bastam poucas imagens por segundo */
+    }
+    visto = now; draw(now);
   }
 
   /* ---------- Desenho ----------
@@ -163,12 +166,12 @@
      carris, as pessoas, o elétrico e a noite, que é uma máscara escura com as luzes recortadas. */
   const VIVOS = ["#C2452D", "#2C6FD8", "#17805C", "#E8E2D2", "#8C4FA8"];
   const dprDe = () => Math.min(2.5, devicePixelRatio || 1);
-  let luz = null, lx = null, rasto = [], brilhos = [], candeeiros = [];
+  let luz = null, lx = null, rasto = [], brilhos = [], candeeiros = [], moldes = {};
   const medidas = () => { const size = cv.width / dprDe(), M = Math.round(size * .02) + 5; return { size, M, cs: (size - 2 * M) / N }; };
   function background() {
     const { size, M, cs } = medidas(), dpr = dprDe(), livre = S.mode === "livre", key = size + "|" + dpr + "|" + livre;
     if (bgKey === key) return bgCache;
-    bgKey = key; bgCache = document.createElement("canvas"); bgCache.width = bgCache.height = cv.width;
+    bgKey = key; moldes = {}; bgCache = document.createElement("canvas"); bgCache.width = bgCache.height = cv.width;
     const b = bgCache.getContext("2d"), r = Sala.rng("calcada"), G = N * cs; b.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (livre) { b.fillStyle = "#6f6a5e"; b.fillRect(0, 0, size, size); }
     else { /* telhados à volta */
@@ -187,6 +190,12 @@
     for (let k = 0; k < 4; k++) { const q = M + (k + .5) * G / 4; candeeiros.push([M / 2, q], [size - M / 2, q]); if (k % 2) candeeiros.push([q - G / 8, M / 2], [q - G / 8, size - M / 2]); }
     candeeiros.forEach(([x, y]) => { b.fillStyle = "#12151d"; b.beginPath(); b.arc(x, y, M * .42, 0, 7); b.fill(); b.fillStyle = "#fff1c2"; b.beginPath(); b.arc(x, y, M * .24, 0, 7); b.fill(); });
     return bgCache;
+  }
+  /* O que se repete em cada imagem (carruagens e poças de luz) desenha-se uma vez e depois só se carimba:
+     um elétrico com cem carruagens tem de continuar fluido num telemóvel antigo. */
+  function molde(nome, lado, f) {
+    if (!moldes[nome]) { const m = moldes[nome] = document.createElement("canvas"), k = dprDe(); m.width = m.height = Math.ceil(lado * k); const g = m.getContext("2d"); g.scale(m.width / lado, m.width / lado); f(g); }
+    return moldes[nome];
   }
   function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
   function draw(now) {
@@ -208,7 +217,7 @@
     cx.save(); cx.beginPath(); cx.rect(livre ? 0 : M - 3, livre ? 0 : M - 3, livre ? size : G + 6, livre ? size : G + 6); cx.clip();
     emCada(() => { /* carris */
       const fim = Math.min(n + 6, P.length - 1);
-      for (const lado of [-1, 1]) for (let d = 0; d < fim; d += .34) {
+      for (const lado of [-1, 1]) for (let d = n - 1.4; d < fim; d += .34) { /* debaixo do elétrico não se veem */
         const a = em(d), b = em(d + .34), q = ang(d) + Math.PI / 2, o = lado * cs * .19, al = d < n ? 1 : Math.max(0, 1 - (d - n) / 6);
         cx.strokeStyle = "rgba(40,44,56," + al * .85 + ")"; cx.lineWidth = Math.max(2, cs * .1); cx.beginPath(); cx.moveTo(a[0] + Math.cos(q) * o, a[1] + Math.sin(q) * o); cx.lineTo(b[0] + Math.cos(q) * o, b[1] + Math.sin(q) * o); cx.stroke();
         cx.strokeStyle = "rgba(222,230,245," + al * .8 + ")"; cx.lineWidth = Math.max(.8, cs * .035); cx.stroke();
@@ -218,16 +227,17 @@
     if (S.apple) gente.push([...lugar(S.apple), 0]); if (S.gold) gente.push([...lugar(S.gold.p), 1]);
     if (S.apple) pessoa(...lugar(S.apple), cs, now, anim);
     if (S.gold) fadista(...lugar(S.gold.p), cs, now, anim);
-    emCada(() => { for (let k = n - 1; k >= 0; k--) carro(em(k), ang(k), cs, k === 0, k === n - 1); });
+    const pos = S.snake.map((_, k) => em(k)), dentro = (x, y, r) => x > -r && y > -r && x < size + r && y < size + r;
+    voltas.forEach(([vx, vy]) => { for (let k = n - 1; k >= 0; k--) { const x = pos[k][0] + vx, y = pos[k][1] + vy; if (dentro(x, y, cs)) carro(x, y, ang(k), cs, k === 0 ? "frente" : k === n - 1 ? "cauda" : "meio"); } });
     cx.restore();
     /* A noite: máscara em ponto pequeno (chega para luz difusa) com as luzes recortadas, e depois o brilho quente. */
     const q4 = Math.max(2, Math.round(size / 4)); if (!luz || luz.width !== q4) { luz = document.createElement("canvas"); luz.width = luz.height = q4; lx = luz.getContext("2d"); }
     lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-over"; lx.globalAlpha = 1; lx.clearRect(0, 0, q4, q4); lx.fillStyle = "rgba(8,16,58,.72)"; lx.fillRect(0, 0, q4, q4); lx.scale(q4 / size, q4 / size); lx.globalCompositeOperation = "destination-out";
-    const poca = (g, x, y, r, c) => { if (x < -r || y < -r || x > size + r || y > size + r) return; const q = g.createRadialGradient(x, y, 0, x, y, r); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    const poca = (g, x, y, r, c) => { if (dentro(x, y, r)) g.drawImage(molde(c.join(), 48, m => { const q = m.createRadialGradient(24, 24, 0, 24, 24, 24); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); m.fillStyle = q; m.fillRect(0, 0, 48, 48); }), x - r, y - r, r * 2, r * 2); };
     const furo = f => ["rgba(0,0,0," + f + ")", "rgba(0,0,0," + f * .6 + ")", "rgba(0,0,0,0)"];
     gente.forEach(([x, y, o]) => poca(lx, x, y, cs * (o ? 4 : 3), furo(.95))); candeeiros.forEach(([x, y]) => poca(lx, x, y, cs * 4.4, furo(.75)));
     const cone = (g, abre, f) => voltas.forEach(([vx, vy]) => { const [x0, y0] = em(0), x = x0 + vx, y = y0 + vy, a = ang(0), L = cs * 8.5; if (x < -L || y < -L || x > size + L || y > size + L) return; const q = g.createRadialGradient(x, y, 0, x, y, L); f.forEach((v, i) => q.addColorStop(i / (f.length - 1), v)); g.fillStyle = q; abre.forEach(ab => { g.beginPath(); g.moveTo(x, y); g.arc(x, y, L, a - ab, a + ab); g.fill(); }); });
-    voltas.forEach(([vx, vy]) => { for (let k = 0; k < n; k++) { const [x, y] = em(k); poca(lx, x + vx, y + vy, cs * 1.9, furo(.7)); } });
+    voltas.forEach(([vx, vy]) => { pos.forEach(([x, y]) => poca(lx, x + vx, y + vy, cs * 1.9, furo(.7))); });
     lx.globalAlpha = .26; cone(lx, [.5, .43, .36, .29, .22, .15], furo(1)); lx.globalAlpha = 1;
     cx.imageSmoothingEnabled = true; cx.drawImage(luz, 0, 0, size, size);
     cx.globalCompositeOperation = "lighter";
@@ -248,8 +258,12 @@
       cx.font = "450 " + 16.5 * k + "px Jost,sans-serif"; cx.fillText(pausa ? (toque ? "Desliza para continuar." : "Carrega numa seta para continuar.") : "Apanha quem espera. Não batas em ti.", size / 2, y + 19 * k);
     }
   }
-  function carro([x, y], a, C, frente, cauda) {
-    const L = C * 1.03, B = C * .96, g = cx, u = C / 34; g.save(); g.translate(x, y); g.rotate(a);
+  function carro(x, y, a, C, tipo) {
+    const D = C * 1.5, m = molde(tipo, D, g => { g.translate(D / 2, D / 2); carruagem(g, C, tipo === "frente", tipo === "cauda"); });
+    cx.save(); cx.translate(x, y); cx.rotate(a); cx.drawImage(m, -D / 2, -D / 2, D, D); cx.restore();
+  }
+  function carruagem(g, C, frente, cauda) {
+    const L = C * 1.03, B = C * .96, u = C / 34;
     g.fillStyle = "rgba(0,0,0,.38)"; g.beginPath(); rrect(g, -L / 2 + 2 * u, -B / 2 + 4 * u, L, B, 6 * u); g.fill();
     g.fillStyle = "#1a1f30"; g.fillRect(-L / 2 - 4 * u, -2.5 * u, L + 4 * u, 5 * u);
     const am = g.createLinearGradient(0, -B / 2, 0, B / 2); am.addColorStop(0, "#ffcf4d"); am.addColorStop(.5, "#eeb022"); am.addColorStop(1, "#b97c0e");
@@ -258,7 +272,6 @@
     g.fillStyle = "#f3ecd9"; g.beginPath(); rrect(g, -L * .42, -B * .32, L * .8, B * .64, 5 * u); g.fill();
     if (frente) { g.strokeStyle = "#22283c"; g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(-L * .2, 0); g.lineTo(L * .12, -5 * u); g.moveTo(-L * .2, 0); g.lineTo(L * .12, 5 * u); g.moveTo(L * .12, -8 * u); g.lineTo(L * .12, 8 * u); g.stroke(); g.fillStyle = "#17213d"; g.beginPath(); rrect(g, L * .33, -B * .28, 4 * u, B * .56, 2 * u); g.fill(); g.fillStyle = "#fff8d4"; g.beginPath(); g.arc(L / 2 - 2 * u, 0, 4.4 * u, 0, 7); g.fill(); }
     if (cauda) { g.fillStyle = "#ff4b34"; g.fillRect(-L / 2, -B * .3, 3.4 * u, 5 * u); g.fillRect(-L / 2, B * .3 - 5 * u, 3.4 * u, 5 * u); }
-    g.restore();
   }
   function pessoa(x, y, C, now, anim) {
     const g = cx, k = anim ? Math.min(1, (now - born) / 220) : 1, s = C / 24 * (.5 + .5 * k), n = S.appleN || 0, chapeu = n % 2 === 1;

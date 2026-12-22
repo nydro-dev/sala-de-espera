@@ -118,6 +118,8 @@ h1,h2,h3{margin:0;line-height:1.12}
 .mn-tempo{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:-6px}
 .mn-tempo h2{font-size:1.45rem;font-weight:650}
 .mn-tempo .seg button{min-width:70px;min-height:42px}
+::view-transition-group(jogo){animation-duration:.34s;animation-timing-function:cubic-bezier(.3,.8,.3,1)}
+::view-transition-old(jogo),::view-transition-new(jogo){width:100%;height:100%;object-fit:cover;object-position:top}
 .mn-cartazes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
 .mn-tile{position:relative;display:block;min-width:0;padding:0;border:0;background:none;color:var(--ink);text-align:left}
 .mn-cartaz{position:relative;display:block;background:#F6F4EC;padding:7px;box-shadow:0 1px 0 rgba(255,255,255,.5),0 18px 26px -10px rgba(0,0,0,.6),0 2px 5px rgba(0,0,0,.35)}
@@ -133,6 +135,7 @@ h1,h2,h3{margin:0;line-height:1.12}
 :root.anim .mn-tile:active .mn-cartaz{transform:scale(.97)}
 @media (hover:hover){:root.anim .mn-tile:hover .mn-cartaz{transform:translateY(-6px) rotate(-.6deg)}}
 @media (min-width:600px){.mn-cartazes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:700px){.mn-cartazes{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media (min-width:900px){
   .mn-parede{padding:34px 24px 40px;gap:36px}
   .mn-hoje{grid-template-columns:minmax(0,1fr) 270px;gap:24px;align-items:stretch}
@@ -216,6 +219,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 
 /* Ranking */
 .rank-filters{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+@media (max-width:359px){.seg button{padding-inline:6px;font-size:.84rem}}
 .seg.wrap{flex-wrap:wrap}
 .seg.wrap button{flex:1 1 auto}
 /* As cinco dificuldades cabem numa linha só. */

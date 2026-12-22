@@ -88,8 +88,19 @@
     const b = el("button", { class: "mn-tile", type: "button", "data-g": g.id, "aria-label": g.name + (n ? ", jogo novo" : "") + (meta.length ? ", " + meta.map(m => m.text).join(", ") : "") + ", " + duracao(g).toLowerCase() });
     b.innerHTML = '<span class="mn-cartaz">' + (c ? '<svg viewBox="0 0 300 400" aria-hidden="true" focusable="false">' + c.d() + "</svg>" : g.art) + (chip ? '<span class="mn-chip">' + esc(chip.text) + "</span>" : "") + (n ? '<span class="mn-novo">Novo</span>' : "") + "</span>" +
       '<span class="mn-nota">' + esc(nota ? nota.text : duracao(g)) + "</span>";
-    b.onclick = () => { sound.loica(); go(g.id); };
+    b.onclick = () => { sound.loica(); abre(b.querySelector(".mn-cartaz"), g.id); };
     return b;
+  }
+  /* Do cartaz para o jogo: o cartaz cresce até ser o ecrã. Onde o browser não sabe fazer isto, muda logo. */
+  function abre(cartaz, id) {
+    if (!motion() || !document.startViewTransition) return go(id);
+    const jogo = $("v-game"), nome = (e, n) => { e.style.viewTransitionName = n; };
+    nome(cartaz, "jogo");
+    const t = document.startViewTransition(() => new Promise(r => {
+      addEventListener("hashchange", () => { if (!jogo.hidden) { nome(cartaz, ""); nome(jogo, "jogo"); } r(); }, { once: true }); setTimeout(r, 600); go(id);
+    }));
+    const fim = () => { nome(cartaz, ""); nome(jogo, ""); };
+    t.ready.catch(() => {}); t.finished.then(fim, fim);
   }
   function drawMenu() {
     drawDaily();
