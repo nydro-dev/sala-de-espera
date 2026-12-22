@@ -257,11 +257,12 @@ export function presepio(E) {
     const parado = funde(base); parado.traverse(o => { if (o.material === mFios) o.castShadow = false; if (o.material === mChama || o.material === mEstrela) o.castShadow = o.receiveShadow = false; }); tudo.add(parado);
 
     /* Os que mexem: o Menino e os três Reis. */
-    const menino = funde(G.menino); { const q = noBer(0, .0530, .006); menino.position.copy(q); menino.rotation.set(0, CAB[2] + .32 + Math.PI, 0, "YXZ"); menino.rotateX(-.42); menino.scale.setScalar(1.42); } tudo.add(menino);
-    const reis = [G.gaspar, G.belchior, G.baltasar].map(g => { const m = funde(g); tudo.add(m); return m; });
-    /* a: 0 a 8 de dezembro, ao fundo do banco; 1 a 6 de janeiro, junto da manjedoura. */
+    const menino = funde(G.menino); { const q = noBer(0, .0530, .006); menino.position.copy(q); menino.rotation.set(0, CAB[2] + .32 + Math.PI, 0, "YXZ"); menino.rotateX(-.42); menino.scale.setScalar(1.42); } menino.name = "menino"; tudo.add(menino);
+    const reis = ["gaspar", "belchior", "baltasar"].map(n => { const m = funde(G[n]); m.name = n; tudo.add(m); return m; });
+    /* a: 0 a 8 de dezembro, ao fundo do banco; 1 a 6 de janeiro, junto da manjedoura; null esconde-os (fotografias). */
     const fim = [[.226, .048, -.70], [.322, .092, -.85], [.408, .034, -.95]], chao = .0035 / K;
     function poeReis(a, saltos) {
+      reis.forEach(m => { m.visible = a != null; }); if (a == null) return;
       reis.forEach((m, k) => { const t = lim(a, 0, 1), chega = suave((t - .90) / .10), x0 = (1.34 - 1.12 * t) / K + k * .104, z0 = .066 + (k % 2 ? .020 : -.006), x = x0 + (fim[k][0] - x0) * chega, z = z0 + (fim[k][1] - z0) * chega, h = saltos ? Math.abs(Math.sin(saltos * Math.PI * 3 + k * .9)) * .016 * Math.sin(saltos * Math.PI) : 0;
         const y = altura(x, z); m.position.set(x, (y ? y - .001 : chao) + h, z); m.rotation.set(0, -.80 + (fim[k][2] + .80) * chega + (k - 1) * .10, saltos ? Math.sin(saltos * Math.PI * 6 + k) * .07 * Math.sin(saltos * Math.PI) : 0); });
     }

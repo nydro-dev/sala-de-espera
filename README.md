@@ -74,7 +74,8 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/app.js`: menu, navegação, contagem de visitas e arranque.
 - `js/sala.js`: a sala do menu (senha do dia, hora, imagem parada com o painel por cima). `js/sala3d.js`: a mesma sala em 3D, só carregada quando o aparelho aguenta. `js/painel.js`: o painel de azulejos do mês.
 - `js/vendor/three.js`: three.js r188, só com as partes usadas (`licencas/MIT-three.txt`).
-- `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar).
+- `js/natal.js`: o Natal na sala, de 8 de dezembro a 6 de janeiro: datas, frases, caixa de música e azulejos das datas especiais. `js/natal3d.js` (grinalda, luzes e câmara) e `js/presepio3d.js` (as figuras de barro) só se carregam nessa época.
+- `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar). `img/natal/`: a sala enfeitada e, em folhas transparentes, os Reis e o Menino (repetir também quando mudarem `js/natal3d.js` ou `js/presepio3d.js`).
 - `img/parede-dia.webp` e `img/parede-noite.webp`: a parede de azulejo por trás dos ecrãs, gerada por `scripts/pintar-parede.js`.
 - `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
 - `privacidade.html`: política de privacidade.

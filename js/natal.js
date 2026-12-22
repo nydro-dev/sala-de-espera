@@ -11,7 +11,7 @@
   const epoca = t => { const n = ordem(t); return n >= INICIO && n <= REIS; };
   /* O Menino chega à meia-noite de 24 para 25. Os Reis andam um pouco todos os dias e chegam a 6 de janeiro. */
   const estadoDe = n => ({ n, menino: n >= NATAL, reis: Math.max(0, Math.min(1, (n - INICIO) / (REIS - INICIO))), posto: n < NATAL ? "caminho" : n < REIS ? "perto" : "chegada" }), estado = t => estadoDe(ordem(t));
-  const dias = (n, para) => n === 1 ? "Falta 1 dia para " + para + "." : "Faltam " + n + " dias para " + para + ".";
+  const dias = (n, para) => "Faltam " + n + " dias para " + para + "."; /* nunca é 1: a véspera tem frase própria */
   function frase(t) {
     const n = ordem(t);
     if (n < 24) return dias(NATAL - n, "o Natal") + " Os Reis já vêm a caminho.";

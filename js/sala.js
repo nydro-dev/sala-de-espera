@@ -114,6 +114,8 @@
   function vida() { const v = visivel && !document.hidden; if (!v) cala(); if (cena) cena.vida(v); clearInterval(relT); if (v) { tique(); relT = setInterval(tique, 1000); } }
   let segundos = 0;
   function tique() {
+    /* À meia-noite, ou ao voltar à app noutro dia: senha nova, desafio novo e o painel no dia certo. */
+    const d = daily.today(), outro = tique.d && tique.d !== d; tique.d = d; if (outro && !fimTirar && !perto() && !(cena && cena.ocupada())) { Sala.redesenhaDesafio(); tique.m = -1; return mostrar(); } if (outro) tique.d = "antes";
     const m = agora().getMinutes(); if (m !== tique.m) { tique.m = m; if (epocaMudou()) return mostrar(); atualizaLuz(); if (!cena) desenha2d(); novidades(); }
     if (!cena) return;
     if (motion()) { cena.pede(); if (luz.fase === "noite" && ++segundos % 80 === 25) cena.passaComboio(); }
@@ -132,7 +134,7 @@
     tira(); img.onerror = null; if (!G.natal) return poeFoto(q, "sala-" + f);
     /* Sem rede e sem as fotografias de Natal guardadas, fica a sala do costume. */
     img.onerror = () => { img.onerror = null; tira(); if (podeIr()) poeFoto(q, "sala-" + f); else { semFotos = true; mostrar(); } };
-    const e = natal.estado(agora()); poeFoto(q, "natal/sala-" + f);
+    const e = natal.estado(agora()); caixa.dataset.natal = e.n; poeFoto(q, "natal/sala-" + f);
     ["reis-" + e.posto].concat(e.menino ? "menino" : []).forEach(n => { const p = q.cloneNode(true); p.className = "sl3-n"; p.querySelector("[data-e]").onerror = () => p.remove(); poeFoto(p, "natal/sala-" + f + "-" + n); q.after(p); });
   }
 
@@ -151,14 +153,17 @@
     if (!cena || !cena.presepio(nascer, () => { longe(); if (fim) fim(); })) { legenda(frase); legendaT = setTimeout(() => legenda(""), 6500); return; }
     caixa.classList.add("perto"); botoes.presepio.setAttribute("aria-label", "Voltar à sala"); clearTimeout(legendaT); legendaT = setTimeout(() => legenda(frase), nascer ? 3600 : 900);
   }
-  /* O que já se viu esta época: o último dia mostrado e se o Menino já tinha chegado. */
-  const vistoNatal = t => { const v = store.get("natal", null); return v && v.epoca === t.getFullYear() - (t.getMonth() ? 0 : 1) ? v : null; };
+  /* O que já se viu esta época em 3D: o último dia mostrado e se o Menino já tinha chegado. Quem abre a sala
+     pela primeira vez no próprio dia de Natal também o vê chegar. */
+  const vistoNatal = t => { const v = store.get("natal", null), n = natal.estado(t).n; return v && v.epoca === t.getFullYear() - (t.getMonth() ? 0 : 1) ? v : n === 25 ? { n, menino: false } : null; };
   const guardaNatal = (t, n, menino) => store.set("natal", { epoca: t.getFullYear() - (t.getMonth() ? 0 : 1), n, menino });
   /* Uma vez por dia os Reis andam mais um pouco; na noite de 24 para 25 o Menino chega à manjedoura. */
   function novidades() {
     if (!G.natal || !visivel) return;
     const t = agora(), e = natal.estado(t), v = vistoNatal(t), pronto = () => { guardaNatal(t, e.n, e.menino); poeBotoes(); rotulos(); };
-    if (!v || !cena || !motion()) { if (!v || v.n !== e.n) { pronto(); if (!cena) fotografia(); } if (cena && !cena.ocupada()) cena.estadoNatal(e); return; }
+    /* A fotografia mostra logo o dia de hoje; só conta como visto o que se viu na sala em 3D. */
+    if (!cena) { if (+caixa.dataset.natal !== e.n) { fotografia(); poeBotoes(); rotulos(); } return; }
+    if (!v || !motion()) { if (!v || v.n !== e.n || v.menino !== e.menino) pronto(); if (!cena.ocupada()) cena.estadoNatal(e); return; }
     if ((v.n === e.n && v.menino === e.menino) || fimTirar || vistoSalta || cena.ocupada()) return;
     const anda = () => { if (cena) cena.caminham(natal.estadoDe(v.n).reis, e.reis, pronto); };
     if (e.menino && !v.menino) aproxima(true, natal.frase(t), () => { guardaNatal(t, v.n, true); setTimeout(anda, 400); }); else anda();

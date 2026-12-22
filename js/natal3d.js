@@ -102,7 +102,7 @@ export function monta(E) {
     passo(t, z) {
       const q = Math.min(t, filme.saida), n = filme.nasce, a = n ? 1 : suave((q - 3.0) / 2.6), b = suave((q - (n ? 1.6 : 5.4)) / (n ? 5.4 : 4.2)), c = [0, 1, 2].map(i => i < 2 ? mix(mix(filme.aos[i], P1[i], a), P2[i], b) : filme.aos[2] + (P1[2] - filme.aos[2]) * a + (P2[2] - P1[2]) * b);
       z.k = suave(t / IDA) * (1 - suave((t - filme.saida) / VOLTA)); z.o = c[0]; z.a = c[1]; z.f = c[2]; z.foco = mix([filme.aos[1][0], .62, .48], [C0.x, C0.y, C0.z + .03], Math.max(a, b));
-      if (n) { const k = (t - 3.1) / 1.5; pre.menino.visible = k > 0; pre.menino.scale.setScalar(1.42 * (k <= 0 ? .001 : 1 - Math.pow(1 - lim(k, 0, 1), 3) * .85)); nasce = k <= 0 ? .5 * suave((t - 1.8) / 1.3) : Math.exp(-Math.max(0, k - .3) * 1.1); if (t >= filme.dura) nasce = 0; }
+      if (n) { const k = Math.max((t - 3.1) / 1.5, (t - filme.saida) / VOLTA); /* quem volta mais cedo também o deixa lá */ pre.menino.visible = k > 0; pre.menino.scale.setScalar(1.42 * (k <= 0 ? .001 : 1 - Math.pow(1 - lim(k, 0, 1), 3) * .85)); nasce = k <= 0 ? .5 * suave((t - 1.8) / 1.3) : Math.exp(-Math.max(0, k - .3) * 1.1); if (t >= filme.dura) nasce = 0; }
     }
   };
 
