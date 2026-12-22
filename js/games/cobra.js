@@ -222,7 +222,7 @@
     cx.restore();
     /* A noite: máscara em ponto pequeno (chega para luz difusa) com as luzes recortadas, e depois o brilho quente. */
     const q4 = Math.max(2, Math.round(size / 4)); if (!luz || luz.width !== q4) { luz = document.createElement("canvas"); luz.width = luz.height = q4; lx = luz.getContext("2d"); }
-    lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-over"; lx.globalAlpha = 1; lx.clearRect(0, 0, q4, q4); lx.fillStyle = "rgba(8,16,58,.66)"; lx.fillRect(0, 0, q4, q4); lx.scale(q4 / size, q4 / size); lx.globalCompositeOperation = "destination-out";
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-over"; lx.globalAlpha = 1; lx.clearRect(0, 0, q4, q4); lx.fillStyle = "rgba(8,16,58,.72)"; lx.fillRect(0, 0, q4, q4); lx.scale(q4 / size, q4 / size); lx.globalCompositeOperation = "destination-out";
     const poca = (g, x, y, r, c) => { if (x < -r || y < -r || x > size + r || y > size + r) return; const q = g.createRadialGradient(x, y, 0, x, y, r); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
     const furo = f => ["rgba(0,0,0," + f + ")", "rgba(0,0,0," + f * .6 + ")", "rgba(0,0,0,0)"];
     gente.forEach(([x, y, o]) => poca(lx, x, y, cs * (o ? 4 : 3), furo(.95))); candeeiros.forEach(([x, y]) => poca(lx, x, y, cs * 4.4, furo(.75)));
@@ -249,7 +249,7 @@
     }
   }
   function carro([x, y], a, C, frente, cauda) {
-    const L = C * .97, B = C * .8, g = cx, u = C / 34; g.save(); g.translate(x, y); g.rotate(a);
+    const L = C * 1.03, B = C * .96, g = cx, u = C / 34; g.save(); g.translate(x, y); g.rotate(a);
     g.fillStyle = "rgba(0,0,0,.38)"; g.beginPath(); rrect(g, -L / 2 + 2 * u, -B / 2 + 4 * u, L, B, 6 * u); g.fill();
     g.fillStyle = "#1a1f30"; g.fillRect(-L / 2 - 4 * u, -2.5 * u, L + 4 * u, 5 * u);
     const am = g.createLinearGradient(0, -B / 2, 0, B / 2); am.addColorStop(0, "#ffcf4d"); am.addColorStop(.5, "#eeb022"); am.addColorStop(1, "#b97c0e");
@@ -261,7 +261,7 @@
     g.restore();
   }
   function pessoa(x, y, C, now, anim) {
-    const g = cx, k = anim ? Math.min(1, (now - born) / 220) : 1, s = C / 27 * (.5 + .5 * k), n = S.appleN || 0, chapeu = n % 2 === 1;
+    const g = cx, k = anim ? Math.min(1, (now - born) / 220) : 1, s = C / 24 * (.5 + .5 * k), n = S.appleN || 0, chapeu = n % 2 === 1;
     g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.ellipse(2, 5, 13, 9, 0, 0, 7); g.fill();
     g.fillStyle = VIVOS[n % 5]; g.beginPath(); g.ellipse(0, 2, 12.5, 8, 0, 0, 7); g.fill();
     g.fillStyle = "#e6b48c"; g.beginPath(); g.arc(12, -4 + (anim ? Math.sin(now / 140) * 3 : 0), 3.4, 0, 7); g.arc(-12, 2, 3.2, 0, 7); g.fill(); /* acena */
@@ -271,7 +271,7 @@
   }
   /* O fadista: vê-se a guitarra; o anel à volta é o tempo que falta para se ir embora. */
   function fadista(x, y, C, now, anim) {
-    const g = cx, f = S.gold.life / GOLD_STEPS, s = C / 27 * (anim ? 1 + .06 * Math.sin(now / 120) : 1);
+    const g = cx, f = S.gold.life / GOLD_STEPS, s = C / 25 * (anim ? 1 + .06 * Math.sin(now / 120) : 1);
     g.strokeStyle = "rgba(10,16,40,.8)"; g.lineWidth = Math.max(3.5, C * .22); g.beginPath(); g.arc(x, y, C * .78, 0, 7); g.stroke(); g.strokeStyle = "#ffcf4d"; g.lineWidth = Math.max(2, C * .13); g.beginPath(); g.arc(x, y, C * .78, -Math.PI / 2, -Math.PI / 2 + f * 6.283); g.stroke();
     g.save(); g.translate(x, y); g.scale(s, s); g.rotate(-.6); g.fillStyle = "#8a4a16"; g.beginPath(); g.ellipse(-4, 0, 11, 10, 0, 0, 7); g.fill(); g.fillStyle = "#E9AE2B"; g.beginPath(); g.ellipse(-4, 0, 9, 8, 0, 0, 7); g.fill(); g.fillStyle = "#17213d"; g.beginPath(); g.arc(-3, 0, 3, 0, 7); g.fill(); g.fillStyle = "#5b2d0c"; g.fillRect(5, -2, 12, 4); g.beginPath(); g.arc(18, 0, 5, 0, 7); g.fill(); g.restore();
   }

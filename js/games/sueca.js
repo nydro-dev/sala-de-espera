@@ -86,7 +86,7 @@
       filas.forEach((f, q) => f.forEach((c, i) => { const n = f.length, passo = Math.min(cw * (estreita ? .94 : .9), (W - cw - 16) / Math.max(1, n - 1)), d = i - (n - 1) / 2; poe(carta(c), W / 2 + d * passo, H - B - cw * .725 - 20 - (filas.length - 1 - q) * cw * 1.1 + d * d * (estreita ? .6 : 1.1) - (estreita ? 0 : 8), d * (estreita ? .8 : 1.2), 20 + q * 10 + i); }));
       const l = lugares(); [1, 2, 3].forEach(p => j.maos[p].forEach((c, i) => {
         const d = i - (j.maos[p].length - 1) / 2, e = carta(c);
-        if (p === 2) poe(e, l[2][0] + d * 5 + 34 + cw * .34, l[2][1] + 6, d * 5, 3 + i, .5); else poe(e, l[p][0] + (p === 1 ? 1 : -1) * 4, l[p][1] + 62 + cw * .4 + d * 3, 90 + d * 4, 3 + i, .5);
+        if (p === 2) larga() ? poe(e, l[2][0] + d * 5 + 62 + cw * .34, l[2][1] + 6, d * 5, 3 + i, .5) : poe(e, l[2][0] + d * 6, l[2][1] + 58 + cw * .36 + Math.abs(d) * .8, d * 3, 3 + i, .46); else poe(e, l[p][0] + (p === 1 ? 1 : -1) * 4, l[p][1] + 62 + cw * .4 + d * 3, 90 + d * 4, 3 + i, .5);
       }));
       /* A carta do trunfo de quem deu fica à vista até sair. */
       if (!j.saidas.includes(j.carta) && j.quemDa) { mostra(j.carta); poe(carta(j.carta), lados()[0], T + 88 + cw * .48, -6, 2, .66); }

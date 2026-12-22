@@ -136,12 +136,16 @@
   function later(f, ms) { timers.push(setTimeout(f, ms)); }
 
   /* ---------- Ecrã ---------- */
+  /* O que está impresso no pano, como nas mesas a sério: as duas regras que interessam. */
+  const PANO = '<svg class="bj-pano" viewBox="0 0 340 130" aria-hidden="true" focusable="false"><path d="M8 18Q170 96 332 18M8 62Q170 140 332 62" fill="none" stroke="#E9AE2B" stroke-opacity=".4"/><path id="bj-arco1" d="M8 34Q170 112 332 34" fill="none"/><path id="bj-arco2" d="M8 53Q170 131 332 53" fill="none"/><g text-anchor="middle" font-family="Jost,sans-serif" font-weight="650"><text font-size="17" fill="#E9AE2B" fill-opacity=".75"><textPath href="#bj-arco1" startOffset="50%">Blackjack paga 3 para 2</textPath></text><text font-size="11.5" fill="#F6F4EC" fill-opacity=".55"><textPath href="#bj-arco2" startOffset="50%">A banca pede até 17</textPath></text></g></svg>';
+  /* A aposta vê-se no pano, em ficha da cor do maior valor que lá cabe. */
+  const ficha = v => '<span class="chip-btn c' + [500, 100, 25, 10].find(x => v >= x) + '"><span>' + fmtNum(v) + "</span></span>";
   function mount(c) {
     if (!S) load();
     els = c; seen = {};
     c.stats.innerHTML = C.statsHtml("bj");
     const table = el("div", { class: "table", id: "bj-table" });
-    table.innerHTML = '<div class="bj-shoe" id="bj-shoe" aria-hidden="true"><i></i><i></i><i></i></div>' +
+    table.innerHTML = PANO + '<div class="bj-shoe" id="bj-shoe" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<div class="bj-zone"><div class="lbl">Banca <span class="val" id="bj-dv"></span></div><div class="bj-cards" id="bj-dealer"></div></div>' +
       '<div class="note" id="bj-note" role="status"></div>' +
       '<div class="bj-zone"><div class="bj-hands" id="bj-hands"></div><div class="lbl">Tu</div></div>';
@@ -213,7 +217,7 @@
       const showRes = S.phase === "bet" && h.res;
       return '<div class="bj-hand' + (S.phase === "play" && k === S.active && S.hands.length > 1 ? " active" : "") + '"><div class="bj-cards">' + cards + '</div><div class="lbl"><span class="val">' + valText(h.cards) + "</span> " + fmtNum(h.bet) + (h.doubled ? " ×2" : "") + "</div>" +
         (showRes ? '<span class="res' + resCls + '" data-later>' + h.res + "</span>" : "") + "</div>";
-    }).join("") || '<div class="lbl" style="min-height:calc(var(--cw) * 1.4)">Faz a tua aposta</div>';
+    }).join("") || '<div class="bj-aposta">' + (S.bet ? ficha(S.bet) : "Faz a tua aposta") + "</div>";
     if (anim && S.phase === "bet") hs.querySelectorAll("[data-later]").forEach(x => x.hidden = true);
     if (anim) flyFromShoe();
     /* Botões */
@@ -266,7 +270,7 @@
     lastDiff: () => "banca",
     meta() {
       if (!S) load();
-      const out = [{ text: "Saldo " + fmtNum(C.balance) + " fichas", cls: "blue" }];
+      const out = [{ text: "Saldo " + fmtNum(C.balance) + " fichas", cls: C.rounds ? "blue" : "" }];
       if (S.phase === "play") out.push({ text: "Mão a meio" });
       return out;
     },

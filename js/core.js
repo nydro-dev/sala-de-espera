@@ -892,7 +892,7 @@
   /* A primeira vez num jogo: o cartaz, o objetivo e dois botões. As regras todas ficam a um toque. */
   function showIntro(gameId) {
     const g = gameById(gameId), obj = g && /<h4>Objetivo<\/h4>(<p>.*?<\/p>)/.exec(g.help()); if (!obj) return showHelp(gameId);
-    modal.open({ title: g.name, body: '<div class="in-cartaz">' + Sala.miniCartaz(g.id) + "</div>" + obj[1], className: "help intro", actions: [{ label: "Ver as regras", onClick: () => { setTimeout(() => showHelp(gameId), 0); } }, { label: "Jogar", primary: true }] });
+    modal.open({ title: g.name, body: '<div class="in-cartaz">' + Sala.cartazInteiro(g.id) + "</div>" + obj[1], className: "help intro", actions: [{ label: "Ver as regras", onClick: () => { setTimeout(() => showHelp(gameId), 0); } }, { label: "Jogar", primary: true }] });
   }
 
   /* ---------- Janela de definições ---------- */

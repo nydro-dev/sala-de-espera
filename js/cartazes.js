@@ -32,5 +32,6 @@
     roleta: { tempo: [1, 5], d: () => `<rect width="300" height="400" fill="#17513F"/><circle cx="150" cy="330" r="236" fill="#E9AE2B"/>${vezes(37, k => { const a = k / 37 * 6.283 - 1.655, b = a + .1698, p = (r, t) => `${150 + r * Math.cos(t)} ${330 + r * Math.sin(t)}`; return `<path d="M${p(224, a)}L${p(224, b)}L${p(120, b)}L${p(120, a)}z" fill="${k === 0 ? "#2f8a63" : k % 2 ? "#C2452D" : "#101B36"}"/>`; })}<circle cx="150" cy="330" r="120" fill="#7d4a1c"/>${vezes(8, k => `<path d="M150 330L${150 + 112 * Math.cos(k * .785)} ${330 + 112 * Math.sin(k * .785)}" stroke="#E9AE2B" stroke-width="5"/>`)}<circle cx="150" cy="330" r="38" fill="#E9AE2B"/><circle cx="212" cy="150" r="13" fill="#F6F4EC" stroke="#101B36" stroke-width="2"/>${T(18, 64, 60, "Roleta", "#F6F4EC")}` }
   };
   /* Só o desenho, em quadrado, para as linhas do talão. */
+  Sala.cartazInteiro = id => '<svg viewBox="0 0 300 400" aria-hidden="true" focusable="false">' + Sala.cartazes[id].d() + "</svg>";
   Sala.miniCartaz = id => '<svg viewBox="0 70 300 300" aria-hidden="true" focusable="false">' + Sala.cartazes[id].d() + "</svg>";
 })();

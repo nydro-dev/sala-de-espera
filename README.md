@@ -3,19 +3,20 @@
 Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Funciona no telemóvel e no computador, com tema claro, escuro ou automático.
 
 ## Jogos
-- **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Inclui notas a lápis, desfazer e pistas.
+- **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Cada quadrado completo pinta um azulejo do painel. Inclui notas a lápis, desfazer e pistas que explicam o raciocínio.
+- **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta.
 - **Minas** com tabuleiros de 8×8 a 30×20 (cinco dificuldades). Os tabuleiros largos rodam no telemóvel ao alto e têm lupa para casas do tamanho do dedo. A primeira casa nunca rebenta.
-- **Palavras**: descobrir uma palavra portuguesa de 4 a 7 letras em seis tentativas, em jogo livre (o cartão do menu, com o tamanho à escolha) ou com a palavra do dia, no desafio do dia (com sequência de dias seguidos; 4 letras à terça, 5 à segunda, quarta e sexta, 6 à quinta e ao sábado, 7 ao domingo). Os acentos e o ç aparecem sozinhos.
+- **Palavras**: descobrir uma palavra portuguesa de 4 a 7 letras em seis tentativas, em jogo livre (o cartaz do menu, com o tamanho à escolha) ou com a palavra do dia, no desafio do dia (com sequência de dias seguidos; 4 letras à terça, 5 à segunda, quarta e sexta, 6 à quinta e ao sábado, 7 ao domingo). Os acentos e o ç aparecem sozinhos.
 - **Blackjack** com seis baralhos: a banca fica com qualquer 17, o blackjack paga 3 para 2, e dá para dobrar e dividir.
 - **Roleta** europeia, de um só zero, com apostas em números, cores, par e ímpar, metades, dúzias e colunas.
 - **Solitário** clássico de sete colunas, a tirar três cartas do baralho, com toque ou arrastar, desfazer e "completar sozinho".
 - **Dobra**: juntar peças iguais, que dobram de valor, em tabuleiros de 3×3, 4×4 e 5×5, com três jogadas para desfazer por jogo.
-- **Cobra** em três velocidades, com ou sem paredes, e uma maçã dourada de vez em quando.
+- **Elétrico**: um elétrico à noite, visto de cima, que ganha uma carruagem por cada passageiro. Três velocidades, com ou sem paredes, e um fadista de vez em quando. É a antiga Cobra (o identificador continua a ser `cobra`), por isso os recordes e os duelos são os mesmos.
 - **Pastel de Nata**: jogo idle. Começa-se a enrolar massa à mão e acaba-se com uma rede de pastelarias que chega à Lua. Os fornos trabalham sozinhos com a app fechada (até 8 horas) e dá para "fundar um novo convento" (recomeçar com um bónus permanente). Não entra em rankings e não tem nada à venda.
 
 O Blackjack e a Roleta partilham uma banca de fichas virtuais (sem valor real e sem compras), que começa com 1000 fichas. Cada banca, quando fecha, entra no ranking do casino com o maior saldo que atingiu. Sempre que se entra no Blackjack ou na Roleta aparece um aviso: as fichas não valem dinheiro, os jogos de casino podem criar hábito e são recomendados a maiores de 18 anos, com a Linha 1414 do ICAD para quem tenha problemas com o jogo a dinheiro.
 
-Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata, pontuação e um top 10 (por dificuldade, tabuleiro ou modo, consoante o jogo).
+Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata e a Sueca, pontuação e um top 10 (por dificuldade, tabuleiro ou modo, consoante o jogo).
 
 ## Desafio do dia, estatísticas e partilha
 - **Desafio do dia** (no topo do menu): a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto a palavra, que é uma por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
@@ -23,7 +24,7 @@ Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata, pontuação e 
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
 
 ## Duelos por link
-No fim de um jogo de Sudoku, Minas, Palavras (jogo livre), Solitário, Dobra ou Cobra, o botão **Desafiar** cria um link com o mesmo tabuleiro e o teu resultado. Quem o abrir joga esse tabuleiro e vê no fim "Tu vs" quem desafiou; com **Devolver desafio**, manda-te o resultado dele, e ao abrires esse link vês logo a comparação, sem jogar outra vez. As vitórias, derrotas e empates contra cada rival ficam no separador **Rivais** da janela do ranking. Os duelos não contam para o top 10 nem para as estatísticas.
+No fim de um jogo de Sudoku, Minas, Palavras (jogo livre), Solitário, Dobra ou Elétrico, o botão **Desafiar** cria um link com o mesmo tabuleiro e o teu resultado. Quem o abrir joga esse tabuleiro e vê no fim "Tu vs" quem desafiou; com **Devolver desafio**, manda-te o resultado dele, e ao abrires esse link vês logo a comparação, sem jogar outra vez. As vitórias, derrotas e empates contra cada rival ficam no separador **Rivais** da janela do ranking. Os duelos não contam para o top 10 nem para as estatísticas.
 
 A mensagem do duelo leva o link e um **código curto** (por exemplo, `SUD-3HYF-VT75-BYN1-Rui`): três letras do jogo, os dados do duelo e o nome de quem desafia. Na app instalada, o botão **Duelo recebido**, no menu, aceita o código escrito à mão ou colado (sem distinguir maiúsculas, com ou sem hífenes) ou o link inteiro. Isto existe porque no iPhone os links abrem sempre no Safari, que guarda os dados à parte da app instalada; quando um link de duelo abre no browser, a app pergunta primeiro se a tens instalada e dá o código para levar para lá. O código usa o alfabeto Crockford base32 (sem I, L, O e U) e termina em dois caracteres de verificação, que apanham qualquer erro num só carácter; um código mal escrito é recusado em vez de abrir outro tabuleiro.
 
@@ -45,7 +46,7 @@ A mesma página aceita uma alcunha escrita à mão, mesmo sem denúncias. Para l
 
 Para mudar a chave, repetir o passo 2 e publicar outra vez. Sem chave, a página de moderação fica desligada e o resto funciona.
 
-Entram o Sudoku, as Minas, o Solitário e a Dobra (cada dificuldade e o desafio do dia) e a palavra do dia. O servidor não confia nos pontos do aparelho: repete as jogadas no mesmo tabuleiro, com o mesmo código da app (`js/logic/`), e calcula-os ele próprio; o desafio do dia conta uma vez por conta e o mesmo tabuleiro também. O tempo vem do aparelho e só se recusam tempos impossíveis. Fora ficam a Cobra e o casino (pontos que o servidor não consegue confirmar) e o jogo livre das Palavras (a palavra é escolhida no aparelho). Na palavra do dia, online contam só os pontos da tentativa, sem o bónus de sequência. Nada disto impede quem escreva um programa para resolver os tabuleiros.
+Entram o Sudoku, as Minas, o Solitário e a Dobra (cada dificuldade e o desafio do dia) e a palavra do dia. O servidor não confia nos pontos do aparelho: repete as jogadas no mesmo tabuleiro, com o mesmo código da app (`js/logic/`), e calcula-os ele próprio; o desafio do dia conta uma vez por conta e o mesmo tabuleiro também. O tempo vem do aparelho e só se recusam tempos impossíveis. Fora ficam o Elétrico, a Sueca e o casino (pontos que o servidor não consegue confirmar) e o jogo livre das Palavras (a palavra é escolhida no aparelho). Na palavra do dia, online contam só os pontos da tentativa, sem o bónus de sequência. Nada disto impede quem escreva um programa para resolver os tabuleiros.
 
 ## Endereço
 A app está em **https://saladeespera.pages.dev/**. O endereço antigo, no GitHub Pages, continua no ar só para encaminhar: mostra "Mudámo-nos", leva o progresso de quem lá jogava (dentro do próprio link, depois do `#`) e reencaminha os links de duelo antigos.
@@ -69,14 +70,16 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/online.js`: ranking online (conta, envio dos resultados e separador Online).
 - `js/backup.js`: exportar e importar o progresso.
 - `js/mudanca.js`: ecrã "Mudámo-nos" no endereço antigo.
+- `js/cartazes.js`: os cartazes do menu, os azulejos e os naipes, em SVG.
 - `js/app.js`: menu, navegação, contagem de visitas e arranque.
 - `js/sala.js`: a sala do menu (senha do dia, hora, imagem parada com o painel por cima). `js/sala3d.js`: a mesma sala em 3D, só carregada quando o aparelho aguenta. `js/painel.js`: o painel de azulejos do mês.
 - `js/vendor/three.js`: three.js r188, só com as partes usadas (`licencas/MIT-three.txt`).
 - `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar).
+- `img/parede-dia.webp` e `img/parede-noite.webp`: a parede de azulejo por trás dos ecrãs, gerada por `scripts/pintar-parede.js`.
 - `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
 - `privacidade.html`: política de privacidade.
 - `moderar.html`: página do dono para moderar alcunhas (fora de `CORE`: só serve com rede).
-- `fonts/`: o tipo de letra Roboto, servido pelo próprio site.
+- `fonts/`: os tipos de letra Jost (tudo) e Cartaz (algarismos), servidos pelo próprio site.
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
@@ -87,7 +90,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v25` → `sala-v26`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v26` → `sala-v27`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 
@@ -95,12 +98,12 @@ Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou d
 `npm install`, `npx playwright install chromium` e `npm test`. Só os testes precisam do npm; a app não tem dependências. Com `CHROME=1` usam o Chrome instalado e a placa gráfica.
 
 ## Privacidade
-Sem cookies, sem publicidade e sem pedidos a serviços de terceiros (o tipo de letra e o ranking vêm do próprio site). Os jogos a meio, as definições, o ranking local e as estatísticas ficam no armazenamento local do browser. Partilhar um resultado, um duelo ou um código de progresso só envia o que tu escolheres. Sem o ranking online ligado, o único pedido próprio é uma contagem de visitas, no máximo uma por dia e por aparelho, que o servidor guarda apenas como total diário, sem IP nem identificadores. Com o ranking online ligado, o servidor guarda a alcunha, resumos da palavra-passe (PBKDF2), do código de reserva e das sessões, e os resultados (nada de email, IP ou aparelho), com prazos de apagamento. Os pormenores estão em [privacidade.html](privacidade.html).
+Sem cookies, sem publicidade e sem pedidos a serviços de terceiros (os tipos de letra e o ranking vêm do próprio site). Os jogos a meio, as definições, o ranking local e as estatísticas ficam no armazenamento local do browser. Partilhar um resultado, um duelo ou um código de progresso só envia o que tu escolheres. Sem o ranking online ligado, o único pedido próprio é uma contagem de visitas, no máximo uma por dia e por aparelho, que o servidor guarda apenas como total diário, sem IP nem identificadores. Com o ranking online ligado, o servidor guarda a alcunha, resumos da palavra-passe (PBKDF2), do código de reserva e das sessões, e os resultados (nada de email, IP ou aparelho), com prazos de apagamento. Os pormenores estão em [privacidade.html](privacidade.html).
 
 ## Créditos e licenças das listas de palavras
 - `js/data/validas.js`, `validas-4.js`, `validas-6.js` e `validas-7.js` (palavras aceites nas Palavras) derivam do dicionário pt_PT do [Projecto Natura](https://natura.di.uminho.pt/), da Universidade do Minho (© 2006–2012 José João de Almeida, Rui Vilela e Alberto Simões), e são distribuídos sob a Mozilla Public License 1.1 (`licencas/MPL-1.1.txt`).
 - `js/data/solucoes.js`, `solucoes-4.js`, `solucoes-6.js` e `solucoes-7.js` (soluções) são uma seleção de palavras desse dicionário, escolhidas com as frequências de legendas em português europeu do OpenSubtitles 2018 compiladas por [Hermit Dave](https://github.com/hermitdave/FrequencyWords). São distribuídos sob a licença CC BY-SA 4.0 (`licencas/CC-BY-SA-4.0.txt`). Alterações: revisão manual e ordem baralhada.
-- O tipo de letra Roboto (© 2011 The Roboto Project Authors) é distribuído sob a SIL Open Font License 1.1 (`licencas/OFL-1.1-Roboto.txt`) e vem da coleção Fontsource, só com os caracteres latinos.
+- Os tipos de letra são distribuídos sob a SIL Open Font License 1.1 e vêm só com os caracteres latinos: Jost (© 2020 The Jost Project Authors, `licencas/OFL-1.1-Jost.txt`) e Cartaz, que é a Abril Fatface (© 2011 TypeTogether, `licencas/OFL-1.1-Abril-Fatface.txt`) reduzida aos algarismos e às letras sem acento, com outro nome porque a licença reserva o original.
 - O resto do código e do grafismo (incluindo o logótipo azulejo e o verso das cartas) é original.
 
 ## Aviso

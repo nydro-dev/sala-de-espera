@@ -8,7 +8,7 @@ const CORE = [
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
   "js/games/casino.js", "js/games/blackjack.js", "js/games/roleta.js",
   "js/games/solitario.js", "js/games/cobra.js", "js/games/nata.js", "js/games/sueca.js",
-  "fonts/jost.woff2", "fonts/abril.woff2",
+  "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
   "js/sala3d.js", "js/vendor/three.js",
