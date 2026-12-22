@@ -103,7 +103,14 @@
     loica() { noise(.03, .3, 3200); tone(1900, 0, .07, "sine", .04); },
     carta(v) { noise(.07, v || .5, 1300); },
     sino() { [1318, 2640, 3950].forEach((f, k) => { tone(f, 0, .45, "sine", .06 / (k + 1)); tone(f, .13, .6, "sine", .06 / (k + 1)); }); },
-    boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); }
+    boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); },
+    /* Caixa de música: notas [frequência, início, duração, volume]. Devolve a função que a cala. */
+    musica(notas) {
+      const a = audio(); if (!a) return () => {};
+      const m = a.createGain(), t0 = a.currentTime + .06; m.connect(a.destination);
+      notas.forEach(([f, i, d, v]) => { const o = a.createOscillator(), g = a.createGain(), t = t0 + i; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(m); o.start(t); o.stop(t + d + .02); });
+      return () => { m.gain.setTargetAtTime(0, a.currentTime, .15); };
+    }
   };
   /* O Safari do iPhone não tem navigator.vibrate. Em troca, o interruptor nativo (input type="checkbox" switch)
      dá um toque háptico ao mudar: um rótulo escondido, clicado por código, faz um toque curto. Truque sem garantias. */

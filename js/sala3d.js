@@ -10,10 +10,10 @@ const sai = t => 1 - Math.pow(1 - lim(t, 0, 1), 3), mistura = (a, b, t) => a + (
 const S = .15, PX = 0, PY = 1.46; /* lado do azulejo e centro do painel, em metros */
 const MX = .87, MY = 1.33, RX = .87, RY = 2.06; /* máquina e relógio */
 
-function tela(w, h, f) { const c = document.createElement("canvas"); c.width = w; c.height = h; if (f) f(c.getContext("2d"), w, h); return c; }
-function textura(c, dados) { const t = new T.CanvasTexture(c); if (!dados) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+export function tela(w, h, f) { const c = document.createElement("canvas"); c.width = w; c.height = h; if (f) f(c.getContext("2d"), w, h); return c; }
+export function textura(c, dados) { const t = new T.CanvasTexture(c); if (!dados) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 
-const RUIDO = `
+export const RUIDO = `
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.17));}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -22,10 +22,13 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 float f3(vec3 p){return n3(p)*.55+n3(p*2.1+3.1)*.28+n3(p*4.3+7.7)*.17;}
 `;
 
-/* Mete código próprio nos materiais do three: vO é a posição no objeto, vW a posição na sala. */
-function costura(m, u, corpo, extra) {
+/* Mete código próprio nos materiais do three: vO é a posição no objeto, vW a posição na sala.
+   "enfeite" é a luz que uma época do ano acrescenta a todos eles (js/natal3d.js). */
+let enfeite = null;
+export function costura(m, u, corpo, extra) {
+  const e = enfeite; if (e) corpo = Object.assign({}, corpo, { pars: (corpo.pars || "") + e.pars, lights_fragment_maps: (corpo.lights_fragment_maps || "") + "\n" + e.corpo });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, e && e.u);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vO;varying vec3 vW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvO=position;vW=(modelMatrix*vec4(position,1.)).xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vO;varying vec3 vW;\n" + RUIDO + (corpo.pars || ""));
@@ -37,9 +40,9 @@ function costura(m, u, corpo, extra) {
 }
 /* Relevo a partir de uma altura h(p) calculada, para riscos, veios e martelados. Numa face vista de lado o resultado pode
    ser zero, e dividir por zero enche o reflexo da parede de manchas brancas: nesse caso fica a direção de origem. */
-const RELEVO = `vec3 relevo(vec3 n,vec3 vp,float h,float f){vec3 a=dFdx(vp),b=dFdy(vp);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);vec3 m=abs(d)*n-f*g;float l=dot(m,m);return l>1e-24?m*inversesqrt(l):n;}`;
+export const RELEVO = `vec3 relevo(vec3 n,vec3 vp,float h,float f){vec3 a=dFdx(vp),b=dFdy(vp);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);vec3 m=abs(d)*n-f*g;float l=dot(m,m);return l>1e-24?m*inversesqrt(l):n;}`;
 
-function latao(o) {
+export function latao(o) {
   o = o || {};
   return costura(new T.MeshStandardMaterial({ color: o.cor || 0xC79A58, metalness: 1, roughness: o.r || .26 }), {}, {
     pars: RELEVO + "float gP;",
@@ -50,7 +53,7 @@ function latao(o) {
     normal_fragment_maps: `normal=relevo(normal,-vViewPosition,f3(vO*14.)*.0006+n3(vO*170.)*.00002,1.);`
   });
 }
-function madeira(o) {
+export function madeira(o) {
   o = o || {}; const e = o.eixo || "x", q = e === "x" ? "vO.yzx" : "vO.xzy";
   return costura(new T.MeshPhysicalMaterial({ color: o.cor || 0x4A2411, roughness: .55, clearcoat: o.verniz == null ? .85 : o.verniz, clearcoatRoughness: .16 }), {}, {
     pars: RELEVO + "float gV,gR;",
@@ -74,7 +77,7 @@ function extrude(s, d, b, material, seg) {
 }
 /* Corpo com o topo em arco, como as máquinas antigas de bilhetes. */
 function arco(w, h, f) { const s = new T.Shape(), r = w / 2 - f, y0 = -h / 2 + f, y1 = h / 2 - w / 2, c = Math.min(.03, r * .4); s.moveTo(-r + c, y0); s.lineTo(r - c, y0); s.quadraticCurveTo(r, y0, r, y0 + c); s.lineTo(r, y1); s.absarc(0, y1, r, 0, Math.PI, false); s.lineTo(-r, y0 + c); s.quadraticCurveTo(-r, y0, -r + c, y0); return s; }
-const torno = (p, m, n) => new T.Mesh(new T.LatheGeometry(p.map(q => V2(q[0], q[1])), n || 64), m);
+export const torno = (p, m, n) => new T.Mesh(new T.LatheGeometry(p.map(q => V2(q[0], q[1])), n || 64), m);
 
 export function criar(canvas, G, op) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !op.forcar, preserveDrawingBuffer: !!op.fotografia });
@@ -89,6 +92,7 @@ export function criar(canvas, G, op) {
   const passe = (frag, u) => new T.ShaderMaterial({ vertexShader: VQ, fragmentShader: "varying vec2 v;" + frag, uniforms: u, depthTest: false, depthWrite: false, blending: T.NoBlending });
   const alvo = (w, h, o) => new T.WebGLRenderTarget(w, h, Object.assign({ type: T.HalfFloatType, depthBuffer: false }, o));
   const corre = (m, a) => { quad.material = m; renderer.setRenderTarget(a); renderer.render(cQ, camQ); };
+  const N = op.natal ? op.natal.prepara(U, passe, alvo) : null; enfeite = N;
   const molde = alvo(384, 384), uFolhas = { value: 1 };
   const mMolde = passe(RUIDO + `uniform float tempo,folhas,comboio;
     float barra(float x,float c,float w){return smoothstep(w,w+.016,abs(x-c));}
@@ -112,7 +116,9 @@ export function criar(canvas, G, op) {
   const PT = 256, paiC = tela(7 * PT, 6 * PT), paiT = textura(paiC); U.painel.value = paiT;
   const vidro = new Uint8Array(42 * 4), vidroT = new T.DataTexture(vidro, 7, 6); vidroT.magFilter = vidroT.minFilter = T.NearestFilter; U.vidro.value = vidroT;
   const mParede = costura(new T.MeshStandardMaterial({ color: 0xffffff, roughness: .1 }), { uPainel: U.painel, uVidro: U.vidro, uRefl: U.refl, uReflM: U.reflM }, {
-    pars: `uniform sampler2D uPainel,uVidro,uRefl;uniform mat4 uReflM;vec3 gN;float gG;
+    pars: `
+#define PAREDE
+uniform sampler2D uPainel,uVidro,uRefl;uniform mat4 uReflM;vec3 gN;float gG;
       float cr(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return min(max(q.x,q.y),0.)+length(max(q,0.))-r;}
       float sombra(vec2 p,vec2 c,vec2 b,float r,float e){return mix(1.,smoothstep(-.01,e,cr(p-c,b,r)),.82);}
       float onda(vec2 p){return n2(p*7.)*.6+n2(p*17.)*.20+n2(p*47.)*.02;}`,
@@ -145,7 +151,7 @@ export function criar(canvas, G, op) {
     lights_fragment_maps: `{vec4 rp=uReflM*vec4(vW,1.);vec2 ru=rp.xy/rp.w;ru+=vec2(-gN.x,gN.y)*.80*gG;
       radiance=mix(radiance*.25,textureLod(uRefl,clamp(ru,.002,.998),1.+roughnessFactor*9.).rgb,gG)*mix(.25,1.,ao);}`
   });
-  const parede = new T.Mesh(new T.PlaneGeometry(7, 3.6), mParede); parede.position.set(.6, 1.8, 0); parede.receiveShadow = true; cena.add(parede);
+  const parede = new T.Mesh(new T.PlaneGeometry(9, 3.6), mParede); parede.position.set(.5, 1.8, 0); parede.receiveShadow = true; cena.add(parede);
 
   /* Resto da sala: só se vê refletido. Janela à esquerda, duas ao fundo, reboco escuro. */
   const fundo = new T.Group(); cena.add(fundo);
@@ -165,7 +171,7 @@ export function criar(canvas, G, op) {
 
   /* ---------- Máquina das senhas ---------- */
   const mq = new T.Group(); add(mq, MX, MY, 0); const bom = latao({ cor: 0xC4985A, r: .24 }), escuro = new T.MeshPhysicalMaterial({ color: 0x07090F, roughness: .35, clearcoat: 1, clearcoatRoughness: .08 });
-  const esmalte = (cor, m) => new T.MeshPhysicalMaterial(Object.assign({ color: cor, roughness: .38, clearcoat: 1, clearcoatRoughness: .05 }, m));
+  const esmalte = (cor, m) => { const e = new T.MeshPhysicalMaterial(Object.assign({ color: cor, roughness: .38, clearcoat: 1, clearcoatRoughness: .05 }, m)); return N ? costura(e, {}, {}) : e; };
   add(extrude(arco(.40, .78, .014), .034, .012, madeira({ eixo: "y", semente: 2.3 })), 0, .01, .017, mq);
   add(extrude(arco(.325, .66, .03), .15, .028, bom, 40), 0, .012, .105, mq);
   { const p = arco(.262, .56, 0), pl = add(extrude(p, .008, .003, esmalte(0x0C2C6E), 40), 0, .016, .183, mq); pl.castShadow = false;
@@ -225,6 +231,8 @@ export function criar(canvas, G, op) {
     for (let k = 0; k < 5; k++) add(caixa(L, .03, .072, .012, .009, madeira({ semente: k * 2.1 + 5 })), 0, .47 + (k === 4 ? -.008 : 0) - .003 * k, .17 + k * .083, banco);
     [-2.25, -.95, .35, 1.65].forEach(x => { const c = new T.CatmullRomCurve3([V3(0, .85, .045), V3(0, .68, .075), V3(0, .47, .10), V3(0, .44, .30), V3(0, .43, .50), V3(0, .3, .56), V3(0, 0, .50)]); add(new T.Mesh(new T.TubeGeometry(c, 60, .014, 12), bronze), x, 0, 0, banco); }); }
 
+  const EN = N && op.natal.monta({ cen, L: N, U, add });
+
   /* ---------- Pó no ar ---------- */
   const NP = op.poeira || 420, pg = new T.BufferGeometry(); { const a = new Float32Array(NP * 3), b = new Float32Array(NP * 3); for (let i = 0; i < NP * 3; i++) { a[i] = Math.random(); b[i] = Math.random(); } pg.setAttribute("position", new T.BufferAttribute(a, 3)); pg.setAttribute("al", new T.BufferAttribute(b, 3)); }
   const uPo = { tempo: U.tempo, molde: { value: molde.texture }, solM: { value: new T.Matrix4() }, cor: { value: new T.Color() }, tam: { value: 1 } };
@@ -276,7 +284,7 @@ export function criar(canvas, G, op) {
     ceu.intensity = .04 + .16 * d + .30 * g * d; ceu.color.set(0x9DB9EA); ceu.groundColor.set(0x4A3322);
     lamp.intensity = n * 4.2 + g * d * 1.1; mGlobo.emissiveIntensity = n * 5.5 + g * d * 1.6 + .02; mJan.uniforms.cor.value.copy(sol.color).lerp(new T.Color(.75, .87, 1), .45).multiplyScalar(.10 + 9 * d); mJ2.uniforms.cor.value.copy(mJan.uniforms.cor.value).multiplyScalar(.30);
     uPo.cor.value.copy(sol.color).multiplyScalar(.4 + 3.2 * d); mR.uniforms.cor.value.copy(sol.color).multiplyScalar(.03 + mistura(.060, .085, g) * d);
-    cena.environmentIntensity = mistura(.5, .62, d); uC.exp.value = mistura(1.6, .92, d); uC.tinta.value.setRGB(1, 1, 1); ambiente(L, d, n); renderer.shadowMap.needsUpdate = true; pede();
+    cena.environmentIntensity = mistura(.5, .62, d); uC.exp.value = mistura(1.6, .92, d); uC.tinta.value.setRGB(1, 1, 1); ambiente(L, d, n); if (EN) EN.luz(n); renderer.shadowMap.needsUpdate = true; pede();
   }
   function relogio(t) { ponteiros(t); pede(); }
   function ponteiros(t) { const s = t.getSeconds() + (t.getMilliseconds() || 0) / 1000, m = t.getMinutes() + s / 60, h = t.getHours() % 12 + m / 60; const si = Math.floor(s), ba = Math.min(1, (s - si) * 9); pS.rotation.z = -(si - 1 + ba + Math.sin(ba * Math.PI) * .25) * Math.PI / 30; pM.rotation.z = -m * Math.PI / 30; pH.rotation.z = -h * Math.PI / 6; }
@@ -298,17 +306,17 @@ export function criar(canvas, G, op) {
     const base = G.olho(cam.aspect); let [ox, oy, oz] = base.o, [ax, ay, az] = base.a, fov = base.fov;
     if (entra) { const k = 1 - entra.k; ox += k * -.95; oy += k * -.42; oz += k * -1.55; ax += k * -.55; ay += k * -.12; fov += k * -4; }
     if (zoom) { const k = zoom.k; ox = mistura(ox, zoom.o[0], k); oy = mistura(oy, zoom.o[1], k); oz = mistura(oz, zoom.o[2], k); ax = mistura(ax, zoom.a[0], k); ay = mistura(ay, zoom.a[1], k); az = mistura(az, zoom.a[2] || 0, k); fov = mistura(fov, zoom.f, k); }
-    const v = op.movimento() ? 1 : 0; ox += at.x * .42 + v * Math.sin(t * .31) * .022; oy += at.y * .16 + v * Math.sin(t * .23 + 1) * .014; oz += v * Math.sin(t * .19 + 2) * .016;
+    const v = (op.movimento() ? 1 : 0) * (zoom ? 1 - .6 * zoom.k : 1), e = zoom ? 1 - .7 * zoom.k : 1; ox += at.x * .42 * e + v * Math.sin(t * .31) * .022; oy += at.y * .16 * e + v * Math.sin(t * .23 + 1) * .014; oz += v * Math.sin(t * .19 + 2) * .016;
     OL.set(ox, oy, oz); AL.set(ax + at.x * .05, ay, az); cam.position.copy(OL); cam.lookAt(AL); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     uC.foco.value = zoom ? mistura(OL.distanceTo(V3(PX + .3, PY, 0)), OL.distanceTo(V3(...zoom.foco)), zoom.k) : OL.distanceTo(V3(.35, PY, .05)); uC.abre.value = (entra ? 1.5 + 1.4 * (1 - entra.k) : 1.5) + (zoom ? zoom.k * .9 : 0);
   }
   const VB = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   function desenha() {
-    corre(mMolde, molde); po.visible = false;
+    corre(mMolde, molde); if (EN) corre(EN.mapa, EN.alvo); po.visible = false;
     /* A parede como espelho: a sala vista de trás dela. */
     virt.position.set(OL.x, OL.y, -OL.z); virt.up.set(0, 1, 0); virt.lookAt(AL.x, AL.y, -AL.z); virt.projectionMatrix.copy(cam.projectionMatrix); virt.projectionMatrixInverse.copy(cam.projectionMatrixInverse); virt.updateMatrixWorld(); virt.matrixWorldInverse.copy(virt.matrixWorld).invert();
     U.reflM.value.copy(VB).multiply(virt.projectionMatrix).multiply(virt.matrixWorldInverse);
-    parede.visible = false; fundo.visible = true; renderer.setRenderTarget(refl); renderer.render(cena, virt); parede.visible = true; fundo.visible = false; po.visible = true;
+    parede.visible = false; fundo.visible = true; if (EN) EN.reflexo(!renderer.shadowMap.needsUpdate); /* as sombras desenham-se nesta passagem e precisam de ver tudo */ renderer.setRenderTarget(refl); renderer.render(cena, virt); parede.visible = true; fundo.visible = false; po.visible = true; if (EN) EN.reflexo(false);
     uPo.solM.value.copy(sol.shadow.matrix); renderer.setRenderTarget(hdr); renderer.render(cena, cam);
     mR.uniforms.inv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert(); mR.uniforms.olho.value.copy(cam.position); corre(mR, raios);
     for (let k = 0; k < 6; k++) { const a = k ? niveis[k - 1] : hdr; uD.t.value = a.texture; uD.px.value.set(1 / a.width, 1 / a.height); uD.lim.value = k ? 0 : 1.1; corre(mD, niveis[k]); }
@@ -318,10 +326,10 @@ export function criar(canvas, G, op) {
   let relog = 0;
   function passo(dt) {
     energia += ((sossego < 30 ? 1 : 0) - energia) * Math.min(1, dt * 2); if (sossego >= 30 && energia < .01) energia = 0;
-    relog += dt * (op.manual ? 1 : energia); U.tempo.value = relog; if (op.hora) ponteiros(op.hora());
+    relog += dt * (op.manual ? 1 : energia); U.tempo.value = relog; if (EN) EN.passo(dt, op.movimento()); if (op.hora) ponteiros(op.hora());
     if (trem >= 0) { trem += dt; U.comboio.value = 1.1 - trem * 1.05; if (U.comboio.value < -1.9) { trem = -1; U.comboio.value = -9; } }
     if (entra) { entra.t += dt; entra.k = sai(entra.t / entra.ms); uC.preto.value = 1 - suave((entra.t - .15) / 1.7); if (entra.t >= entra.ms) { entra = null; uC.preto.value = 0; } }
-    if (anim) { anim.t += dt; anim.f(anim.t); renderer.shadowMap.needsUpdate = true; if (anim.t >= anim.ms) { const f = anim.fim; anim = null; zoom = null; if (f) f(); } }
+    if (anim) { anim.t += dt; anim.f(anim.t); if (!anim.quieto) renderer.shadowMap.needsUpdate = true; if (anim.t >= anim.ms) { const f = anim.fim; anim = null; zoom = null; if (f) f(); } }
     const f = 1 - Math.pow(.02, dt); at.x += (alvoO.x - at.x) * f; at.y += (alvoO.y - at.y) * f; poeCamara(relog); desenha();
   }
   function pede() { if (viva && !pedido && !op.manual) pedido = requestAnimationFrame(quadro); }
@@ -343,7 +351,7 @@ export function criar(canvas, G, op) {
   const perto = (t, dentro, fica, fora) => suave(t / dentro) * (1 - suave((t - dentro - fica) / fora));
 
   const api = {
-    luz, relogio, desenhaPainel, tamanho: enquadra, pede, passo, poeNumero, cam,
+    luz, relogio, desenhaPainel, tamanho: enquadra, pede, passo, poeNumero, cam, cena, natal: EN,
     /* Para as imagens paradas: sem ponteiros e com os tambores em branco; js/sala.js desenha-os por cima. */
     limpo() { pH.visible = pM.visible = pS.visible = false; tambC.forEach((c, k) => { const x = c.getContext("2d"); x.fillStyle = "#F3EAD3"; x.fillRect(0, 0, c.width, c.height); tamb[k].needsUpdate = true; }); },
     /* Compila os materiais sem prender a página; só depois a cena começa a desenhar. */
@@ -354,7 +362,14 @@ export function criar(canvas, G, op) {
     acorda() { sossego = 0; pede(); },
     vida(v) { if (v === viva) return; viva = v; if (v) { ultimo = 0; sossego = 0; pede(); } },
     passaComboio() { if (trem < 0 && !anim && !entra) { trem = 0; pede(); } },
-    entrar(s) { sossego = 0; entra = { t: 0, ms: s || 5.5, k: 0 }; uC.preto.value = 1; pede(); },
+    entrar(s) { sossego = 0; entra = { t: 0, ms: s || 5.5, k: 0 }; uC.preto.value = 1; if (EN) EN.liga(1.5); pede(); },
+    /* Natal (js/natal3d.js). "nascer" mostra o Menino a chegar à manjedoura. */
+    presepio(nascer, fim) { if (!EN || anim || entra || !op.movimento()) return false; zoom = { k: 0 }; EN.filme.comeca(zoom, nascer); anim = { t: 0, ms: EN.filme.dura, quieto: !nascer, presepio: true, f: t => EN.filme.passo(t, zoom), fim }; pede(); return true; },
+    ocupada: () => !!(anim || entra),
+    saiDoPresepio() { if (anim && anim.presepio) { anim.ms = EN.filme.sai(anim.t); pede(); } },
+    estadoNatal(e) { if (EN) { EN.estado(e); renderer.shadowMap.needsUpdate = true; pede(); } },
+    /* Os Reis andam de um dia para o outro, aos saltinhos, como se alguém os mudasse de sítio à mão. */
+    caminham(a, b, fim) { if (!EN || anim || !op.movimento()) return false; anim = { t: 0, ms: 2.6, f: t => EN.caminham(a, b, t / 2.6), fim }; pede(); return true; },
     comboio(x) { U.comboio.value = x; },
     papel(sim) { papel.visible = sim; if (sim) { op.desenhaSenha(papelC.getContext("2d"), 256, 384); papelT.needsUpdate = true; dobra(1); } renderer.shadowMap.needsUpdate = true; pede(); },
     /* "aviso" toca os sons a tempo; "fim" chega quando o papel acaba de sair, antes de a câmara recuar. */
@@ -377,7 +392,7 @@ export function criar(canvas, G, op) {
         if (b >= 1 && !b1) { b1 = true; bate(); desenhaPainelJa(); } }, fim() { novo.visible = false; renderer.shadowMap.needsUpdate = true; fim(); } };
       const desenhaPainelJa = () => { if (op.assentou) op.assentou(); desenhaPainel(); }; pede();
     },
-    fechar() { fechada = true; viva = false; [hdr, refl, raios, molde, ambRT, ...niveis].forEach(a => a && a.dispose()); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
+    fechar() { fechada = true; viva = false; if (EN) EN.fechar(); [hdr, refl, raios, molde, ambRT, ...niveis].forEach(a => a && a.dispose()); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
   };
   poeNumero(null); enquadra(); return api;
 }

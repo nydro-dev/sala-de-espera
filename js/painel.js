@@ -85,9 +85,17 @@
   const coluna1 = (a, m) => (new Date(a, m - 1, 1).getDay() + 6) % 7; /* semana a começar à segunda */
   const diasDe = (a, m) => new Date(a, m, 0).getDate();
 
+  /* Só o contorno do motivo do centro, em castanho: pinta-se à parte e aproveita-se a silhueta. */
+  const riscos = new Map();
+  function risco(c, E) {
+    let q = riscos.get(E);
+    if (!q) { q = document.createElement("canvas"); q.width = q.height = 200; const x = q.getContext("2d"), f = document.createElement("canvas"); f.width = f.height = 200; const y = f.getContext("2d"); y.translate(100, 100); y.scale(2, 2); E.palavras(y, false, true);
+      for (let k = 0; k < 12; k++) x.drawImage(f, Math.cos(k * Math.PI / 6) * 4.4, Math.sin(k * Math.PI / 6) * 4.4); x.globalCompositeOperation = "destination-out"; x.drawImage(f, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#5E4230"; x.fillRect(0, 0, 200, 200); riscos.set(E, q); }
+    c.globalAlpha = .85; c.drawImage(q, -50, -50, 100, 100); c.globalAlpha = 1;
+  }
   /* Desenha o azulejo do dia em x,y com lado s. "estado" troca o que está guardado (para testes e animações). */
   function azulejo(c, x, y, s, ds, estado) {
-    const st = estado || dia(ds) || {}, M = motivos(ds), hoje = ds === daily.today(), n = PARTES.filter(p => st[p]).length;
+    const st = estado || dia(ds) || {}, M = motivos(ds), E = Sala.natal ? Sala.natal.especial(ds) : null, hoje = ds === daily.today(), n = PARTES.filter(p => st[p]).length;
     c.save(); c.beginPath(); c.rect(x, y, s, s); c.clip(); c.translate(x + s / 2, y + s / 2); c.scale(s / 100, s / 100);
     if (!n) {
       /* Por assentar: reboco com o risco do azulejo. */
@@ -95,10 +103,12 @@
       const r = rng("reboco:" + ds); c.globalAlpha = .35;
       for (let k = 0; k < 9; k++) { c.fillStyle = k % 2 ? "#C6BEAF" : "#E8E3DA"; c.beginPath(); c.ellipse(r() * 100 - 50, r() * 100 - 50, 6 + r() * 16, 2 + r() * 3, r() * 3, 0, 7); c.fill(); }
       c.globalAlpha = 1; c.strokeStyle = "#BDB5A6"; c.lineWidth = 1.5; c.strokeRect(-49, -49, 98, 98);
+      /* Datas especiais (js/natal.js): vê-se já o risco a carvão do que lá vai nascer. */
+      if (E && !hoje && ds > daily.today()) risco(c, E);
     } else {
       const t = rng("vidrado:" + ds)();
       c.fillStyle = ["#FBFCFE", "#F6F9FD", "#F9FAF8"][Math.floor(t * 3)]; c.fillRect(-50, -50, 100, 100);
-      PARTES.forEach(p => { if (st[p]) MOTIVO[p][M[p]](c, st[p] === 2); });
+      PARTES.forEach(p => { if (st[p]) (E ? E[p] : MOTIVO[p][M[p]])(c, st[p] === 2); });
       c.strokeStyle = "rgba(20,33,61,.22)"; c.lineWidth = 1.6; c.strokeRect(-50, -50, 100, 100);
     }
     if (hoje && n < 4) {
@@ -159,7 +169,7 @@
       const b = cv.getBoundingClientRect(), k = Math.floor((e.clientX - b.left) / b.width * 7) + 7 * Math.floor((e.clientY - b.top) / b.height * 6), d = k - coluna1(a, m) + 1;
       if (d < 1 || d > diasDe(a, m)) return;
       const ds = data(a, m, d), st = dia(ds), feitos = st ? ["palavras", "sudoku", "minas", "soli"].filter(g => st[g]).map(g => gameById(g).name + (st[g] === 2 ? " (ganho)" : "")) : [];
-      info.textContent = daily.long(ds).replace(/^./, c => c.toUpperCase()) + ": " + (feitos.length ? feitos.join(", ") + "." : ds > daily.today() ? "ainda por chegar." : ds === daily.today() ? "por jogar." : "sem azulejo.");
+      info.textContent = daily.long(ds).replace(/^./, c => c.toUpperCase()) + ": " + (feitos.length ? feitos.join(", ") + "." : ds > daily.today() ? "ainda por chegar." : ds === daily.today() ? "por jogar." : "sem azulejo.") + (Sala.natal && Sala.natal.especial(ds) ? " Azulejo especial: " + Sala.natal.especial(ds).nome + "." : "");
     };
     desenha();
     modal.open({ title: "O teu painel", body: box, actions: [{ label: "Partilhar painel", close: false, onClick: () => partilhar(a, m) }, { label: "Fechar", primary: true }] });
