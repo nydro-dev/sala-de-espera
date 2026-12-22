@@ -177,7 +177,7 @@
       $("v-game").dataset.g = g.id; /* cada jogo tem o seu material (css) */
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       active = g; g.mount(body, { daily: !!isDaily, duel: duelData });
-      if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showHelp(g.id), 250); }
+      if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
       drawMenu();

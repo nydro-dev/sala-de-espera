@@ -229,6 +229,7 @@
   function pinta() {
     const primeira = !pintados, antes = pintados || new Set(), cheios = new Set(S.pending ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     for (let i = 0; i < 81; i++) if (S.vals[i] !== S.solution[i]) cheios.delete(caixa(i));
+    pintados = cheios;
     for (let b = 0; b < 9; b++) {
       if (!primeira && cheios.has(b) === antes.has(b)) continue;
       const c = document.querySelector("#sd-corte" + b + " circle"); if (!c) return;
@@ -239,7 +240,7 @@
       const t0 = performance.now(); sound.azulejo();
       (function cresce(t) { const k = Math.max(0, Math.min(1, (t - t0) / 750)); if (!c.isConnected || !pintados.has(b)) return; c.setAttribute("r", 130 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(cresce); })(t0);
     }
-    pintados = cheios;
+    document.querySelectorAll("#s-painel .sc").forEach((n, i) => n.classList.toggle("feito", cheios.has(caixa(i))));
     const p = document.getElementById("s-painel"); if (p) p.classList.toggle("pronto", !!S.done && isSolved());
   }
 

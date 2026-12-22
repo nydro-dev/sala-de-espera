@@ -279,6 +279,8 @@
 
   /* ---------- Componentes do ecrã de jogo ---------- */
   const ui = {
+    /* Altura que um tabuleiro pode ter para os botões que vêm a seguir ficarem à vista. */
+    sobra(e) { const v = $("v-game"), a = e.getBoundingClientRect(), b = $("g-controls").getBoundingClientRect(); return innerHeight - parseFloat(getComputedStyle(v).paddingBottom) - (a.top + scrollY) - Math.max(0, b.bottom - a.bottom); },
     stat(label, id, cls) { return '<div class="stat' + (cls ? " " + cls : "") + '"><small>' + esc(label) + '</small><b id="' + id + '">—</b></div>'; },
     seg(items, current, onPick, label) {
       const s = el("div", { class: "seg", role: "group", "aria-label": label || "" });
@@ -887,6 +889,12 @@
     modal.open({ title: "Como jogar · " + g.name, body: html, className: "help", actions: [{ label: "Percebido", primary: true }] });
   }
 
+  /* A primeira vez num jogo: o cartaz, o objetivo e dois botões. As regras todas ficam a um toque. */
+  function showIntro(gameId) {
+    const g = gameById(gameId), obj = g && /<h4>Objetivo<\/h4>(<p>.*?<\/p>)/.exec(g.help()); if (!obj) return showHelp(gameId);
+    modal.open({ title: g.name, body: '<div class="in-cartaz">' + Sala.miniCartaz(g.id) + "</div>" + obj[1], className: "help intro", actions: [{ label: "Ver as regras", onClick: () => { setTimeout(() => showHelp(gameId), 0); } }, { label: "Jogar", primary: true }] });
+  }
+
   /* ---------- Janela de definições ---------- */
   function showSettings() {
     const box = el("div");
@@ -937,5 +945,5 @@
     modal.open({ title: "Definições", body: box, onClose: () => setSetting("name", inp.value.trim().slice(0, 16)), actions: [{ label: "Fechar", primary: true }] });
   }
 
-  window.Sala = { duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, games, gameById, ui, finish, showRanking, showHelp, showSettings };
+  window.Sala = { duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, games, gameById, ui, finish, showRanking, showHelp, showIntro, showSettings };
 })();

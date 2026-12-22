@@ -217,7 +217,7 @@
     document.getElementById("m-grid").style.setProperty("--cs", cs + "px");
     const sc = els.board.querySelector(".mscroll");
     sc.classList.toggle("zoomed", zoom);
-    sc.style.maxHeight = zoom ? Math.max(300, innerHeight - 340) + "px" : ""; /* deixa à vista os botões Abrir e Bandeira */
+    sc.style.maxHeight = zoom ? Math.max(300, ui.sobra(sc)) + "px" : "";
     const b = document.getElementById("m-zoom");
     if (b) {
       b.hidden = !small;

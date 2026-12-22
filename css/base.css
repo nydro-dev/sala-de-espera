@@ -177,7 +177,7 @@ h1,h2,h3{margin:0;line-height:1.12}
 }
 
 /* ---------- Modal ---------- */
-dialog{border:0;padding:0;background:transparent;color:var(--ink);max-width:min(520px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 24px);overflow:hidden;overscroll-behavior:contain}
+dialog{border:0;padding:0;background:transparent;color:var(--ink);max-width:min(520px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 24px);overflow:visible;overscroll-behavior:contain}
 /* Com uma janela aberta, a página por trás não desliza (no iPhone, o dedo arrastava o menu em vez da janela). */
 html.modal-lock,html.modal-lock body{overflow:hidden;overscroll-behavior:none}
 dialog::backdrop{background:rgba(3,7,20,.62)}
@@ -195,6 +195,10 @@ dialog::backdrop{background:rgba(3,7,20,.62)}
 @keyframes pop-in{from{transform:translateY(12px) scale(.96);opacity:0}}
 @keyframes fade{from{opacity:0}}
 
+#modal-title{outline:none}
+.intro{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:start}
+.intro p{font-size:1.02rem;line-height:1.4}
+.in-cartaz svg{display:block;width:100%;border-radius:4px;box-shadow:0 0 0 4px #F6F4EC,0 6px 14px rgba(10,20,50,.3)}
 .help h4{margin:14px 0 6px;font-size:.86rem;font-weight:600;color:var(--blue-ink)}
 .help h4:first-child{margin-top:4px}
 .help p,.help li{color:var(--ink);font-size:.93rem}
@@ -215,6 +219,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .rank-filters{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .seg.wrap{flex-wrap:wrap}
 .seg.wrap button{flex:1 1 auto}
+@media (min-width:340px) and (max-width:600px){.seg.wrap{flex-wrap:nowrap}.seg.wrap button{padding:4px;font-size:.86rem}}
 .rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .rank th{font-size:.86rem;font-weight:600;color:var(--muted);text-align:left;font-weight:700;padding:6px 6px}
 .rank td{padding:9px 6px;border-top:1px solid var(--line)}
@@ -264,6 +269,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .sc:nth-child(9n+3),.sc:nth-child(9n+6){margin-right:2px}
 .sc:nth-child(n+19):nth-child(-n+27),.sc:nth-child(n+46):nth-child(-n+54){margin-bottom:2px}
 .sc.given{color:#12316e}
+.sc.feito{color:#1b4aa0}.sc.feito.given{color:#0e2454}
 .sc.peer{background:linear-gradient(135deg,#e9f1ff,#cfdff8)}
 .sc.same{background:linear-gradient(135deg,#ffe9ae,#f5cd66)}
 .sc.pista{background:linear-gradient(135deg,#ffe3d9,#f6b29f)}
@@ -516,6 +522,8 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 @keyframes sl-nope{20%,60%{translate:-5px 0}40%,80%{translate:5px 0}}
 @keyframes sl-jump{0%,100%{translate:0 0}35%{translate:0 -34px}65%{translate:0 4px}}
 @media (min-width:900px){.sl-board{max-width:720px;min-height:560px}}
+/* No telemóvel o feltro vai de ponta a ponta, para as cartas crescerem. */
+@media (max-width:600px){.sl-board{width:calc(100vw - 6px);margin-inline:calc(50% - 50vw + 3px)}.sl-board::before{inset:-12px -8px;border-radius:0;border-inline:0}}
 
 
 /* ===================== Elétrico (id "cobra") ===================== */
