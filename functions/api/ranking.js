@@ -1,9 +1,10 @@
 /* Ranking online (Fase 8): os 20 primeiros de um jogo e modo (ou do desafio de um dia) e, se o pedido
-   trouxer o código da conta, o lugar de quem pergunta. Só alcunhas, pontos e tempos. */
+   trouxer o código da conta, o lugar de quem pergunta. Só alcunhas, pontos e tempos;
+   as alcunhas ocultadas pelo dono (Fase 10) não saem daqui. */
 import { json, falha, hoje, contaDoPedido } from "../../server/lib/comum.js";
 import { JOGOS } from "../../server/lib/validar.js";
 
-const TOP = 20;
+const TOP = 20, OCULTA = "Alcunha oculta";
 
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url), jogo = u.searchParams.get("jogo"), modo = u.searchParams.get("modo");
@@ -16,12 +17,12 @@ export async function onRequestGet({ request, env }) {
     ? ["diarios", "r.jogo = ?1 AND r.dia = ?2 AND r.pontos > 0", [jogo, dia]]
     : ["melhores", "r.jogo = ?1 AND r.modo = ?2", [jogo, modo]];
   const q = [
-    DB.prepare("SELECT r.conta, c.alcunha, r.pontos, r.tempo FROM " + tabela + " r JOIN contas c ON c.id = r.conta WHERE " + filtro + " ORDER BY r.pontos DESC, r.tempo ASC, r.quando ASC LIMIT " + TOP).bind(...args),
+    DB.prepare("SELECT r.conta, c.alcunha, m.nome IS NOT NULL AS oculta, r.pontos, r.tempo FROM " + tabela + " r JOIN contas c ON c.id = r.conta LEFT JOIN moderacao m ON m.nome = c.nome WHERE " + filtro + " ORDER BY r.pontos DESC, r.tempo ASC, r.quando ASC LIMIT " + TOP).bind(...args),
     DB.prepare("SELECT COUNT(*) AS n FROM " + tabela + " r WHERE " + filtro).bind(...args)
   ];
   if (c) q.push(DB.prepare("SELECT r.pontos, r.tempo, " + (dia ? "r.ganhou" : "1 AS ganhou") + " FROM " + tabela + " r WHERE " + filtro.replace(" AND r.pontos > 0", "") + " AND r.conta = ?3").bind(...args, c.id));
   const res = await DB.batch(q);
-  const lista = res[0].results.map((r, i) => ({ pos: i + 1, alcunha: r.alcunha, pontos: r.pontos, tempo: r.tempo, eu: !!c && r.conta === c.id }));
+  const lista = res[0].results.map((r, i) => ({ pos: i + 1, alcunha: r.oculta ? OCULTA : r.alcunha, oculta: !!r.oculta, pontos: r.pontos, tempo: r.tempo, eu: !!c && r.conta === c.id }));
   let eu = null;
   const mine = c && res[2].results[0];
   if (mine) {
@@ -30,7 +31,7 @@ export async function onRequestGet({ request, env }) {
       eu = { pos: n + 1, pontos: mine.pontos, tempo: mine.tempo, alcunha: c.alcunha };
     } else eu = { pos: null, pontos: 0, tempo: mine.tempo, alcunha: c.alcunha, perdeu: true };
   }
-  return json({ jogo, modo, dia, total: res[1].results[0].n, lista, eu });
+  return json({ jogo, modo, dia, total: res[1].results[0].n, lista, eu, oculta: !!(c && c.oculta) });
 }
 
 export function onRequest() { return new Response(null, { status: 405, headers: { Allow: "GET" } }); }

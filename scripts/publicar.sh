@@ -6,5 +6,5 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf .publicar && mkdir .publicar
-cp -r index.html privacidade.html manifest.webmanifest sw.js css js img fonts licencas ./*.png .publicar/
+cp -r index.html privacidade.html moderar.html manifest.webmanifest sw.js css js img fonts licencas ./*.png .publicar/
 npx --yes wrangler@4 pages deploy .publicar --project-name saladeespera --branch main --commit-dirty=true

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Moderar alcunhas · Sala de Espera</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  .md{max-width:720px;margin:0 auto;padding:8px 0 40px}
+  .md h1{font-size:1.7rem;font-weight:900;margin:18px 0 6px}
+  .md h2{font-size:1.1rem;font-weight:700;margin:26px 0 8px}
+  .md p{line-height:1.5}
+  .md a.btn{text-decoration:none}
+  .md form{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+  .md .msg{text-align:left}
+  .md ul{list-style:none;margin:0;padding:0}
+  .md li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+  .md .quem{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+  .md .quem small{display:block;color:var(--muted)}
+  .md .acoes{display:flex;flex-wrap:wrap;gap:8px}
+  .md .perigo{color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="app">
+<main class="md">
+  <a class="btn" href="./">← Voltar aos jogos</a>
+  <h1>Moderar alcunhas</h1>
+  <form id="entrar">
+    <p>Página reservada a quem gere o site. A chave não fica guardada neste aparelho.</p>
+    <input type="text" name="username" autocomplete="username" value="moderacao" hidden>
+    <label for="chave">Chave de moderação</label>
+    <input class="input" id="chave" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Entrar</button>
+  </form>
+  <p class="msg" id="msg" role="status"></p>
+  <div id="painel" hidden>
+    <h2>Denunciadas</h2><ul id="denunciadas"></ul>
+    <h2>Ocultas</h2><ul id="ocultas"></ul>
+    <h2>Bloqueadas</h2><ul id="bloqueadas"></ul>
+    <h2>Outra alcunha</h2>
+    <form id="outra">
+      <label for="alcunha">Alcunha, tal como aparece no ranking</label>
+      <input class="input" id="alcunha" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <div class="acoes"><button class="btn" type="submit" value="ocultar">Ocultar</button><button class="btn perigo" type="submit" value="remover">Remover conta</button></div>
+    </form>
+  </div>
+</main>
+</div>
+<script>
+(function () {
+  "use strict";
+  try { var s = JSON.parse(localStorage.getItem("sde:settings") || "{}"); if (s.theme === "light" || s.theme === "dark") document.documentElement.dataset.theme = s.theme; } catch (e) {}
+  const $ = id => document.getElementById(id);
+  let chave = "", ocupado = false; /* a chave vive só na memória desta página */
+  const diz = (t, mau) => { $("msg").textContent = t; $("msg").className = "msg" + (mau ? " bad" : ""); };
+
+  async function api(method, body) {
+    try {
+      const r = await fetch("/api/moderar", { method, headers: { Authorization: "Bearer " + chave, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store" });
+      let d = null; try { d = await r.json(); } catch (e) {}
+      return { ok: r.ok && !!d, d, erro: d && d.erro || "O servidor não respondeu como devia. Tenta outra vez." };
+    } catch (e) { return { ok: false, erro: "Sem ligação à internet, ou a chave tem caracteres que não pode ter." }; }
+  }
+  const FEITO = { ocultar: "Alcunha ocultada.", remover: "Conta removida e alcunha bloqueada.", ignorar: "Denúncias apagadas.", repor: "Alcunha reposta." };
+  async function decide(acao, alcunha) {
+    if (ocupado) return;
+    if (acao === "remover" && !confirm("Remover a conta \"" + alcunha + "\" e todos os resultados? Não se pode desfazer.")) return;
+    ocupado = true; diz("A tratar…");
+    const r = await api("POST", { acao, alcunha });
+    const l = r.ok && await carrega();
+    ocupado = false;
+    if (!r.ok) diz(r.erro, true); else if (l) diz(FEITO[acao]);
+    return r.ok;
+  }
+
+  /* As alcunhas entram sempre como texto, nunca como HTML. */
+  function lista(id, itens, vazio, nota, acoes) {
+    const ul = $(id); ul.textContent = "";
+    if (!itens.length) { const p = document.createElement("li"); p.textContent = vazio; ul.appendChild(p); return; }
+    for (const x of itens) {
+      const li = document.createElement("li"), q = document.createElement("div"), b = document.createElement("b"), n = document.createElement("small"), a = document.createElement("div");
+      q.className = "quem"; a.className = "acoes"; b.textContent = x.alcunha; n.textContent = nota(x); q.append(b, n);
+      for (const [acao, texto] of acoes(x)) {
+        const t = document.createElement("button"); t.type = "button"; t.className = "btn" + (acao === "remover" ? " perigo" : ""); t.textContent = texto;
+        t.setAttribute("aria-label", texto + ": " + x.alcunha); t.onclick = () => decide(acao, x.alcunha); a.appendChild(t);
+      }
+      li.append(q, a); ul.appendChild(li);
+    }
+  }
+  const data = q => new Date(q.replace(" ", "T") + "Z").toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" });
+  async function carrega() {
+    const r = await api("GET"), d = r.d;
+    if (!r.ok) { diz(r.erro, true); return false; }
+    lista("denunciadas", d.denunciadas, "Não há denúncias por decidir.", x => (x.n === 1 ? "1 denúncia" : x.n + " denúncias") + " · última em " + data(x.ultima), () => [["ignorar", "Está bem"], ["ocultar", "Ocultar"], ["remover", "Remover conta"]]);
+    lista("ocultas", d.ocultas, "Nenhuma.", x => "Oculta desde " + data(x.quando) + (x.conta ? "" : " · já não está em uso"), x => x.conta ? [["repor", "Repor"], ["remover", "Remover conta"]] : [["repor", "Desbloquear"]]);
+    lista("bloqueadas", d.bloqueadas, "Nenhuma.", x => "Conta removida em " + data(x.quando), () => [["repor", "Desbloquear"]]);
+    return true;
+  }
+
+  $("entrar").addEventListener("submit", async e => {
+    e.preventDefault(); if (ocupado) return;
+    ocupado = true; chave = $("chave").value.trim(); diz("A entrar…");
+    if (await carrega()) { $("entrar").hidden = true; $("chave").value = ""; $("painel").hidden = false; diz(""); } else chave = "";
+    ocupado = false;
+  });
+  $("outra").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (await decide(e.submitter && e.submitter.value === "remover" ? "remover" : "ocultar", $("alcunha").value.trim())) $("alcunha").value = "";
+  });
+})();
+</script>
+</body>
+</html>

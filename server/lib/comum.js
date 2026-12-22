@@ -98,7 +98,7 @@ export function tokenDoPedido(request) {
 export async function contaDoPedido(request, env) {
   const t = tokenDoPedido(request); if (!t) return null;
   const chave = await resumo("sessao", t);
-  const row = await env.DB.prepare("SELECT c.id, c.alcunha, c.criada, c.visto, c.reserva IS NOT NULL AS reserva, s.chave AS sessao, s.usada FROM sessoes s JOIN contas c ON c.id = s.conta WHERE s.chave = ?1").bind(chave).first();
+  const row = await env.DB.prepare("SELECT c.id, c.alcunha, c.criada, c.visto, c.reserva IS NOT NULL AS reserva, EXISTS (SELECT 1 FROM moderacao m WHERE m.nome = c.nome) AS oculta, s.chave AS sessao, s.usada FROM sessoes s JOIN contas c ON c.id = s.conta WHERE s.chave = ?1").bind(chave).first();
   if (!row || row.usada < fimDaSessao()) return null;
   const d = hoje();
   if (row.usada !== d || row.visto !== d) await env.DB.batch([
@@ -111,27 +111,31 @@ export const SEM_SESSAO = "A sessão terminou. Entra outra vez com a alcunha e a
 
 /* ---------- Alcunhas ----------
    2 a 16 caracteres: letras (com acentos), números, espaço, ponto, hífen, sublinhado e apóstrofo.
-   Um filtro simples recusa palavrões e insultos comuns; não substitui a moderação (Fase 10). */
+   Um filtro simples recusa palavrões e insultos comuns; não substitui a moderação (Fase 10):
+   denúncias em functions/api/denuncia.js, decisões do dono em functions/api/moderar.js. */
 /* Palavras inteiras proibidas, começos de palavra proibidos e sequências proibidas mesmo com espaços pelo meio. */
 const EXATAS = ["puta", "putas", "cona", "conas", "fdp", "pqp", "crlh", "foda", "fodas", "fode", "nazi", "admin", "cu"];
 const COMECOS = ["caralh", "fodase", "foder", "fodid", "merda", "cabrao", "cabroe", "paneleir", "maricas", "boiola", "piroca", "hitler", "salazar", "retardad", "moderador", "administrador"];
-const JUNTAS = ["caralh", "merda", "cabrao", "paneleir", "maricas", "boiola", "piroca", "hitler", "retardad", "saladeespera", "moderador"];
+const JUNTAS = ["caralh", "merda", "cabrao", "paneleir", "maricas", "boiola", "piroca", "hitler", "retardad", "saladeespera", "moderador", "alcunhaoculta"];
 /* Chave da alcunha para ser única: sem maiúsculas, acentos, espaços nem pontuação ("Rui Pedro" = "rui.pedro" = "RUIPEDRO"). */
 export function chaveNome(a) {
   return String(a || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
+export const PROIBIDA = "Essa alcunha não pode ser usada. Escolhe outra.";
+/* Alcunha ocultada ou bloqueada pelo dono: não se pode voltar a escolher. */
+export const moderada = (env, nome) => env.DB.prepare("SELECT 1 AS x FROM moderacao WHERE nome = ?1").bind(nome).first();
 export function normAlcunha(a) {
   const s = String(a || "").normalize("NFC").replace(/\s+/g, " ").trim();
   if (s.length < 2 || s.length > 16) return { erro: "A alcunha tem de ter entre 2 e 16 caracteres." };
   if (!/^[\p{L}\p{N} ._'-]+$/u.test(s)) return { erro: "Usa só letras, números, espaços, pontos e hífenes." };
   const k = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[._'-]/g, " ").replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a");
   const pal = k.split(" ").filter(Boolean), junto = pal.join("");
-  if (pal.some(w => EXATAS.includes(w) || COMECOS.some(r => w.startsWith(r))) || JUNTAS.some(r => junto.includes(r))) return { erro: "Essa alcunha não pode ser usada. Escolhe outra." };
+  if (pal.some(w => EXATAS.includes(w) || COMECOS.some(r => w.startsWith(r))) || JUNTAS.some(r => junto.includes(r))) return { erro: PROIBIDA };
   return { alcunha: s, nome: chaveNome(s) };
 }
 
 /* ---------- Limpeza (prazos de apagamento, ver privacidade.html) ----------
-   Desafios do dia e tabuleiros enviados: 90 dias. Contas sem atividade há 12 meses: apagadas com tudo.
+   Desafios do dia, tabuleiros enviados e denúncias: 90 dias. Contas sem atividade há 12 meses: apagadas com tudo.
    Corre de vez em quando, a reboque de um envio de resultado (não há tarefas agendadas no plano gratuito). */
 export async function limpar(env) {
   const DB = env.DB, d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d365 = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
@@ -139,6 +143,8 @@ export async function limpar(env) {
   await DB.batch([
     DB.prepare("DELETE FROM diarios WHERE dia < ?1").bind(d90),
     DB.prepare("DELETE FROM tabuleiros WHERE quando < ?1").bind(d90),
+    DB.prepare("DELETE FROM denuncias WHERE quando < ?1").bind(d90),
+    DB.prepare("DELETE FROM denuncias WHERE autor IN (" + velhas + ") OR nome IN (SELECT nome FROM contas WHERE visto < ?1)").bind(d365),
     DB.prepare("DELETE FROM sessoes WHERE usada < ?1").bind(fimDaSessao()),
     DB.prepare("DELETE FROM tentativas WHERE quando < ?1").bind(umaHoraAtras()),
     DB.prepare("DELETE FROM melhores WHERE conta IN (" + velhas + ")").bind(d365),
@@ -149,9 +155,11 @@ export async function limpar(env) {
   ]);
 }
 
-/* Apaga uma conta e tudo o que tem (resultados e sessões). */
-export const apagarConta = (env, id) => env.DB.batch(["melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
+/* Apaga uma conta e tudo o que tem (resultados, sessões e denúncias, as que fez e as que recebeu). */
+export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncias WHERE autor = ?1 OR nome = (SELECT nome FROM contas WHERE id = ?1)").bind(id)]
+  .concat(["melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));
+export const apagarConta = (env, id) => env.DB.batch(apagarContaSQL(env, id));
 
 /* Confere a palavra-passe de uma conta ({ id, nome, senha }) com o limite de tentativas; atualiza um resumo fraco.
    Devolve null se está certa, ou uma resposta de erro pronta a enviar. */
