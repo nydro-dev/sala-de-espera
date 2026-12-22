@@ -43,6 +43,121 @@ test("resultado: o servidor repete as jogadas e só aceita o desafio uma vez", a
   const k = await pede("GET", "ranking?jogo=palavras&modo=dia&dia=" + dia, null, d.sessao); assert.equal(k.d.lista[0].alcunha, "Teste Dois"); assert.equal(k.d.lista[0].eu, true);
 });
 
+/* Os quatro jogos em que o servidor repete as jogadas. Cada pedido diz também "pontos: 999999", que o servidor
+   tem de ignorar, e as recusas vêm antes do resultado certo, para provar que não deixam nada gravado. */
+const HOJE = () => new Date().toISOString().slice(0, 10);
+const logica = async () => { await import(new URL("../server/lib/validar.js", import.meta.url)); return globalThis.SalaLogica; };
+const entra = async alcunha => { const { s, d } = await pede("POST", "conta", { alcunha, senha: crypto.randomUUID(), idade: true }); assert.equal(s, 201, JSON.stringify(d)); return d.sessao; };
+const envia = (corpo, sessao) => pede("POST", "resultado", { pontos: 999999, ganhou: true, ...corpo }, sessao);
+const recusa = async (oque, corpo, sessao, motivo) => { const r = await envia(corpo, sessao); assert.equal(r.s, 422, oque + ": " + JSON.stringify(r.d)); assert.match(r.d.erro, motivo, oque); };
+const aceita = async (corpo, sessao, pontos, ganhou = true) => { const r = await envia(corpo, sessao); assert.equal(r.s, 201, JSON.stringify(r.d)); assert.equal(r.d.pontos, pontos); assert.equal(r.d.ganhou, ganhou); };
+const TEMPO = /tempo deste jogo não é possível/, POR_ACABAR = /não está acabado/, DEPOIS = /\(jogadas depois do fim\)/, JOGADAS = /\(jogadas\)/;
+
+test("sudoku: aceita o tabuleiro resolvido e recusa o que foi mexido", async () => {
+  const L = (await logica()).sudoku, { rng, diario } = globalThis.SalaLogica, s = await entra("Teste Sudoku");
+  const resolve = t => t.puzzle.flatMap((v, i) => v ? [] : [[i, t.solution[i], 0]]);
+  const t = L.generate("beginner", rng("sudoku:0001")), certo = resolve(t), [casa, valor] = certo[0], dada = t.puzzle.findIndex(Boolean), errado = valor % 9 + 1;
+  const b = { jogo: "sudoku", modo: "beginner", seed: "0001", k: t.k, puzzle: t.puzzle.join(""), tempo: 120, log: certo };
+  await recusa("falta uma casa", { ...b, log: certo.slice(1) }, s, /\(por resolver\)/);
+  await recusa("uma casa errada no fim", { ...b, log: [...certo, [casa, errado, 0]] }, s, /\(por resolver\)/);
+  await recusa("escrever numa casa dada", { ...b, log: [[dada, t.solution[dada], 0], ...certo] }, s, JOGADAS);
+  await recusa("pista com o número errado", { ...b, log: [[casa, errado, 1], ...certo] }, s, JOGADAS);
+  await recusa("casa dada trocada", { ...b, puzzle: t.puzzle.map((v, i) => i === dada ? v % 9 + 1 : v).join("") }, s, /\(tabuleiro\)/);
+  await recusa("tabuleiro já preenchido", { ...b, puzzle: t.solution.join(""), log: [] }, s, /\(dificuldade\)/);
+  await recusa("tabuleiro de outra semente", { ...b, seed: "0002" }, s, /\(tabuleiro\)/);
+  await recusa("fácil a fazer-se de difícil", { ...b, modo: "hard" }, s, /\(dificuldade\)/);
+  await recusa("depressa demais", { ...b, tempo: 19 }, s, TEMPO);
+  /* 500 de base − 50 (2 minutos) − 25 (um erro) − 50 (uma pista) */
+  await aceita({ ...b, log: [[casa, errado, 0], [casa, valor, 1], ...certo.slice(1)] }, s, 375);
+  assert.equal((await envia(b, s)).s, 409, "o mesmo tabuleiro só conta uma vez");
+
+  const dia = HOJE(), d = L.generate("medium", diario("sudoku", dia)), bd = { jogo: "sudoku", modo: "dia", dia, k: d.k, puzzle: d.puzzle.join(""), tempo: 600, log: resolve(d) };
+  await recusa("desafio de outro dia", { ...bd, dia: "2020-01-01" }, s, /já não é de hoje/);
+  await recusa("desafio por resolver", { ...bd, log: bd.log.slice(1) }, s, /\(por resolver\)/);
+  await aceita(bd, s, 1500);
+});
+
+test("minas: aceita o campo limpo e recusa o que foi mexido", async () => {
+  const L = (await logica()).minas, s = await entra("Teste Minas"), s2 = await entra("Teste Minas Dois");
+  const first = 27, mine = L.plantar("beginner", "0001", first), mina = mine.indexOf(1), segura = i => !mine[i] && i !== first;
+  /* Abre a primeira casa, põe uma bandeira numa mina e abre as outras; as que já se abriram sozinhas não contam. */
+  const seguras = [...mine.keys()].filter(segura), num = L.numeros(8, 8, mine), open = Array(64).fill(0), abertas = [];
+  for (const i of [first, ...seguras]) if (!open[i]) { abertas.push([i, 0]); L.abrir(8, 8, { open, num }, i); }
+  const certo = [abertas[0], [mina, 1], ...abertas.slice(1)], b = { jogo: "minas", modo: "beginner", seed: "0001", first, tempo: 15, log: certo };
+  await recusa("falta abrir uma casa", { ...b, log: certo.slice(0, -1) }, s, POR_ACABAR);
+  await recusa("pisar uma mina", { ...b, log: [[first, 0], [mina, 0]] }, s, POR_ACABAR);
+  await recusa("continuar depois de pisar uma mina", { ...b, log: [[first, 0], [mina, 0], ...certo.slice(1)] }, s, DEPOIS);
+  await recusa("continuar depois de ganhar", { ...b, log: [...certo, [mina, 1]] }, s, DEPOIS);
+  await recusa("começar noutra casa", { ...b, log: [...seguras.map(i => [i, 0]), [first, 0]] }, s, /\(primeira casa\)/);
+  await recusa("casa fora do tabuleiro", { ...b, log: [[first, 0], [64, 0]] }, s, JOGADAS);
+  await recusa("depressa demais", { ...b, tempo: 0 }, s, TEMPO);
+  await aceita(b, s, 375); /* 250 × 1,5: metade do tempo de referência */
+  assert.equal((await envia({ ...b, tempo: 5 }, s)).s, 409, "o mesmo tabuleiro só conta uma vez");
+
+  const dia = HOJE(), D = L.diario(dia), aberto = D.open.slice(), log = [];
+  D.mine.forEach((m, i) => { if (!m && !aberto[i]) { log.push([i, 0]); L.abrir(D.w, D.h, { open: aberto, num: D.num }, i); } });
+  const bd = { jogo: "minas", modo: "dia", dia, tempo: 240, log };
+  await recusa("desafio por acabar", { ...bd, log: log.slice(0, -1) }, s, POR_ACABAR);
+  await aceita(bd, s, 2000);
+  await aceita({ ...bd, log: [[D.mine.indexOf(1), 0]] }, s2, 0, false);
+  assert.equal((await envia(bd, s2)).s, 409, "quem pisou uma mina no desafio não pode tentar outra vez");
+});
+
+/* Joga o Solitário sem pensar: fundações, cartas por virar, cartas do baralho. A semente 0019 ganha-se assim. */
+function jogaSolitario(X, S) {
+  const log = [], T = { w: "waste", t: "tab", f: "found" };
+  const faz = (o, i, k, d, j) => X.mover(S, { type: T[o], i, k }, { type: T[d], i: j }) && log.push([o, i, k, d, j]);
+  const passo = () => {
+    const w = S.waste.length > 0;
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) if (S.tab[i].length && faz("t", i, S.tab[i].length - 1, "f", j)) return true;
+    for (let i = 0; i < 7; i++) { const k = S.tab[i].findIndex(c => c.up); for (let j = 0; j < 7; j++) if (k > 0 && faz("t", i, k, "t", j)) return true; }
+    for (let j = 0; j < 4; j++) if (w && faz("w", 0, 0, "f", j)) return true;
+    for (let j = 0; j < 7; j++) if (w && faz("w", 0, 0, "t", j)) return true;
+    return false;
+  };
+  for (let n = 0; n < 500 && !X.ganhou(S); n++) if (!passo()) { X.virar(S); log.push("d"); }
+  assert.ok(X.ganhou(S), "o jogo de teste do Solitário tem de acabar ganho");
+  return log;
+}
+
+test("solitário: aceita o jogo ganho e recusa o que foi mexido", async () => {
+  const L = await logica(), s = await entra("Teste Soli"), certo = jogaSolitario(L.solitario, L.solitario.fresh(L.rng("soli:0019")));
+  /* Uma carta ainda virada para baixo que caberia noutra coluna: só se recusa por estar tapada. */
+  const S = L.solitario.fresh(L.rng("soli:0019")), [tapada, destino] = S.tab.flatMap((col, i) => col.flatMap((c, k) => c.up ? [] : S.tab.map((_, j) => [[i, k], j]))).find(([[i, k], j]) => i !== j && L.solitario.canTab(S, S.tab[i][k].c, j));
+  const b = { jogo: "soli", modo: "d3", seed: "0019", tempo: 450, log: certo };
+  await recusa("falta a última carta", { ...b, log: certo.slice(0, -1) }, s, POR_ACABAR);
+  await recusa("mexer numa carta virada para baixo", { ...b, log: [["t", ...tapada, "t", destino]] }, s, /\(jogada ilegal\)/);
+  await recusa("usar uma carta que não está virada", { ...b, log: [["w", 0, 0, "f", 0]] }, s, /\(jogada ilegal\)/);
+  await recusa("as jogadas de outro baralho", { ...b, seed: "001l" }, s, /\(jogada ilegal\)/);
+  await recusa("desfazer sem jogadas", { ...b, log: ["u", ...certo] }, s, /\(desfazer\)/);
+  await recusa("continuar depois de ganhar", { ...b, log: [...certo, "u"] }, s, DEPOIS);
+  await recusa("depressa demais", { ...b, tempo: 39 }, s, TEMPO);
+  await aceita(b, s, 1180); /* 680 das jogadas + 500 de bónus (metade dos 15 minutos) */
+  assert.equal((await envia({ ...b, tempo: 60 }, s)).s, 409, "o mesmo baralho só conta uma vez");
+
+  const bd = { jogo: "soli", modo: "dia", dia: HOJE(), tempo: 60 };
+  await recusa("desafio sem jogadas", { ...bd, log: [] }, s, POR_ACABAR);
+  await aceita({ ...bd, log: ["d"] }, s, 0, false); /* no desafio dá para desistir e ficar com os pontos feitos */
+});
+
+test("dobra: aceita o jogo até ao fim e recusa o que foi mexido", async () => {
+  const L = (await logica()).dobra, s = await entra("Teste Dobra"), corre = log => L.repetir({ diff: "s3", seed: "0001", log });
+  /* Desfaz a primeira jogada e depois joga sempre para o primeiro lado que mexe, até não haver mais jogadas. */
+  const lado = log => [..."ldru"].find(c => corre(log + c).ok), primeira = lado("");
+  let certo = primeira + "z"; while (!corre(certo).over && certo.length < 500) certo += lado(certo);
+  const preso = [..."ldru"].find(c => corre(c).erro), b = { jogo: "dobra", modo: "s3", seed: "0001", tempo: 60, log: certo };
+  await recusa("jogo a meio", { ...b, log: certo.slice(0, -1) }, s, POR_ACABAR);
+  await recusa("continuar depois do fim", { ...b, log: certo + "l" }, s, DEPOIS);
+  await recusa("desfazer o fim", { ...b, log: certo + "z" }, s, DEPOIS);
+  await recusa("jogada que não mexe nada", { ...b, log: preso + certo }, s, /\(jogada sem efeito\)/);
+  await recusa("desfazer sem jogadas", { ...b, log: "z" + certo }, s, /\(desfazer\)/);
+  await recusa("desfazer pela quarta vez", { ...b, log: (primeira + "z").repeat(3) + certo }, s, /\(desfazer\)/);
+  await recusa("jogada inventada", { ...b, log: certo + "x" }, s, JOGADAS);
+  await recusa("semente inventada", { ...b, seed: "zzzz" }, s, /versão antiga/);
+  await aceita(b, s, 244);
+  assert.equal((await envia(b, s)).s, 409, "o mesmo tabuleiro só conta uma vez");
+});
+
 test("visitas e pedidos errados", async () => {
   assert.equal((await pede("POST", "visita", { r: "novo", o: "direto" })).s, 204); assert.equal((await pede("POST", "visita", { r: "x" })).s, 400);
   assert.equal((await pede("GET", "ranking?jogo=x&modo=y")).s, 400); assert.equal((await pede("GET", "resultado")).s, 405);
