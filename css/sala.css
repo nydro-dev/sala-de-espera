@@ -1,15 +1,20 @@
 /* Sala de Espera — a sala do menu (prefixo sl3-), o talão da senha e a janela do painel (prefixo pn-). */
-.sl3{position:relative;overflow:hidden;aspect-ratio:6/5;border-radius:20px;background:#BFD6F2;isolation:isolate;touch-action:pan-y;box-shadow:var(--shadow);margin-bottom:-6px}
+.sl3{position:relative;overflow:hidden;aspect-ratio:1;border-radius:20px;background:#070B18;isolation:isolate;touch-action:pan-y;box-shadow:var(--shadow);margin-bottom:-6px}
 @media (min-width:700px){.sl3{aspect-ratio:12/5}}
-.sl3 img,.sl3-2d,.sl3-3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sl3 img,.sl3-3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 .sl3 img{object-fit:cover}
+.sl3-f{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;mix-blend-mode:multiply}
+.sl3-f-talao{mix-blend-mode:normal}
+.sl3[data-fase="fim"] .sl3-f-talao{filter:brightness(.85) sepia(.25)}
+.sl3[data-fase="noite"] .sl3-f-talao{filter:brightness(.42) sepia(.45)}
+.sl3.espera picture,.sl3.espera .sl3-f,.sl3.espera .sl3-dica{opacity:0}
 .sl3-3d{display:none;opacity:0}
 .sl3.tem3d .sl3-3d{opacity:1}
-:root.anim .sl3-3d{transition:opacity .5s}
+:root.anim .sl3:not(.espera) picture,:root.anim .sl3:not(.espera) .sl3-f,:root.anim .sl3-3d{transition:opacity .5s}
 .sl3-b{position:absolute;border:0;background:none;padding:0;border-radius:14px}
-.sl3-b:focus-visible{outline:3px solid var(--yellow);outline-offset:-2px;box-shadow:0 0 0 5px rgba(20,33,61,.55)}
-.sl3-dica{position:absolute;pointer-events:none;background:#14213D;color:#fff;font-weight:700;font-size:.86rem;padding:6px 11px;border-radius:10px;white-space:nowrap}
-.sl3-dica::after{content:"";position:absolute;right:34px;bottom:-6px;border:7px solid transparent;border-bottom:0;border-top-color:#14213D}
+.sl3-b:focus-visible{outline:3px solid var(--yellow);outline-offset:-2px;box-shadow:0 0 0 5px rgba(7,11,24,.7)}
+.sl3-dica{position:absolute;pointer-events:none;background:#FFFDF6;color:#14213D;font-weight:700;font-size:.86rem;padding:6px 11px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.sl3-dica::after{content:"";position:absolute;left:calc(var(--bico,50%) - 7px);top:-6px;border:7px solid transparent;border-top:0;border-bottom-color:#FFFDF6}
 
 /* Talão: papel picotado em cima e em baixo. */
 .daily{

@@ -35,7 +35,7 @@
     if (!list.length) { box.hidden = true; return; }
     box.hidden = false;
     const states = list.map(dailyState), done = states.filter(s => s.done).length;
-    if (!nova && Sala.sala) Sala.sala.mostrar(list.length - done);
+    if (!nova && Sala.sala) Sala.sala.mostrar();
     if (Sala.sala && !Sala.sala.tirada() && !states.some(s => s.done || s.cls === "blue")) {
       box.classList.add("por-tirar");
       box.innerHTML = "<div><h2>Desafio do dia</h2><p>Quatro jogos, iguais para toda a gente. Cada um pinta uma parte do azulejo de hoje.</p></div>";

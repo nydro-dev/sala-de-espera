@@ -1,0 +1,50 @@
+# A cada envio corre os testes; em main, se passarem, publica em saladeespera.pages.dev.
+# Precisa de dois segredos do repositório: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID.
+name: Testar e publicar
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+  publicar:
+    needs: testar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Confirmar que os segredos existem
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          C: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$T" ] && [ -n "$C" ] || { echo "::error::Faltam os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID (Settings > Secrets and variables > Actions)."; exit 1; }
+      - name: Publicar na Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: sh scripts/publicar.sh
+      - name: Confirmar o que está no ar
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "https://saladeespera.pages.dev/sw.js?c=$GITHUB_SHA-$i" -o no-ar.js && cmp -s no-ar.js sw.js && { echo "No ar: $(grep -o 'sala-v[0-9]*' sw.js | tail -1)"; exit 0; }
+            sleep 10
+          done
+          echo "::error::O site não está a servir a versão nova."; exit 1

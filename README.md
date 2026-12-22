@@ -57,19 +57,27 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/backup.js`: exportar e importar o progresso.
 - `js/mudanca.js`: ecrã "Mudámo-nos" no endereço antigo.
 - `js/app.js`: menu, navegação, contagem de visitas e arranque.
+- `js/sala.js`: a sala do menu (senha do dia, hora, imagem parada com o painel por cima). `js/sala3d.js`: a mesma sala em 3D, só carregada quando o aparelho aguenta. `js/painel.js`: o painel de azulejos do mês.
+- `js/vendor/three.js`: three.js r188, só com as partes usadas (`licencas/MIT-three.txt`).
+- `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar).
+- `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
 - `privacidade.html`: política de privacidade.
 - `fonts/`: o tipo de letra Roboto, servido pelo próprio site.
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
+- `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
 - `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare.
 - `scripts/simular-nata.js`: simulador que joga o Pastel de Nata sozinho durante semanas, para afinar os custos e as produções (`node scripts/simular-nata.js 30`).
 
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v21` → `sala-v22`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. Para publicar: `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v24` → `sala-v25`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
+
+## Testar
+`npm install`, `npx playwright install chromium` e `npm test`. Só os testes precisam do npm; a app não tem dependências. Com `CHROME=1` usam o Chrome instalado e a placa gráfica.
 
 ## Privacidade
 Sem cookies, sem publicidade e sem pedidos a serviços de terceiros (o tipo de letra e o ranking vêm do próprio site). Os jogos a meio, as definições, o ranking local e as estatísticas ficam no armazenamento local do browser. Partilhar um resultado, um duelo ou um código de progresso só envia o que tu escolheres. Sem o ranking online ligado, o único pedido próprio é uma contagem de visitas, no máximo uma por dia e por aparelho, que o servidor guarda apenas como total diário, sem IP nem identificadores. Com o ranking online ligado, o servidor guarda a alcunha, resumos da palavra-passe (PBKDF2), do código de reserva e das sessões, e os resultados (nada de email, IP ou aparelho), com prazos de apagamento. Os pormenores estão em [privacidade.html](privacidade.html).
