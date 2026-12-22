@@ -48,7 +48,7 @@ export function monta(E) {
   const { cen, L, U, add } = E, r = sorte(8), bom = latao({ cor: 0xC79A58, r: .24 });
 
   /* ---------- Ramos de pinheiro ---------- */
-  const mRamo = costura(new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: T.DoubleSide }), {}, {});
+  const mRamo = costura(new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: T.DoubleSide }), {}, { normal_fragment_maps: "normal=normalize(vNormal);" });
   const X = V3(), Y = V3(), Z = V3(0, 0, 1), d = V3(), n = V3(), l = V3(), q = V3(), w = V3();
   for (let k = 0; k < FESTOES; k++) {
     const P = [], NN = [], C = [], I = [], M = 84;
@@ -118,7 +118,7 @@ export function monta(E) {
     estado(e) { pre.menino.visible = e.menino; pre.menino.scale.setScalar(1.42); pre.poeReis(e.reis); },
     caminham(a, b, t) { pre.poeReis(a + (b - a) * suave(t), t < 1 ? t : 0); }, filme,
     passo(dt, mexe) { tempo += mexe ? dt : 0; const tr = 1 + .06 * Math.sin(tempo * 7.3) * Math.sin(tempo * 2.9);
-      L.u.uLumeC.value.setRGB(1, .56, .20).multiplyScalar((.016 + .110 * noite) * tr + .20 * nasce * (.35 + .65 * noite)); K.mEstrela.emissiveIntensity = .7 + 1.1 * noite + 3.2 * nasce; if (liga != null) { liga += dt; if (liga > 2.4) liga = null; } L.lamp.forEach((l, i) => { const v = acesa(l, i, tempo) * brilho; L.b[i * 4 + 3] = v; E.uA.value[i] = v; }); },
+      L.u.uLumeC.value.setRGB(1, .56, .20).multiplyScalar((.016 + .110 * noite) * tr + .20 * nasce * (.35 + .65 * noite)); K.mEstrela.emissiveIntensity = .7 + 1.1 * noite + 3.2 * nasce; K.mChama.uniforms.k.value = tr * (1 + .6 * nasce); if (liga != null) { liga += dt; if (liga > 2.4) liga = null; } L.lamp.forEach((l, i) => { const v = acesa(l, i, tempo) * brilho; L.b[i * 4 + 3] = v; E.uA.value[i] = v; }); },
     /* No reflexo da parede só contam a estrela e as luzes: poupa-se desenhar o presépio outra vez. */
     reflexo(sim) { pre.pesados.forEach(m => { m.layers.mask = sim ? 0 : 1; }); },
     mapa: L.mMapa, alvo: L.mapa,

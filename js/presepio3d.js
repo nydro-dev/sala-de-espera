@@ -63,8 +63,9 @@ export function presepio(E) {
   const mBarro = costura(new T.MeshPhysicalMaterial({ map: mapaT, roughness: .46, clearcoat: .5, clearcoatRoughness: .22, side: T.DoubleSide }), {}, { pars: RELEVO, normal_fragment_maps: "normal=relevo(normal,-vViewPosition,n3(vO*95.)*.00042+n3(vO*310.)*.00007,1.);" });
   const mOuro = costura(new T.MeshStandardMaterial({ color: 0xF0B948, metalness: 1, roughness: .27 }), {}, {});
   const mCortica = costura(new T.MeshStandardMaterial({ color: 0xffffff, roughness: .92 }), {}, { pars: RELEVO + "float gC;", map_fragment: `vec3 qc=vW*vec3(62.,62.,62.);float c1=n3(qc*vec3(.55,1.6,.55)+n3(qc*.4)*3.),c2=n3(qc*2.3+5.);gC=smoothstep(.22,.62,c1)*.75+c2*.25;diffuseColor.rgb=mix(vec3(.030,.016,.009),mix(vec3(.21,.115,.055),vec3(.36,.235,.13),c2),gC);`, normal_fragment_maps: "normal=relevo(normal,-vViewPosition,gC*.0042+n3(vW*420.)*.0004,1.);" });
-  const mFios = costura(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: T.DoubleSide }), {}, {});
-  const mEstrela = new T.MeshStandardMaterial({ color: 0xF0B948, metalness: 1, roughness: .3, emissive: 0xFFB24A, emissiveIntensity: 1 }), mChama = new T.MeshBasicMaterial({ color: new T.Color(6, 2.7, .75) });
+  /* Um fio é igual dos dois lados: sem isto, os que se veem de trás ficavam pretos. */
+  const mFios = costura(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: T.DoubleSide }), {}, { normal_fragment_maps: "normal=normalize(vNormal);" });
+  const mEstrela = new T.MeshStandardMaterial({ color: 0xF0B948, metalness: 1, roughness: .3, emissive: 0xFFB24A, emissiveIntensity: 1 }), mChama = new T.ShaderMaterial({ uniforms: { k: { value: 1 } }, vertexShader: "varying vec3 vN,vP;void main(){vN=normalMatrix*normal;vec4 m=modelViewMatrix*vec4(position,1.);vP=-m.xyz;gl_Position=projectionMatrix*m;}", fragmentShader: "uniform float k;varying vec3 vN,vP;void main(){float f=max(0.,dot(normalize(vN),normalize(vP)));gl_FragColor=vec4(mix(vec3(1.5,.30,.02),vec3(5.2,2.9,.95),smoothstep(.25,.95,f))*k,1.);}" });
   const mMusgo = costura(new T.MeshStandardMaterial({ color: 0xffffff, roughness: .95 }), {}, { pars: RELEVO + "float gM1;", map_fragment: `float m1=f3(vW*vec3(46.,46.,46.)),m2=n3(vW*210.);gM1=m1*.6+m2*.4;vec3 vd=mix(vec3(.018,.040,.010),vec3(.085,.145,.030),smoothstep(.25,.75,gM1));vd=mix(vd,vec3(.17,.155,.035),smoothstep(.60,.82,n3(vW*19.+3.))*.55);
       float cam=CAMINHO;vec3 ar=vec3(.42,.30,.165)*(.72+.45*n3(vW*380.));float ma=smoothstep(.030,.018,cam+(n3(vW*70.)-.5)*.016);diffuseColor.rgb=mix(vd,ar,ma);gM1=mix(gM1,.45+.05*m2,ma);diffuseColor.rgb*=.35+.65*vSo;`.replace("CAMINHO", "abs(vO.z-(.118+.022*sin(vO.x*9.+.6)))+smoothstep(.30,.10,vO.x+.42)*.08"), normal_fragment_maps: "normal=relevo(normal,-vViewPosition,gM1*.0052,1.);" }, s => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float so;varying float vSo;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSo=so;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vSo;"); });
 
@@ -132,7 +133,7 @@ export function presepio(E) {
     barro(g, sup((u, v, p) => { const a = (u - .5) * TAU, r = .0082; p.set(Math.sin(a) * r, .134 + v * .016, .008 + Math.cos(a) * r); }, 14, 3), PELE);
     barro(c, esfera(.0174, .0208, .0176, 30, 20, p => { if (p.z > 0) p.x *= 1 - .12 * lim(-p.y / .02, 0, 1); }), F.pinta(256, 128, rosto({ pele: "#EFC3A2", face: ROSA, cabelo: "#5A361E", baixo: true, olhos: .50, extra(x, w, h, m) { x.fillStyle = "#5A361E"; x.beginPath(); x.moveTo(m - w * .25, h); x.quadraticCurveTo(m - w * .16, h * .40, m, h * .22); x.quadraticCurveTo(m + w * .16, h * .40, m + w * .25, h); x.lineTo(w + 3, h + 3); x.lineTo(w + 3, -3); x.lineTo(-3, -3); x.lineTo(-3, h + 3); x.fill(); } })));
     barro(c, esfera(.0022, .0030, .0028, 10, 8), "#EFC3A2", 0, -.002, .0174);
-    [-1, 1].forEach(s => { barro(g, tubo([[s * .024, .114, .010], [s * .036, .092, .018], [s * .026, .082, .034], [s * .006, .094, .046]], t => .0098 - .0018 * Math.sin(t * 3.1), 12, 16), "#D88C7E"); barro(g, esfera(.0040, .0100, .0052, 12, 10), "#EFC3A2", s * .0034, .1025, .0480, .25, 0, s * .12); });
+    [-1, 1].forEach(s => { barro(g, tubo([[s * .024, .114, .010], [s * .036, .092, .018], [s * .026, .082, .034], [s * .006, .094, .046]], t => (.0098 - .0018 * Math.sin(t * 3.1)) * (t > .97 ? .45 : 1), 12, 16), "#D88C7E"); barro(g, tubo([[s * .0090, .0922, .0442], [s * .0046, .0948, .0468]], t => t < .06 || t > .94 ? .0050 : .0112, 14, 8), "#E0A526"); barro(g, esfera(.0040, .0100, .0052, 12, 10), "#EFC3A2", s * .0034, .1025, .0480, .25, 0, s * .12); });
     return g;
   })();
 
@@ -194,8 +195,8 @@ export function presepio(E) {
     const g = new T.Group(), P2 = "#F0C6A6";
     barro(g, esfera(.0135, .0100, .0215, 18, 12), "#F7F1E4", 0, .006, -.006); /* panos */
     barro(g, tubo([[-.012, .010, -.004], [0, .0165, -.006], [.012, .010, -.004]], () => .0030, 8, 10), "#E0A526");
-    const c = new T.Group(); poe(g, c, 0, .0145, .0245, -1.86, 0, 0); barro(c, esfera(.0118, .0128, .0118, 24, 16), F.pinta(200, 100, rosto({ pele: P2, face: ROSA, cabelo: "#B0702E", extra(x, w, h, m) { x.fillStyle = "#B0702E"; x.beginPath(); x.moveTo(-3, h * .55); x.quadraticCurveTo(m - w * .20, h * .16, m, h * .20); x.quadraticCurveTo(m + w * .20, h * .16, w + 3, h * .55); x.lineTo(w + 3, -3); x.lineTo(-3, -3); x.fill(); } }))); barro(c, esfera(.0015, .0017, .0017, 8, 6), P2, 0, -.001, .0118);
-    [-1, 1].forEach(s => { barro(g, tubo([[s * .011, .010, .010], [s * .021, .0165, .013], [s * .026, .0245, .018]], t => .0040 - .0009 * t, 10, 10), P2); barro(g, esfera(.0036, .0036, .0036, 10, 8), P2, s * .0265, .0262, .0190); barro(g, tubo([[s * .0055, .008, -.022], [s * .0080, .0115, -.034], [s * .0075, .0085, -.043]], t => .0046 - .0010 * t, 10, 10), P2); });
+    const c = new T.Group(); poe(g, c, 0, .0145, .0245, 1.12, Math.PI, 0); /* deitado de costas: a cara para cima e o cabelo para longe do corpo */ barro(c, esfera(.0118, .0128, .0118, 24, 16), F.pinta(200, 100, rosto({ pele: P2, face: ROSA, cabelo: "#B0702E", extra(x, w, h, m) { x.fillStyle = "#B0702E"; x.beginPath(); x.moveTo(-3, h * .55); x.quadraticCurveTo(m - w * .20, h * .16, m, h * .20); x.quadraticCurveTo(m + w * .20, h * .16, w + 3, h * .55); x.lineTo(w + 3, -3); x.lineTo(-3, -3); x.fill(); } }))); barro(c, esfera(.0015, .0017, .0017, 8, 6), P2, 0, -.001, .0118);
+    [-1, 1].forEach(s => { barro(g, tubo([[s * .011, .010, .010], [s * .021, .0165, .013], [s * .026, .0245, .018]], t => .0040 - .0009 * t, 10, 10), P2); barro(g, esfera(.0036, .0036, .0036, 10, 8), P2, s * .0265, .0262, .0190); barro(g, tubo([[s * .0055, .008, -.022], [s * .0080, .0115, -.034], [s * .0075, .0085, -.043]], t => .0046 - .0010 * t, 10, 10), P2); barro(g, esfera(.0038, .0062, .0040, 12, 10), P2, s * .0076, .0106, -.0440, .22, 0, -s * .16); });
     /* Resplendor de latão atrás da cabeça */
     for (let k = 0; k < 11; k++) { const a = (k / 10 - .5) * 4.1, l = k % 2 ? .0085 : .0135; ouro(g, tubo([[Math.sin(a) * .0125, .0150 + Math.cos(a) * .0085, .0330 + Math.cos(a) * .0090], [Math.sin(a) * (.0125 + l), .0150 + Math.cos(a) * (.0085 + l * .7), .0330 + Math.cos(a) * (.0090 + l * .72)]], t => .0010 * (1 - t * .8), 6, 3)); }
     return g;
@@ -212,7 +213,7 @@ export function presepio(E) {
   function monta(E) {
     const { cen, U } = E, r = sorte(77), base = new T.Group(), tudo = new T.Group(); tudo.position.set(...BASE); tudo.scale.setScalar(K); cen.add(tudo);
     /* Lugares das figuras: [x, z, raio da sombra] na base, para o musgo escurecer debaixo delas. */
-    const lugar = { maria: daCab(-.098, .058), jose: daCab(.118, .100), vaca: daCab(-.112, -.040), burro: daCab(.120, -.045), berco: daCab(0, .050), pastor: [-.335, .062] };
+    const lugar = { maria: daCab(-.098, .058), jose: daCab(.118, .100), vaca: daCab(-.112, -.040), burro: daCab(.120, -.045), berco: daCab(0, .050), pastor: [-.342, .104] };
     const sombras = [[...lugar.maria, .052], [...lugar.jose, .052], [...lugar.vaca, .075], [...lugar.burro, .075], [...lugar.berco, .055], [...lugar.pastor, .050], [...daCab(0, -.08), .20]];
 
     /* Musgo */
@@ -245,13 +246,13 @@ export function presepio(E) {
     /* Figuras */
     const figura = (g, x, z, ry, y) => { g.position.set(x, y == null ? altura(x, z) - .002 : y, z); g.rotation.y = ry; base.add(g); return g; }, vira = CAB[2];
     figura(G.maria, ...lugar.maria, vira + .92, .0115); figura(G.jose, ...lugar.jose, vira - .40, .0115); figura(G.vaca, ...lugar.vaca, vira + .72, .011); figura(G.burro, ...lugar.burro, vira - .74, .011);
-    figura(G.pastor, ...lugar.pastor, 1.05); [[-.262, .128, 1.9, 1, 0], [-.388, .118, .7, 2, 0], [-.405, .010, 1.35, 3, 1], [-.268, .004, 1.15, 5, 0]].forEach(([x, z, a, s, p]) => figura(ovelha(s, p), x, z, a));
+    figura(G.pastor, ...lugar.pastor, 1.05); [[-.232, .143, 1.9, 1, 0], [-.408, .056, .7, 2, 0], [-.390, -.014, 1.35, 3, 1], [-.268, .010, 1.15, 5, 0]].forEach(([x, z, a, s, p]) => figura(ovelha(s, p), x, z, a));
 
     /* Estrela no alto e lanterna pendurada */
     const est = new T.Group(); est.position.set(0, .425, .118); cab.add(est); ouro(cab, tubo([[0, .350, .116], [0, .384, .117], [0, .405, .117]], () => .0021, 8, 4));
     { const P = [], I = [], n = 8; P.push(0, 0, .011, 0, 0, -.011); for (let k = 0; k < n * 2; k++) { const q = k % 2 ? .0135 : k % 4 ? .030 : k === 8 ? .062 : .046, a = k * Math.PI / n; P.push(Math.sin(a) * q, Math.cos(a) * q, 0); } for (let k = 0; k < n * 2; k++) { const a = 2 + k, b = 2 + (k + 1) % (n * 2); I.push(0, b, a, 1, a, b); } const g0 = new T.BufferGeometry(); g0.setAttribute("position", new T.BufferAttribute(new Float32Array(P), 3)); g0.setIndex(I); const g1 = g0.toNonIndexed(); g1.computeVertexNormals(); g1.setIndex([...Array(g1.attributes.position.count).keys()]); est.add(new T.Mesh(g1, mEstrela)); }
     const lan = new T.Group(); lan.position.set(.004, .262, .098); cab.add(lan); ouro(lan, tubo([[0, .030, 0], [0, .052, 0], [0, .074, 0]], () => .0011, 6, 4)); ouro(lan, sup((u, v, p) => { const a = (u - .5) * TAU, q = perfil([[0, .0004], [.10, .0105], [.45, .0150], [.55, .0150], [.62, .0060], [.85, .0040], [1, .0004]])(v); p.set(Math.sin(a) * q, .018 + v * .016, Math.cos(a) * q); }, 16, 14)); ouro(lan, sup((u, v, p) => { const a = (u - .5) * TAU, q = perfil([[0, .0004], [.2, .0120], [.8, .0125], [1, .0004]])(v); p.set(Math.sin(a) * q, -.016 + v * .007, Math.cos(a) * q); }, 16, 8)); for (let k = 0; k < 6; k++) { const a = k * TAU / 6; ouro(lan, tubo([[Math.sin(a) * .0112, -.012, Math.cos(a) * .0112], [Math.sin(a) * .0122, .004, Math.cos(a) * .0122], [Math.sin(a) * .0118, .019, Math.cos(a) * .0118]], () => .0009, 5, 4)); }
-    lan.add(new T.Mesh(esfera(.0078, .0120, .0078, 14, 10), mChama));
+    lan.add(new T.Mesh(esfera(.0074, .0140, .0074, 18, 14, p => { const q = p.y > 0 ? 1 - .80 * Math.pow(p.y / .014, 1.35) : 1; p.x *= q; p.z *= q; }), mChama));
 
     poe(base, fios(f)); mapaT.needsUpdate = true;
     const parado = funde(base); parado.traverse(o => { if (o.material === mFios) o.castShadow = false; if (o.material === mChama || o.material === mEstrela) o.castShadow = o.receiveShadow = false; }); tudo.add(parado);
