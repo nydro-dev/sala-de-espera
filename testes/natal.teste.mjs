@@ -85,6 +85,20 @@ test("um aparelho que só não aguenta a sala enfeitada volta a ter 3D depois do
   }
 });
 
+test("um toque com a câmara ainda a entrar fica guardado, e as novidades do dia passam à frente", async () => {
+  /* Sala a fingir, sem placa gráfica: só regista o que o menu lhe pede. */
+  const falsa = `export function criar() { const q = window.falsa = { ocupada: true, pedidos: [] }, faz = (n, fim) => { q.pedidos.push(n); q.ocupada = true; q.acaba = () => { q.ocupada = false; fim(); }; return true; };
+    return new Proxy({ prova: () => true, ocupada: () => q.ocupada, presepio: (nasce, fim) => faz(nasce ? "nasce" : "aproxima", fim), caminham: (a, b, fim) => faz("andam", fim) }, { get: (o, k) => o[k] || (() => {}) }); }`;
+  for (const [hora, n, espera] of [["2026-12-22T10:30:00", 22, ["aproxima"]], ["2026-12-22T10:30:00", 20, ["andam", "aproxima"]], ["2026-12-25T00:05:00", 24, ["nasce", "andam"]]]) {
+    const { p, c, erros } = await pagina(A.b, A.url, { hora, guardado: { natal: { epoca: 2026, n, menino: false } } }), pedidos = () => p.evaluate(() => falsa.pedidos), chega = k => p.waitForFunction(k => falsa.pedidos.length >= k, k, { timeout: 15000 });
+    await c.route(/js\/sala3d\.js/, r => r.fulfill({ contentType: "text/javascript", body: falsa })); await p.evaluate(() => Sala.setSetting("sala3d", "sim")); await p.reload(); await p.waitForFunction(() => window.falsa && document.querySelector("#m-sala.tem3d"));
+    await p.locator(".sl3-b-presepio").click(); await new Promise(r => setTimeout(r, 500)); assert.deepEqual(await pedidos(), []);
+    await p.evaluate(() => { falsa.ocupada = false; });
+    for (let k = 1; k <= espera.length; k++) { await chega(k); if (k < espera.length) { await new Promise(r => setTimeout(r, 400)); await p.evaluate(() => falsa.acaba()); } }
+    assert.deepEqual(await pedidos(), espera, hora + " depois do dia " + n); assert.equal(await p.locator("#m-sala.perto").count(), espera.at(-1) === "aproxima" ? 1 : 0); assert.deepEqual(erros, []); await c.close();
+  }
+});
+
 test("em 3D, a sala enfeita-se e guarda o dia já visto", async () => {
   const { p, c, erros, pedidos } = await pagina(A.b, A.url, { largura: 320, sala3d: "sim", parado: true, guardado: { natal: { epoca: 2026, n: 20, menino: false } } });
   await p.waitForFunction(() => Sala.sala.em3d && document.getElementById("m-sala").classList.contains("tem3d"), null, { timeout: 120000 });

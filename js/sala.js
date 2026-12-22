@@ -139,7 +139,7 @@
   }
 
   /* ---------- Natal (js/natal.js): presépio no banco, luzes e novidades de cada dia ---------- */
-  let calaMusica = null, legendaT = 0, depois = null, semFotos = false;
+  let calaMusica = null, legendaT = 0, depois = null, semFotos = false, querVer = 0;
   const cala = () => { if (calaMusica) { calaMusica(); calaMusica = null; } }, perto = () => caixa.classList.contains("perto");
   const epocaMudou = () => (natal.epoca(agora()) && !semFotos) !== G.natal;
   function legenda(t) { clearTimeout(legendaT); if (t) botoes.legenda.textContent = t; botoes.legenda.classList.toggle("ve", !!t); }
@@ -147,8 +147,13 @@
   function longe() { caixa.classList.remove("perto"); legenda(""); rotulos(); const f = depois; depois = null; setTimeout(f || assenta, 60); }
   function verPresepio() {
     if (perto()) { cala(); if (cena) cena.saiDoPresepio(); legenda(""); return; }
-    if (fimTirar || (cena && cena.ocupada())) return;
-    cala(); calaMusica = natal.musica(); aproxima(false, natal.frase(agora()));
+    if (!fimTirar && !querVer && !vaiVer()) sound.tap(); /* o toque ouve-se já e deixa o iPhone tocar a música daqui a pouco */
+  }
+  /* Com a câmara ainda a entrar, ou com novidades do dia por mostrar, o toque fica guardado e cumpre-se logo a seguir. */
+  function vaiVer() {
+    querVer = 0; if (perto() || fimTirar || !visivel) return false;
+    if (cena && (cena.ocupada() || novidades())) { querVer = setTimeout(vaiVer, 150); return false; }
+    cala(); calaMusica = natal.musica(); aproxima(false, natal.frase(agora())); return true;
   }
   function aproxima(nascer, frase, fim) {
     if (!cena || !cena.presepio(nascer, () => { longe(); if (fim) fim(); }, () => legenda(""))) return diz(frase);
@@ -158,7 +163,8 @@
      pela primeira vez no próprio dia de Natal também o vê chegar. */
   const vistoNatal = t => { const v = store.get("natal", null), n = natal.estado(t).n; return v && v.epoca === t.getFullYear() - (t.getMonth() ? 0 : 1) ? v : n === 25 ? { n, menino: false } : null; };
   const guardaNatal = (t, n, menino) => store.set("natal", { epoca: t.getFullYear() - (t.getMonth() ? 0 : 1), n, menino });
-  /* Uma vez por dia os Reis andam mais um pouco; na noite de 24 para 25 o Menino chega à manjedoura. */
+  /* Uma vez por dia os Reis andam mais um pouco; na noite de 24 para 25 o Menino chega à manjedoura.
+     Devolve true se pôs a sala a mexer. */
   function novidades() {
     if (!G.natal || !visivel) return;
     const t = agora(), e = natal.estado(t), v = vistoNatal(t), pronto = () => { guardaNatal(t, e.n, e.menino); poeBotoes(); rotulos(); };
@@ -166,8 +172,9 @@
     if (!cena) { if (+caixa.dataset.natal !== e.n) { fotografia(); poeBotoes(); rotulos(); } return; }
     if (!v || !motion()) { if (!v || v.n !== e.n || v.menino !== e.menino) { pronto(); diz(natal.frase(t)); } if (!cena.ocupada()) cena.estadoNatal(e); return; }
     if ((v.n === e.n && v.menino === e.menino) || fimTirar || vistoSalta || cena.ocupada()) return;
-    const anda = () => { if (cena && cena.caminham(natal.estadoDe(v.n).reis, e.reis, pronto)) diz(natal.frase(t)); };
-    if (e.menino && !v.menino) aproxima(true, natal.frase(t), () => { guardaNatal(t, v.n, true); setTimeout(anda, 400); }); else anda();
+    const anda = () => { if (!cena || !cena.caminham(natal.estadoDe(v.n).reis, e.reis, pronto)) return false; diz(natal.frase(t)); return true; };
+    if (!e.menino || v.menino) return anda();
+    aproxima(true, natal.frase(t), () => { guardaNatal(t, v.n, true); setTimeout(anda, 400); }); return true;
   }
 
   /* ---------- 3D: só se o aparelho aguentar ---------- */
