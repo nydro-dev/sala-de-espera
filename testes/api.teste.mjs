@@ -236,3 +236,14 @@ test("denúncias: limite por dia, e apagar a conta leva as que fez", async () =>
   assert.equal((await pede("DELETE", "conta", { senha: a.senha }, a.sessao)).s, 204);
   assert.ok(!(await fila()).denunciadas.some(x => x.alcunha.startsWith("Alvo ")));
 });
+
+test("dobra: recusa um jogo jogado depressa demais para uma pessoa", async () => {
+  await import(new URL("../server/lib/validar.js", import.meta.url));
+  const D = globalThis.SalaLogica.dobra, corre = log => D.repetir({ diff: "s4", seed: "0003", log });
+  let log = ""; while (!corre(log).over && log.length < 2000) log += [..."ldru"].find(c => corre(log + c).ok);
+  const { d } = await pede("POST", "conta", { alcunha: "Teste Veloz", senha: crypto.randomUUID(), idade: true });
+  const envia = tempo => pede("POST", "resultado", { jogo: "dobra", modo: "s4", seed: "0003", tempo, log }, d.sessao), minimo = Math.floor(log.length / 20);
+  assert.ok(minimo >= 2, "o jogo de teste tem de ser comprido");
+  for (const t of [0, minimo - 1]) { const r = await envia(t); assert.equal(r.s, 422, t + " s: " + JSON.stringify(r.d)); assert.match(r.d.erro, /tempo deste jogo não é possível/); }
+  const r = await envia(minimo); assert.equal(r.s, 201, JSON.stringify(r.d)); assert.equal(r.d.pontos, corre(log).score);
+});
