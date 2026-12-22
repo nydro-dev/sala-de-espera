@@ -8,6 +8,9 @@ const guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:
 test("cada jogo tem cartaz e o tempo escolhido põe à frente os que cabem", async () => {
   const { p, c, erros } = await pagina(A.b, A.url, { parado: true });
   assert.deepEqual(await p.evaluate(() => Sala.games.filter(g => g.ready && !(Sala.cartazes[g.id] && Sala.cartazes[g.id].tempo.length)).map(g => g.id)), []);
+  /* Um nome de letra que a app não tem cai na letra do aparelho, e o número do cartaz sai do sítio. */
+  const letras = await p.evaluate(() => { const ha = [...document.fonts].map(f => f.family.replace(/["']/g, "")); return Object.values(Sala.cartazes).flatMap(c => [...c.d().matchAll(/font-family="([^",]+)/g)].map(m => m[1])).filter(f => !ha.includes(f)); });
+  assert.deepEqual(letras, []);
   for (const n of [1, 5, 15]) {
     await p.getByRole("button", { name: n + " min", exact: true }).click();
     const l = await p.evaluate(n => [...document.querySelectorAll(".mn-tile")].map(b => ({ cabe: Sala.cartazes[b.dataset.g].tempo.includes(n), fora: b.classList.contains("fora") })), n);
