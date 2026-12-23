@@ -1,34 +1,46 @@
-/* Bólide — o som, todo feito na hora: motor (dois osciladores com a forma de onda de um motor de corrida), vento,
-   pneus, gravilha e corretores. Sem ficheiros. */
-export function som(ac) {
-  const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(); saida.gain.value = 0; mesa.threshold.value = -16; mesa.ratio.value = 5; saida.connect(mesa).connect(ac.destination);
-  /* A onda do motor: cinco explosões por volta da cambota, com um pouco das ordens do meio, que dão o ronco. */
-  const N = 48, re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) { const ordem = n % 5 === 0 ? 1 : n % 5 === 2 || n % 5 === 3 ? .16 : .24; im[n] = ordem / Math.pow(n, n % 5 ? .75 : .52) * (n < 3 ? .5 : 1); re[n] = im[n] * Math.sin(n * 1.7) * .6; }
-  const onda = ac.createPeriodicWave(re, im), osc = [0, 7].map(d => { const o = ac.createOscillator(); o.setPeriodicWave(onda); o.detune.value = d; o.frequency.value = 60; return o; });
-  const curva = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; curva[i] = Math.tanh(x * 2.6) * .8; } const forma = ac.createWaveShaper(); forma.curve = curva;
-  const mix = ac.createGain(), filtro = ac.createBiquadFilter(), corpo = ac.createBiquadFilter(), motor = ac.createGain(); mix.gain.value = .5; filtro.type = "lowpass"; filtro.frequency.value = 900; filtro.Q.value = .8; corpo.type = "peaking"; corpo.frequency.value = 420; corpo.gain.value = 7; corpo.Q.value = .8; motor.gain.value = 0;
-  osc.forEach(o => { o.connect(mix); o.start(); }); mix.connect(forma).connect(corpo).connect(filtro).connect(motor).connect(saida);
-  /* ruído, partilhado por vento, pneus e gravilha */
-  const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); let r = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; r = r * .96 + w * .04; d[i] = w * .55 + r * 2.2; }
-  const ruido = ac.createBufferSource(); ruido.buffer = b; ruido.loop = true; const via = (tipo, f, q) => { const a = ac.createBiquadFilter(), g = ac.createGain(); a.type = tipo; a.frequency.value = f; a.Q.value = q; g.gain.value = 0; ruido.connect(a).connect(g).connect(saida); return { a, g }; };
-  const vento = via("bandpass", 700, .5), chia = via("bandpass", 1050, 5), brita = via("lowpass", 520, .7); ruido.start();
-  const tre = ac.createOscillator(), treG = ac.createGain(); tre.type = "triangle"; tre.frequency.value = 40; treG.gain.value = 0; tre.connect(treG).connect(saida); tre.start();
-  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t); let mud = 1, corte = 0, ligado = false;
-  const MAX = [21, 30, 39, 48, 58, 69, 81, 96]; /* velocidade (m/s) no fim de cada mudança */
-  function mudanca(v) { const m = MAX[mud - 1]; if (v > m * .985 && mud < 8) { mud++; return 1; } if (mud > 1 && v < MAX[mud - 2] * .86) { mud--; return -1; } return 0; }
+/* Bólide — o som: a caixa de velocidades, o motor e o resto do carro (motor.js, que corre à parte da página) e, por cima, as pancadas e os
+   apitos do relógio. Tudo feito na hora, sem ficheiros. */
+import { CAMPOS } from "./motor.js";
+const lim = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/* ---------- Caixa ----------
+   Oito mudanças. Sobe quando o motor chega ao fim das rotações e, a travar, desce uma a uma mal a de baixo já caiba.
+   Não é só do som: o mostrador da velocidade e as luzes do volante leem daqui. */
+const TOPO = 11000, FIM = [21, 30, 39, 48, 56.5, 65, 73.5, 90]; /* m/s de cada mudança, no fim das rotações */
+export function caixa() {
+  let m = 1, rpm = 6000, desde = 1; const em = (g, v) => v / FIM[g - 1] * TOPO, conta = v => { rpm = lim(em(m, v), 4000, TOPO + 300); };
   return {
-    get mud() { return mud; }, rpm: v => Math.min(1, Math.max(.28, v / MAX[mud - 1])),
-    volume(on) { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .85 : 0, .12); },
-    /* a cada quadro */
+    get mud() { return m; }, get rpm() { return rpm; },
+    get cheio() { return lim((rpm - 4000) / (TOPO - 4000), .03, 1); }, /* para a barra do mostrador */
+    get luzes() { return lim((rpm - 8400) / (TOPO - 8550), 0, 1); }, /* as do volante só acendem quando a mudança está quase no fim */
+    /* a mudança certa para uma velocidade, sem passar pelas outras: na partida e quando o carro volta à pista */
+    poe(v) { for (m = 1; m < 8 && em(m, v) > TOPO * .97; m++); desde = 1; conta(v); },
+    /* a cada imagem; devolve 1 quando sobe e -1 quando desce */
     anda(e, dt) {
-      const troca = mudanca(e.v); if (troca) corte = troca > 0 ? .055 : .035; corte -= dt; const rp = this.rpm(e.v), carga = corte > 0 ? .15 : .25 + .75 * e.ac, f = 34 + rp * 152; osc.forEach((o, j) => vai(o.frequency, f * (j ? 1.003 : 1), .018));
-      vai(filtro.frequency, 500 + 5200 * carga * (.35 + .65 * rp), .03); vai(motor.gain, (.12 + .2 * carga) * (.6 + .4 * rp), .025); const v = e.v / 90;
-      vai(vento.g.gain, .32 * v * v, .1); vai(vento.a.frequency, 500 + 900 * v, .1); vai(chia.g.gain, e.piso < 2 || e.piso === 4 ? Math.min(.5, Math.max(0, e.desliza - .1) * .8) * Math.min(1, e.v / 15) : 0, .05); vai(chia.a.frequency, 900 + 260 * e.desliza + 3 * e.v, .08);
-      vai(brita.g.gain, e.piso === 3 ? .9 * Math.min(1, e.v / 22) : e.piso === 2 ? .45 * Math.min(1, e.v / 25) : 0, .04); vai(tre.frequency, Math.max(18, e.v / .7), .02); vai(treG.gain, e.piso === 1 ? .34 * Math.min(1, e.v / 20) : 0, .02); return troca;
-    },
-    pancada(f) { const g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(); a.type = "lowpass"; a.frequency.value = 420; s.buffer = b; g.gain.setValueAtTime(Math.min(1.1, f * .09), ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .32); s.connect(a).connect(g).connect(saida); s.start(0, Math.random()); s.stop(ac.currentTime + .35); },
+      let t = 0; desde += dt; if (desde > .11) { if (m < 8 && em(m, e.v) > TOPO) t = 1; else if (m > 1 && (em(m - 1, e.v) < 9950 && (e.tr > .1 || e.ac < .2) || em(m, e.v) < 6400)) t = -1; }
+      if (t) { m += t; desde = 0; } conta(e.v); return t;
+    }
+  };
+}
+
+/* O motor corre à parte da página, e só se carrega uma vez: a app usa sempre a mesma saída de som, e há browsers que não deixam repetir. */
+const carregados = new WeakMap(), carrega = ac => { if (!carregados.has(ac)) carregados.set(ac, ac.audioWorklet.addModule(new URL("./motor.js", import.meta.url)).catch(e => { carregados.delete(ac); throw e; })); return carregados.get(ac); };
+
+export function som(ac) {
+  const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(); saida.gain.value = 0; mesa.threshold.value = -9; mesa.knee.value = 9; mesa.ratio.value = 6; mesa.attack.value = .004; mesa.release.value = .18; saida.connect(mesa).connect(ac.destination);
+  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false;
+  if (ac.audioWorklet) carrega(ac).then(() => {
+    if (fim) return; no = new AudioWorkletNode(ac, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(saida);
+  }).catch(() => 0); /* sem isto fica só o resto */
+  const b = ac.createBuffer(1, Math.round(ac.sampleRate * .7), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return {
+    get vivo() { return !!no; },
+    volume(on) { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .8 : 0, on ? .12 : .06); if (no) no.port.postMessage(on); },
+    /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido */
+    anda(e, cx, troca, dentro, motor) { if (!no) return; dados.set([cx.rpm, e.ac, e.tr, e.v, lim(e.desliza - .1, 0, 1), +(e.piso === 1), +(e.piso === 2), +(e.piso === 3), +dentro, motor, troca]); no.port.postMessage(dados); },
+    pancada(f) { const g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(), t = ac.currentTime; a.type = "lowpass"; a.frequency.value = 420; s.buffer = b; g.gain.setValueAtTime(Math.min(1.4, f * .12), t); g.gain.exponentialRampToValueAtTime(.001, t + .32); s.connect(a).connect(g).connect(saida); s.start(t, Math.random() * .3); s.stop(t + .35); },
     /* um apito curto (contagem e parciais) */
     apito(f, dur = .12, vol = .16) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(mesa); o.start(t); o.stop(t + dur + .02); },
-    fecha() { try { vai(saida.gain, 0, .03); setTimeout(() => { osc.forEach(o => o.stop()); ruido.stop(); tre.stop(); saida.disconnect(); mesa.disconnect(); }, 160); } catch (e) {} }
+    fecha() { fim = true; vai(saida.gain, 0, .03); setTimeout(() => { if (no) { no.port.postMessage("fim"); no.disconnect(); } saida.disconnect(); mesa.disconnect(); }, 160); }
   };
 }

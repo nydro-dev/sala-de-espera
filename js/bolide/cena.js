@@ -17,34 +17,49 @@ export async function cena(tela, P, o = {}) {
   const eu = carro({ painel: tp }), fant = []; eu.g.rotation.order = "YZX"; c.add(eu.g); const fx = efeitos(P, W, rnd); c.add(fx.grupo);
   W.grupo.traverse(q => { q.matrixAutoUpdate = false; }); M.grupo.traverse(q => { q.matrixAutoUpdate = false; });
 
-  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, dvx = 0, dvy = 0; const uG = W.mat.uniforms.uGuia.value;
+  const CAM = { D: [5.2, 6.4], A: [1.62, 2.35], O: [.62, .2], F: [54, 78] }; /* câmara de longe, deitado e de pé: distância, altura, para que altura olha e abertura */
+  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, asa = false, dvx = 0, dvy = 0; const uG = W.mat.uniforms.uGuia.value;
   /* ---------- Onde assenta um carro ----------
      Em cima da pista chega a inclinação dela; à beira e fora dela conta o chão debaixo de cada roda, senão o carro ficava meio enterrado na relva.
-     O ecrã nunca treme: a berma só mexe um pouco com o carro, e nada com as câmaras. */
+     O carro não vibra nem salta, nem na relva: num ecrã de telemóvel isso lê-se como a imagem a tremer. */
   const chaoEm = (s, d) => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n; return mist(W.chao(a, d), W.chao((a + 1) % P.n, d), q - i); };
   function assenta(k, e, dt, abana) {
     const n = P.n, q = e.s / P.ds, i = Math.floor(q), t = q - i, a = ((i % n) + n) % n, b = (a + 1) % n, y = mist(W.pistaY(a, e.d), W.pistaY(b, e.d), t), sobe = mist(P.sobe[a], P.sobe[b], t), incl = mist(P.cam[a], P.cam[b], t), dh = e.h - Math.atan2(P.tz[a], P.tx[a]), co = Math.cos(dh), si = Math.sin(dh);
     const v = e.v, rola = Math.atan(incl * co - sobe * si), merg = Math.atan(sobe * co + incl * si), w = lim(Math.abs(e.d) + 2.2 - P.meia[a], 0, 1); let py = 0, pr = 0, pm = 0;
     if (w > 0) { const h = (x, z) => chaoEm(e.s + x * co - z * si, e.d + x * si + z * co), fe = h(1.72, -.8), fd = h(1.72, .8), te = h(-1.72, -.8), td = h(-1.72, .8); py = w * ((fe + fd + te + td) / 4 - y); pr = w * (Math.atan((fd + td - fe - te) / 3.2) - rola); pm = w * (Math.atan((fe + fd - te - td) / 6.88) - merg); }
     const g = chega(dt, abana ? 16 : 8); k.py = mist(k.py || 0, py, g); k.pr = mist(k.pr || 0, pr, g); k.pm = mist(k.pm || 0, pm, g); k.pc = mist(k.pc || 0, py, chega(dt, 3)); k.y = y + k.py;
-    const rug = (e.piso === 2 ? 1 : e.piso === 3 ? 1.3 : 0) * Math.min(1, v / 25) * abana; k.g.position.set(e.x, k.y + rug * .012 * Math.sin(e.dist * 1.9), e.z); k.g.rotation.set(rola + k.pr + rug * .005 * Math.sin(e.dist * 1.3), -e.h, merg + k.pm);
-    k.rola = mist(k.rola || 0, lim(e.ay * -.00085, -.03, .03), chega(dt, 9)); k.merg = mist(k.merg || 0, lim(e.ax * .00075, -.026, .014), chega(dt, 9)); k.rdA = mist(k.rdA || 0, e.vol * mist(.3, .055, lim(v / 70, 0, 1)), chega(dt, 22)); k.move(v * dt, k.rdA, k.rola, k.merg, v, e.tr); return y + k.pc;
+    k.g.position.set(e.x, k.y, e.z); k.g.rotation.set(rola + k.pr, -e.h, merg + k.pm);
+    /* um carro destes quase não se inclina: vê-se só um nada de fora, e nada na cabina, onde parecia que era a imagem a mergulhar nas travagens */
+    k.rola = mist(k.rola || 0, lim(e.ay * -.0004, -.013, .013) * abana, chega(dt, 7)); k.merg = mist(k.merg || 0, lim(e.ax * .0003, -.010, .006) * abana, chega(dt, 7)); k.rdA = mist(k.rdA || 0, e.vol * mist(.3, .055, lim(v / 70, 0, 1)), chega(dt, 22)); k.move(v * dt, k.rdA, k.rola, k.merg, v, e.tr); return y + k.pc;
   }
+  /* ---------- Asas móveis ----------
+     Nas duas zonas do circuito a sério as asas abrem sozinhas, para o carro furar melhor o ar, e fecham mal se trava.
+     É só para ver: não mexem com a velocidade nem com o tempo da volta. */
+  const ZONAS = [[1372, 1675], [4584, P.L + 640]], naZona = s => ZONAS.some(([a, b]) => s > a && s < b || s + P.L < b);
+  function asas(k, e, dt) { const zona = naZona(e.s); if (!zona) k.travou = false; else if (e.tr > .1 && k.asa > .5) k.travou = true; const abre = zona && !k.travou && e.v > 40 && e.tr < .1 && e.piso < 2; k.asa = lim((k.asa || 0) + (abre ? dt / .22 : -dt / .14), 0, 1); if (k.asa !== k.asaV) { k.asaV = k.asa; k.asas(k.asa * k.asa * (3 - 2 * k.asa)); } return abre; }
   /* ---------- Câmaras ---------- */
-  const vis = { h: 0, y: 0, fov: 60, ok: false, tr: 0, px: 0, pz: 0, olha: 0 }, alvo = new T.Vector3();
+  const vis = { h: 0, hv: 0, i: 0, iv: 0, r: 0, rv: 0, y: 0, fov: 60, ok: false, olha: 0 }, alvo = new T.Vector3();
+  /* Uma mola sem ressalto: chega a x sem saltos na velocidade nem oscilar. Tudo o que roda uma câmara passa por aqui. */
+  const mola = (k, kv, x, w, dt) => { const d = vis[k] - x, e = Math.exp(-w * dt), t = (vis[kv] + w * d) * dt; vis[kv] = (vis[kv] - w * t) * e; vis[k] = x + (d + t) * e; };
   /* A pista é dada de 2 em 2 m. Quem a segue com uma câmara lê sempre entre dois pontos: aos degraus, a imagem tremia nas subidas e nas travagens. */
   const alturaEm = s => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n; return mist(P.y[a], P.y[(a + 1) % P.n], q - i); }, rumoEm = s => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n, b = (a + 1) % P.n; return Math.atan2(mist(P.tz[a], P.tz[b], q - i), mist(P.tx[a], P.tx[b], q - i)); };
+  /* De longe: baixa e perto do carro. Segue para onde o carro vai (não para onde aponta), sobe e desce com a encosta e tem sempre o horizonte direito.
+     Travar, acelerar, bermas e lombas não mexem com ela: quem conduz não pode ficar enjoado. */
   function deLonge(e, y, dt) {
-    const alto = larg < alt, foge = e.v > 3 ? (e.vz * Math.cos(e.h) - e.vx * Math.sin(e.h)) / e.v : 0; if (!vis.ok) { vis.h = e.h; vis.y = y; vis.olha = 0; vis.ok = true; vis.tr = 0; }
-    vis.h += volta(e.h + foge * .65 - vis.h) * chega(dt, 7.5); /* foge: quanto o carro escorrega para o lado; a câmara vai com ele, mas nunca lhe passa para a frente */ vis.y = mist(vis.y, y, chega(dt, 11)); vis.tr = mist(vis.tr, lim(-e.ax * .012, -.35, .75), chega(dt, 5)); const vai = lim(volta(rumoEm(e.s + 10 + e.v * .28) - vis.h), -.7, .7); vis.olha = mist(vis.olha, vai * .22, chega(dt, 3.5));
-    const D = (alto ? 7.4 : 5.9) - vis.tr + e.v * .012, A = alto ? 2.95 : 1.95, a = vis.h + vis.olha * .35, cx = e.x - Math.cos(a) * D, cz = e.z - Math.sin(a) * D; cam.position.set(cx, vis.y + A, cz);
-    const L = 13, b = vis.h + vis.olha, yf = alturaEm(e.s + L); alvo.set(e.x + Math.cos(b) * L, mist(vis.y, yf, .75) + (alto ? .1 : .75), e.z + Math.sin(b) * L); cam.up.set(0, 1, 0); cam.lookAt(alvo);
-    fov((alto ? 74 : 50) + 11 * Math.min(1, e.v * e.v / 7400), dt);
+    const alto = larg < alt, vai = e.h + volta(Math.atan2(e.vz, e.vx) - e.h) * lim((e.v - 3) / 12, 0, 1), L = 12 + e.v * .12, enc = Math.atan((alturaEm(e.s + L) - alturaEm(e.s - 4)) / (L + 4)), solo = alturaEm(e.s);
+    if (!vis.ok) { vis.h = vai; vis.i = enc; vis.y = y - solo; vis.hv = vis.iv = vis.olha = 0; vis.ok = true; }
+    mola("h", "hv", vis.h + lim(volta(vai + e.r * .05 - vis.h), -.6, .6), 11, dt); mola("i", "iv", enc, 5, dt); vis.y = mist(vis.y, y - solo, chega(dt, 6));
+    vis.olha = mist(vis.olha, lim(volta(rumoEm(e.s + 9 + e.v * .3) - vis.h), -.7, .7), chega(dt, 3));
+    const D = CAM.D[+alto], A = CAM.A[+alto], a = vis.h + vis.olha * .1, b = vis.h + vis.olha * .24, ci = Math.cos(vis.i), si = Math.sin(vis.i), yc = solo + vis.y, M = 14;
+    cam.position.set(e.x - Math.cos(a) * D * ci, yc + A - D * si, e.z - Math.sin(a) * D * ci); alvo.set(e.x + Math.cos(b) * M * ci, yc + CAM.O[+alto] + M * si, e.z + Math.sin(b) * M * ci);
+    cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(CAM.F[+alto] + 5 * lim((e.v - 20) / 60, 0, 1), dt, 1.5);
   }
+  /* Na cabina: os olhos vão no carro, mas a cabeça amortece o que a pista faz ao carro, como a de um piloto. */
   function daCabina(e, dt) {
-    const alto = larg < alt; if (!vis.ok) { vis.ok = true; vis.px = vis.pz = vis.olha = 0; } vis.px = mist(vis.px, lim(-e.ax * .0007, -.008, .03), chega(dt, 5)); vis.pz = mist(vis.pz, lim(-e.ay * .0009, -.035, .035), chega(dt, 6)); vis.olha = mist(vis.olha, lim(e.r * .2 + e.vol * .05, -.26, .26), chega(dt, 5));
-    eu.g.updateMatrixWorld(true); const p = alvo.set(-.2 + vis.px, .815, vis.pz); p.applyMatrix4(eu.g.matrixWorld); cam.position.copy(p);
-    const q = new T.Vector3(8, .815 - (alto ? .62 : .42) + vis.px * -4, 8 * Math.tan(vis.olha)).applyMatrix4(eu.g.matrixWorld); cam.up.set(0, 1, 0); cam.lookAt(q); cam.rotateZ(-eu.g.rotation.x * .6); fov((alto ? 80 : 54) + 5 * Math.min(1, e.v * e.v / 7400), dt);
+    const alto = larg < alt, i = eu.g.rotation.z, x = eu.g.rotation.x; if (!vis.ok) { vis.i = i; vis.r = x; vis.iv = vis.rv = vis.olha = 0; vis.ok = true; }
+    mola("i", "iv", i, 9, dt); mola("r", "rv", x, 9, dt); vis.olha = mist(vis.olha, lim(e.r * .2 + e.vol * .05, -.26, .26), chega(dt, 5));
+    eu.g.updateMatrixWorld(true); cam.position.set(-.2, .815, 0).applyMatrix4(eu.g.matrixWorld); const b = e.h + vis.olha, p = vis.i - (alto ? .077 : .052), c = Math.cos(p);
+    alvo.set(Math.cos(b) * c, Math.sin(p), Math.sin(b) * c).add(cam.position); cam.up.set(0, 1, 0); cam.lookAt(alvo); cam.rotateZ(-vis.r * .5); fov((alto ? 80 : 54) + 4 * lim((e.v - 20) / 60, 0, 1), dt, 1.5);
   }
   /* Televisão: câmaras à beira da pista, umas a seguir às outras, com o zoom a acompanhar o carro */
   const TV = []; { let u = 0; for (const [s, d, h] of [[40, -11.5, 6.5], [330, 12.5, 2.2], [668, -30, 5.5], [905, -34, 9], [1010, 16, 2], [1170, 18, 4], [1430, -11, 3], [1722, 14, 6.5], [1985, 17, 3.5], [2230, -24, 8], [2390, -16, 2.2], [2700, 17, 6], [2950, -26, 5], [3130, 14, 3], [3470, 19, 7], [3740, -28, 6], [4000, 15, 2.4], [4300, -30, 7], [4560, -12, 3]]) { const i = Math.round(s / P.ds) % P.n, dd = lim(d, -P.esq[i] + 1.4, P.dir[i] - 1.4); TV.push({ s, d: dd, i, h: h + (u++ % 2 ? .4 : 0) }); } } let tvA = -1;
@@ -57,13 +72,13 @@ export async function cena(tela, P, o = {}) {
   /* ---------- Painel do volante ---------- */
   let tPainel = 0;
   function desenhaPainel(p) {
-    const x = px; x.fillStyle = "#07090d"; x.fillRect(0, 0, 256, 160); const n = Math.round(p.rpm * 15); for (let j = 0; j < 15; j++) { x.fillStyle = j < n ? (p.rpm > .97 ? "#5aa2ff" : j < 5 ? "#2ee66b" : j < 10 ? "#ff4038" : "#4a8dff") : "#1b2130"; x.beginPath(); x.arc(16 + j * 16, 13, 6, 0, 7); x.fill(); }
+    const x = px; x.fillStyle = "#07090d"; x.fillRect(0, 0, 256, 160); const n = Math.round(p.luzes * 15); for (let j = 0; j < 15; j++) { x.fillStyle = j < n ? (p.luzes > .97 ? "#5aa2ff" : j < 5 ? "#2ee66b" : j < 10 ? "#ff4038" : "#4a8dff") : "#1b2130"; x.beginPath(); x.arc(16 + j * 16, 13, 6, 0, 7); x.fill(); }
     x.textBaseline = "middle"; x.textAlign = "center"; x.fillStyle = "#fff"; x.font = "800 88px Jost, sans-serif"; x.fillText(p.mud, 128, 82); x.font = "700 34px Jost, sans-serif"; x.fillText(p.kmh, 45, 62); x.font = "600 15px Jost, sans-serif"; x.fillStyle = "#8b97ad"; x.fillText("km/h", 45, 86); x.fillText(p.nome, 211, 86); x.fillStyle = p.dif === null ? "#cfd6e4" : p.dif <= 0 ? "#38e07b" : "#ff5a4d"; x.font = "700 30px Jost, sans-serif"; x.fillText(p.dif === null ? "--" : p.difT, 211, 62);
-    x.fillStyle = "#131927"; x.fillRect(12, 124, 232, 28); x.fillStyle = "#fff"; x.font = "700 24px Jost, sans-serif"; x.fillText(p.tempo, 128, 139); tp.needsUpdate = true;
+    x.fillStyle = "#131927"; x.fillRect(12, 124, 232, 28); x.fillStyle = "#fff"; x.font = "700 24px Jost, sans-serif"; x.fillText(p.tempo, asa ? 178 : 128, 139); if (asa) { x.fillStyle = "#2ee66b"; x.fillRect(12, 124, 88, 28); x.fillStyle = "#04140a"; x.font = "800 25px Jost, sans-serif"; x.fillText("DRS", 56, 139); } tp.needsUpdate = true;
   }
 
   const api = {
-    r, cam, W, M, P, eu, fx, get modo() { return modo; },
+    r, cam, CAM, W, M, P, eu, fx, get modo() { return modo; }, get asa() { return asa; }, /* asa: as asas do carro estão abertas */
     muda(m) { modo = m; vis.ok = false; tvA = -1; const d = m === "cabina"; if (d !== dentro) { dentro = d; (d ? c2 : c).add(eu.g); eu.cabina(d); } },
     salta() { vis.ok = false; fx.limpa(); },
     hora(h) { poeHora(h); M.hora(); },
@@ -74,7 +89,7 @@ export async function cena(tela, P, o = {}) {
     fantasma(j, cor) { let f = fant[j]; if (!cor) { if (f) f.g.visible = false; return; } if (!f || f.cor !== cor) { if (f) c.remove(f.g); f = fant[j] = carro({ fantasma: cor }); f.cor = cor; f.g.rotation.order = "YZX"; c.add(f.g); } f.g.visible = true; return f; },
     /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante */
     desenha(e, dt, gs, p, soTV) {
-      tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); fant[j].mat.uniforms.uForca.value = g.forca; } }
+      tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); asa = asas(eu, e, dt); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); asas(fant[j], g.e, dt); fant[j].mat.uniforms.uForca.value = g.forca; } }
       fx.anda(e, eu, dt, cam); if (soTV) televisao(e, y, dt); else if (modo === "cabina") daCabina(e, dt); else deLonge(e, y, dt); if (dentro) { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
       r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
     },

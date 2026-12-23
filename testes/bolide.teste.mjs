@@ -7,6 +7,8 @@ import { arranca, pagina } from "./ajuda.mjs";
 import "../js/data/circuito.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
+import { caixa } from "../js/bolide/som.js";
+import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 
@@ -31,6 +33,16 @@ test("a física só usa contas que dão os mesmos bits em todos os motores", () 
   const t = fs.readFileSync("js/logic/bolide.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(t, /\*\*|Date|performance|Math\.(?!abs|ceil|floor|max|min|round|sqrt)\w+/);
   for (let k = -40; k < 40; k++) { const a = k * .157, y = .3 * k, x = 7 - k * .2; assert.ok(Math.abs(B.arco(y, x) - Math.atan2(y, x)) < 1e-9, "arco " + a); }
+});
+
+test("o carro entra logo na curva, também a travar, não foge e endireita-se mal se larga o volante", () => {
+  const graus = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 57.3;
+  for (const [v, trava, a25, a40] of [[27, 0, 5.5, 14], [27, .7, 5, 13], [45, 0, 4, 9.5], [70, 0, 2.2, 5]]) {
+    const c = B.novo(150, 0, v), curso = () => Math.atan2(c.vz, c.vx), h = curso(), l = []; let foge = 0, vol = 0;
+    for (let k = 0; k < 24; k++) { vol = Math.min(1, vol + .11); B.passo(c, B.comando(vol, 0, trava)); l.push(graus(curso() - h)); foge = Math.max(foge, graus(c.h - curso())); }
+    const onde = `a ${v} m/s${trava ? ", a travar" : ""}: ${l[14].toFixed(1)} e ${l[23].toFixed(1)} graus, foge ${foge.toFixed(1)}`; assert.ok(l[14] > a25 && l[23] > a40, onde); assert.ok(foge < 7, onde);
+    for (let k = 0; k < 24; k++) B.passo(c, B.comando(0, 0, 0)); assert.ok(Math.abs(c.r) < .06 && graus(c.h - curso()) < 1, "larga o volante e fica direito, " + onde);
+  }
 });
 
 test("fora da pista nunca se trava, acelera ou vira melhor do que em cima dela", () => {
@@ -60,6 +72,21 @@ test("o servidor calcula o tempo da volta e recusa o que não bate certo", () =>
   /* O estado de partida tem de ser um carro na meta: nem mais à frente, nem mais depressa do que ele anda, nem com lixo. */
   const com = (k, q) => v.e.map((w, j) => j === k ? q : w);
   for (const e of [null, [], {}, com(0, v.e[0] + 30), com(3, v.e[3] * 1.3), com(3, -v.e[3]), com(5, 9), com(6, 2), com(2, NaN), com(2, "1"), com(9, null)]) assert.equal(erro({ e }), "volta", JSON.stringify(e));
+});
+
+test("a caixa passa por todas as mudanças, uma de cada vez, e o motor soa a V6: rouco, mais baixo ao levantar o pé, sem estalar as colunas", () => {
+  const cx = caixa(), c = B.lancado(), mud = new Set(); let trocas = 0; cx.poe(c.v); assert.ok(cx.mud > 5, "a partida é lançada");
+  while (!c.ms) { B.passo(c, B.piloto(c, .93)); const antes = cx.mud, t = cx.anda(c, 1 / 60); assert.equal(cx.mud - antes, t); assert.ok(cx.rpm > 4000 && cx.rpm < 12200, cx.mud + " a " + cx.rpm); assert.ok(cx.luzes >= 0 && cx.luzes <= 1 && cx.cheio > 0 && cx.cheio <= 1); if (t) trocas++; if (c.voltas) mud.add(cx.mud); }
+  assert.deepEqual([...mud].sort(), [2, 3, 4, 5, 6, 7, 8]); assert.ok(trocas > 30 && trocas < 70, trocas + " trocas");
+  /* um segundo de som, já assente: devolve o volume e quanto há de cada frequência */
+  const ouve = (rpm, carga, v, o = {}) => {
+    const sr = 48000, m = new Motor(sr), x = new Float32Array(sr), e = new Float32Array(128), d = new Float32Array(128); let pico = 0; m.recebe([rpm, carga, o.trava || 0, v, 0, o.rolo || 0, 0, o.brita || 0, o.dentro || 0, o.motor ?? 1, 0]);
+    for (let i = -sr / 2 & ~127; i + 128 <= sr; i += 128) { m.enche(e, d, 128); for (let j = 0; j < 128; j++) { pico = Math.max(pico, Math.abs(e[j]), Math.abs(d[j])); if (!(pico <= 1.2)) throw new Error("o som rebentou: " + e[j]); if (i >= 0) x[i + j] = (e[j] + d[j]) / 2; } }
+    return { pico, db: 10 * Math.log10(x.reduce((s, q) => s + q * q, 0) / sr), em: f => { let r = 0, q = 0; for (let i = 0; i < sr; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * i / sr), a = 2 * Math.PI * f * i / sr; r += x[i] * w * Math.cos(a); q += x[i] * w * Math.sin(a); } return r * r + q * q; } };
+  };
+  const fundo = ouve(10500, 1, 80), solto = ouve(10500, 0, 80), perto = f => [-6, -4, -2, 0, 2, 4, 6].reduce((s, k) => s + fundo.em(f + k), 0);
+  assert.ok(fundo.db - solto.db > 4, `com o pé em baixo ${fundo.db.toFixed(1)} dB, sem ele ${solto.db.toFixed(1)}`); assert.ok(perto(525) > 8 * perto(394) && perto(262.5) > 2 * perto(219), "ouvem-se as explosões do motor, e a conta desigual entre os dois lados");
+  assert.ok(ouve(10500, 1, 80, { motor: 0 }).db < fundo.db - 10, "sem motor fica só o vento"); for (const o of [{ dentro: 1 }, { rolo: 1 }, { brita: 1, dentro: 1 }, { trava: 1 }]) assert.ok(ouve(9000, 1, 60, o).pico < 1.1, JSON.stringify(o));
 });
 
 /* O browser dos testes não tem placa gráfica, e o relógio a fingir pede imagens mais depressa do que ele as faz: ficavam centenas em fila.
@@ -134,25 +161,53 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   await toque("touchStart", onde[2][0] + 6, onde[2][1]); assert.ok(Math.abs((await agora()).vol) < .12); await toque("touchMove", onde[2][0] + 56, onde[2][1]); assert.ok((await agora()).vol > .4); await toque("touchEnd"); assert.deepEqual(erros, []);
 });
 
-test("a imagem não treme: nas subidas, nas travagens e fora da pista, a câmara nunca dá saltos de uma imagem para a outra", async () => {
-  const { p, erros } = await abre({ deitado: true }), pior = await p.evaluate(() => {
-    const { s, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
-    for (const cam of ["longe", "cabina"]) for (const fora of [false, true]) {
-      const c = B.lancado(); let antes = null, muda = null, k = 0; const l = []; while (c.dist < (fora ? 540 : 2150)) B.passo(c, B.piloto(c, .92)); s.muda(cam); s.salta();
-      for (; k < 900; k++) { /* até ao muro, que é a única coisa que pode abanar a imagem */
-        B.passo(c, fora ? B.comando(0, .5, 0) : B.piloto(c, .92)); if (c.bate) break; s.desenha(c, 1 / 60, null, { rpm: .5, mud: 1, kmh: 0, nome: "", dif: null, difT: "", tempo: "" }, false); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]];
-        if (muda && k > 40) l.push(Math.hypot(d[0] - muda[0], d[1] - muda[1]) * 57.3 * innerHeight / s.cam.fov); antes = agora; muda = d;
-      }
-      l.sort((a, b) => a - b); o[cam + (fora ? " fora" : "")] = [l[Math.floor(l.length * .95)], l.at(-1)].map(x => +x.toFixed(2));
-    } return o;
-  });
-  /* em píxeis de ecrã por imagem, quase sempre e no pior momento */
-  for (const k in pior) assert.ok(pior[k][0] < .8 && pior[k][1] < 2.5, JSON.stringify(pior)); assert.deepEqual(erros, []);
+/* Rui, 23/12/2026: "the motion sickness, it's horrible. The screen shake when you go over something, or you slow down, or you brake." Isto não pode voltar.
+   Mede-se, em píxeis de ecrã e de uma imagem para a outra, quanto muda o andamento da câmara: a virar com a pista não treme, aos solavancos treme. */
+test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pista, no telemóvel e no computador, a câmara nunca dá saltos", async () => {
+  const { p, erros } = await abre({}), pior = {};
+  for (const [width, height] of [[393, 852], [852, 393], [1366, 768]]) {
+    await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+    Object.assign(pior, await p.evaluate(() => {
+      const { s, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
+      for (const cam of ["longe", "cabina"]) for (const fora of [false, true]) {
+        const c = B.lancado(), l = []; let antes = null, muda = null, k = 0; while (fora && c.dist < 540) B.passo(c, B.piloto(c, .92)); s.muda(cam); s.salta();
+        for (; k < (fora ? 900 : 5600) && c.dist < 4600; k++) { /* fora da pista, até ao muro, que é a única coisa que pode abanar a imagem */
+          B.passo(c, fora ? B.comando(0, .5, 0) : B.piloto(c, .92)); if (c.bate) break; s.desenha(c, 1 / 60, null, null, false); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]];
+          if (muda && k > 40) l.push([0, 1].map(q => Math.abs(d[q] - muda[q]) * 57.3 * innerHeight / s.cam.fov)); antes = agora; muda = d;
+        }
+        /* para os lados e para cima e para baixo: quase sempre (95%) e no pior momento */
+        o[innerWidth + " " + cam + (fora ? " fora" : "")] = [0, 1].flatMap(q => { const x = l.map(y => y[q]).sort((a, b) => a - b); return [x[Math.floor(x.length * .95)], x.at(-1)]; }).map(x => +x.toFixed(2));
+      } return o;
+    }));
+  }
+  for (const k in pior) { const [l95, l1, a95, a1] = pior[k], f = / fora/.test(k) ? 2 : 1; assert.ok(l95 < .6 * f && l1 < 1.6 * f && a95 < .15 * f && a1 < .4 * f, k + ": " + JSON.stringify(pior)); }
+  /* a hora que o navegador dá a cada imagem vem aos soluços: o jogo alisa-a, sem perder nem ganhar tempo */
+  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
+  assert.ok(depois < antes / 6 && falta < .004, [antes, depois, falta].join(" ")); assert.deepEqual(erros, []);
+});
+
+test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e a luz DRS acende com elas", async () => {
+  const { p, erros } = await abre({}), l = await p.evaluate(() => {
+    const { s, P } = J(), B = SalaLogica.bolide, c = B.lancado(), o = []; s.r.render = () => {}; let antes = false; while (!c.ms) { B.passo(c, B.piloto(c, .93)); s.desenha(c, 1 / 60, null, null, false); if (s.asa !== antes) { antes = s.asa; o.push([antes, Math.round(c.dist + c.voltas * P.L), c.tr > .1]); } } return o; });
+  /* à chegada, na reta da meta, até travar para a primeira curva; depois da quarta, até travar para a quinta; e outra vez a chegar à meta */
+  const L = 4646, perto = (a, b) => Math.abs(a - b) < 45; assert.deepEqual(l.map(x => x[0]), [true, false, true, false, true], JSON.stringify(l)); assert.ok(perto(l[1][1], L + 590) && perto(l[2][1], L + 1372) && perto(l[3][1], L + 1615) && perto(l[4][1], L + 4584), JSON.stringify(l)); assert.ok(l[1][2] && l[3][2], "fecham por se ter travado");
+  await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, .93); await p.locator(".bo.drs").waitFor(); assert.equal(await p.locator(".bo-vel strong").textContent(), "DRS"); assert.ok(await p.evaluate(() => { const r = document.querySelector(".bo-vel strong").getBoundingClientRect(); return r.left > 0 && r.right < innerWidth; }));
+  await avanca(p, 330, .93); await p.waitForFunction(() => !document.querySelector(".bo.drs")); assert.deepEqual(erros, []);
+});
+
+test("o som do carro liga-se com as regras de segurança da página, e baixa ou desliga-se nas opções", async () => {
+  const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); await avanca(p, 400, .93);
+  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("group", { name: "Som do motor" }).getByRole("button", { name: "Baixo" }).click(); assert.equal((await guardado(p, "bolide")).opc.motor, "baixo"); await p.getByRole("button", { name: "Pronto" }).click();
+  await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300);
+  await p.evaluate(() => { location.hash = "#/bolide"; }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); assert.deepEqual(erros, []); /* e outra vez, ao voltar ao jogo */
 });
 
 test("os comandos de origem: dois pedais no telemóvel, e no computador o carro acelera sozinho; quem já jogava muda com eles", async () => {
   const { p } = await abre({ guardado: { bolide: { vezes: 9, opc: { ajuda: "normal", mao: "esquerda", volante: "botoes", luz: "dia" } } } }); assert.deepEqual(await p.evaluate(() => { const { opc, M } = J(); return [opc.ajuda, opc.mao, opc.volante, opc.luz, M.vezes]; }), ["manual", "esquerda", "botoes", "dia", 0]);
-  await p.getByRole("button", { name: "Arrancar" }).click(); await p.getByText("Usa as setas para virar. Do outro lado tens o travão e o acelerador.").waitFor(); await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("button", { name: "Inclinar" }).click(); await p.getByText("a metade esquerda do ecrã trava e a direita acelera").waitFor();
+  await p.getByRole("button", { name: "Arrancar" }).click(); await p.getByText("Usa as setas para virar. Do outro lado tens o travão e o acelerador.").waitFor(); await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click();
+  /* o iPhone pergunta se a página pode usar a inclinação; os browsers dos testes ora dizem que sim, ora que não */
+  const inclinar = async r => { await p.evaluate(r => { DeviceOrientationEvent.requestPermission = async () => r; }, r); await p.getByRole("button", { name: "Inclinar" }).click(); };
+  await inclinar("denied"); await p.getByText("Este aparelho não deixou usar a inclinação.").waitFor(); assert.equal((await guardado(p, "bolide")).opc.volante, "polegar"); await inclinar("granted"); await p.getByText("a metade esquerda do ecrã trava e a direita acelera").waitFor(); assert.equal((await guardado(p, "bolide")).opc.volante, "inclinar");
   const n = await abre({ guardado: { bolide: { pedais: 2, opc: { ajuda: "normal" } } } }); assert.equal(await n.p.evaluate(() => J().opc.ajuda), "normal", "depois de mudar, a escolha de cada um fica");
   const pc = await abre({ largura: 1280 }); assert.deepEqual(await pc.p.evaluate(() => [J().opc.ajuda, J().opc.mao]), ["normal", "esquerda"]);
 });

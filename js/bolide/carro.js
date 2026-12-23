@@ -4,9 +4,11 @@ import * as T from "../vendor/three.js";
 import { U, LUZ } from "./luz.js";
 
 const TINTA = 0, CARBONO = 1, BORRACHA = 2, METAL = 3, VIDRO = 4, LUZINHA = 5, AZULEJO = 6, TECIDO = 7, DECALQUE = 8, JANTE = 9, PINTURA = 10, LETRA = 11, FLANCO = 12;
-export const PINTURAS = { casa: { base: [22, 66, 158], clara: [240, 238, 230], viva: [240, 178, 40] } };
+export const PINTURAS = { casa: { base: [14, 48, 134], clara: [240, 236, 224], viva: [244, 160, 16] } };
 const preto = [22, 22, 25], fosco = [13, 13, 15], cinza = [120, 124, 130];
 export const EIXO = 1.72, RODA = .36;
+const lim01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const EF = [2.17, .27], ET = [-2.38, .985]; /* onde rodam as lâminas que se abrem: a da frente e a de trás */
 
 class Peca {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; }
@@ -47,6 +49,11 @@ class Peca {
     for (let j = 0; j < N; j++) { const a = pts[j], b = pts[(j + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = [(b[1] - a[1]) / l * Math.sign(ar), -(b[0] - a[0]) / l * Math.sign(ar), 0], za = a[2] === undefined ? z : a[2], zb = b[2] === undefined ? z : b[2], e = [this.v([a[0], a[1], za + g / 2], q, cor, m), this.v([b[0], b[1], zb + g / 2], q, cor, m), this.v([b[0], b[1], zb - g / 2], q, cor, m), this.v([a[0], a[1], za - g / 2], q, cor, m)]; if (ar > 0) this.i.push(e[0], e[2], e[1], e[0], e[3], e[2]); else this.i.push(e[0], e[1], e[2], e[0], e[2], e[3]); }
     return this;
   }
+  /* Uma folha fina e curva em pé (ou deitada): linhas { altura, z, x da frente, x de trás }, com a espessura g */
+  folha(l, g, cor, m, deitada) {
+    const K = 4, q = l.map(([y, z, a, b]) => Array.from({ length: 2 * K + 2 }, (_, j) => { const n = j <= K, u = (n ? j : 2 * K + 1 - j) / K, s = (n ? 1 : -1) * g / 2; return [a + (b - a) * u, y + (deitada ? s : 0), z + (deitada ? 0 : s)]; }));
+    return this.malha(q, typeof cor[0] === "number" ? cor : (p, n, a) => cor(p, a), m, { fecha: true, vira: !!deitada === false });
+  }
   bloco(x0, x1, y0, y1, z0, z1, cor, m, uv) {
     const F = [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]]];
     for (const f of F) { const k = [0, 1, 2, 3].map(j => this.v(f[j], f[4], cor, m, uv ? [uv[0], uv[2], uv[2], uv[0]][j] : f[j][0], uv ? [uv[1], uv[1], uv[3], uv[3]][j] : f[j][1])); this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); } return this;
@@ -61,45 +68,65 @@ class Peca {
 
 /* ---------- As formas ---------- */
 const mist = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/* Um monolugar dos de agora: bico baixo pousado na asa, chassis alto à frente, flancos com a boca em cima, cavados por baixo e a descer para trás,
+   tomada de ar por cima da cabeça, barbatana, difusor largo e asas que se abrem. */
 function corpo(tinta) {
   const f = new Peca(), t = new Peca(), { base, clara, viva } = tinta, S = (x, y, a, s, d, e, z, u) => ({ x, y, a, s, d, e, z, u });
-  const pele = p => Object.assign((p[1] < .1 + (p[0] > 1.6 ? 0 : .06) ? preto : base).slice(), { m: p[1] < .1 + (p[0] > 1.6 ? 0 : .06) ? CARBONO : PINTURA });
-  const secs = [S(2.76, .175, .05, .022, .022, 2), S(2.7, .178, .088, .04, .036, 2.3), S(2.5, .2, .115, .058, .05, 2.6), S(2.2, .262, .135, .078, .07, 2.8), S(1.8, .35, .158, .1, .105, 3), S(1.4, .425, .19, .125, .16, 3.2), S(1.0, .48, .238, .148, .24, 3.4), S(.74, .5, .272, .162, .3, 3.6), S(.56, .5, .296, .163, .32, 3.7), S(.4, .49, .316, .16, .33, 3.8), S(.2, .48, .334, .158, .34, 3.9), S(0, .475, .342, .158, .35, 3.9), S(-.2, .47, .342, .165, .36, 3.8), S(-.4, .47, .33, .185, .37, 3.6)];
-  const N = 36, fura = (a, b) => a >= 9 && a <= 13 && b >= 5 && b <= 12; /* a boca da cabina */
+  const pele = p => { const c = p[1] < .12 + lim01((1.9 - p[0]) / 1.2) * .1; return Object.assign((c ? preto : base).slice(), { m: c ? CARBONO : PINTURA }); };
+  const secs = [S(2.83, .192, .04, .012, .012, 2), S(2.81, .194, .082, .028, .026, 2.3), S(2.72, .206, .106, .044, .04, 2.6), S(2.5, .258, .124, .06, .062, 2.8), S(2.2, .342, .143, .08, .092, 3), S(1.95, .405, .158, .098, .12, 3.2), S(1.7, .452, .174, .116, .15, 3.4), S(1.4, .484, .195, .131, .19, 3.5), S(1.1, .5, .226, .142, .245, 3.6), S(.8, .503, .264, .152, .3, 3.6), S(.6, .5, .292, .159, .33, 3.7), S(.4, .49, .314, .163, .34, 3.8), S(.2, .48, .331, .163, .35, 3.9), S(0, .475, .34, .163, .36, 3.9), S(-.2, .47, .341, .169, .365, 3.8), S(-.42, .47, .33, .187, .37, 3.6)];
+  const N = 36, C0 = 10, C1 = 15, fura = (a, b) => a > C0 && a <= C1 && b >= 5 && b <= 12; /* a boca da cabina */
   f.casca(secs, N, pele, TINTA, { fura, uv: p => [p[0], p[2]] });
   /* rebordo da cabina, almofadado */
-  const anel = (q, j) => { const an = j / N * 2 * Math.PI, c = Math.cos(an), s = Math.sin(an), e = 2 / q.e; return [q.x, q.y + q.s * Math.pow(s, e) + .006, Math.sign(c) * q.a * Math.pow(Math.abs(c), e)]; }, bordo = []; for (let k = 13; k >= 8; k--) bordo.push(anel(secs[k], 5)); for (let j = 6; j <= 12; j++) bordo.push(anel(secs[8], j)); for (let k = 8; k <= 13; k++) bordo.push(anel(secs[k], 13)); f.tubo(bordo, .024, fosco, TECIDO, 7);
+  const anel = (q, j) => { const an = j / N * 2 * Math.PI, c = Math.cos(an), s = Math.sin(an), e = 2 / q.e; return [q.x, q.y + q.s * Math.pow(s, e) + .006, Math.sign(c) * q.a * Math.pow(Math.abs(c), e)]; }, bordo = []; for (let k = C1; k >= C0; k--) bordo.push(anel(secs[k], 5)); for (let j = 6; j <= 12; j++) bordo.push(anel(secs[C0], j)); for (let k = C0; k <= C1; k++) bordo.push(anel(secs[k], 13)); f.tubo(bordo, .024, fosco, TECIDO, 7);
   /* por dentro: um poço escuro */
-  f.malha([.58, .3, 0, -.42].map(x => [[x, .635, -.268], [x, .34, -.25], [x, .3, 0], [x, .34, .25], [x, .635, .268]]), fosco, TECIDO, { vira: true }); f.bloco(.56, .6, .3, .64, -.27, .27, fosco, TECIDO);
-  /* halo */
-  const H = [[-.62, .7, .285], [-.45, .79, .295], [-.2, .868, .292], [.05, .898, .262], [.27, .905, .2], [.42, .9, .11], [.475, .897, 0]], halo = H.concat(H.slice(0, -1).reverse().map(q => [q[0], q[1], -q[2]])); f.tubo(halo, .024, base, TINTA, 10, .85); const pil = new Peca(); pil.tubo([[.72, .63, 0], [.64, .74, 0], [.555, .84, 0], [.475, .893, 0]], [.028, .019, .017, .022], base, TINTA, 9, 1);
-  /* espelhos */
-  let k = f.marca(); f.casca([S(.62, .725, .05, .02, .02, 2.4, .6), S(.58, .725, .1, .036, .034, 2.8, .6), S(.52, .725, .112, .042, .04, 3, .6), S(.5, .725, .11, .041, .039, 3, .6)], 14, viva, TINTA, {}); f.bloco(.494, .499, .691, .76, .5, .7, [140, 160, 180], VIDRO); f.tubo([[.56, .69, .6], [.6, .6, .5], [.64, .55, .3]], .01, preto, CARBONO, 5); f.espelha(k);
-  /* suspensão da frente: triângulos, tirante e direção */
-  k = f.marca(); for (const [a, b, r] of [[[1.98, .47, .13], [EIXO + .04, .46, .66], .013], [[1.42, .5, .17], [EIXO - .03, .46, .66], .013], [[2.02, .27, .11], [EIXO + .05, .22, .66], .014], [[1.4, .27, .17], [EIXO - .04, .22, .66], .014], [[1.62, .52, .17], [EIXO, .24, .64], .011], [[1.86, .4, .15], [EIXO + .13, .4, .66], .01]]) f.tubo([a, b], r, preto, CARBONO, 6, 2.2); f.espelha(k);
+  f.malha([.6, .3, 0, -.44].map(x => [[x, .635, -.268], [x, .34, -.25], [x, .3, 0], [x, .34, .25], [x, .635, .268]]), fosco, TECIDO, { vira: true }); f.bloco(.58, .62, .3, .64, -.27, .27, fosco, TECIDO);
+  /* halo, de carbono */
+  const H = [[-.66, .7, .27], [-.47, .795, .29], [-.2, .872, .292], [.05, .902, .264], [.27, .91, .2], [.42, .905, .11], [.475, .902, 0]], halo = H.concat(H.slice(0, -1).reverse().map(q => [q[0], q[1], -q[2]])); f.tubo(halo, .026, preto, TINTA, 10, .8); const pil = new Peca(); pil.tubo([[.74, .63, 0], [.655, .74, 0], [.56, .845, 0], [.475, .898, 0]], [.03, .019, .017, .023], preto, TINTA, 9, 1);
+  /* espelhos, a sonda da velocidade do ar e as câmaras do bico */
+  let k = f.marca(); f.casca([S(.63, .735, .05, .02, .02, 2.4, .64), S(.59, .735, .104, .037, .035, 2.8, .64), S(.53, .735, .116, .043, .041, 3, .64), S(.505, .735, .114, .042, .04, 3, .64)], 14, viva, TINTA, {}); f.bloco(.499, .504, .701, .77, .537, .743, [140, 160, 180], VIDRO); f.tubo([[.56, .7, .62], [.58, .62, .5], [.6, .59, .3]], .01, preto, CARBONO, 5, 2); f.tubo([[.54, .7, .72], [.46, .6, .69]], .008, preto, CARBONO, 5, 2); f.casca([S(2.36, .345, .012, .012, .012, 2, .168), S(2.34, .345, .026, .02, .02, 2.4, .168), S(2.2, .37, .024, .018, .018, 2.4, .17)], 8, preto, TINTA, {}); f.espelha(k); f.tubo([[1.2, .635, 0], [1.21, .7, 0], [1.3, .705, 0]], .006, cinza, METAL, 5);
+  /* suspensão da frente: triângulos largos e finos, tirante e direção */
+  k = f.marca(); for (const [a, b, r] of [[[2.02, .5, .14], [EIXO + .05, .478, .67], .0125], [[1.36, .57, .17], [EIXO - .04, .478, .67], .0125], [[2.02, .31, .13], [EIXO + .06, .225, .67], .0135], [[1.33, .32, .17], [EIXO - .05, .225, .67], .0135], [[1.6, .56, .16], [EIXO, .25, .65], .011], [[1.92, .42, .15], [EIXO + .13, .4, .67], .01]]) f.tubo([a, b], r, preto, CARBONO, 6, 2.6); f.espelha(k);
+  /* condutas dos travões, por dentro das rodas da frente */
+  k = f.marca(); f.casca([S(EIXO + .19, .36, .03, .13, .13, 2.6, .655), S(EIXO + .1, .36, .036, .2, .2, 2.4, .66), S(EIXO - .12, .36, .036, .2, .2, 2.4, .66), S(EIXO - .2, .36, .03, .13, .13, 2.6, .655)], 16, preto, CARBONO, {}); f.espelha(k);
 
-  /* ---------- Asa da frente ---------- */
-  k = f.marca(); [[.0, .235, .07, .05], [.215, .19, .098, .2], [.375, .15, .142, .4], [.49, .115, .2, .62]].forEach(([dx, c, y, inc], j) => { const cor = j === 0 ? preto : j === 3 ? viva : base; f.asa([0, .12, .3, .55, .8, .93].map(z => { const m = Math.max(0, z - .2) / .73, q = 1 - .12 * m; return { z, x: 2.88 - dx - .22 * m * m, y: y - (j ? .03 * (1 - m) : .0) + (z < .2 ? .012 : 0) + m * .012, c: c * q, i: inc * (.55 + .45 * m) }; }), cor, j === 0 ? CARBONO : TINTA, .1, .12); });
-  f.chapa([[2.72, .035], [2.78, .12], [2.62, .29], [2.3, .335], [2.14, .3], [2.1, .035]], .945, .014, base, TINTA); f.chapa([[2.3, .26], [2.26, .29], [2.05, .31], [2.05, .285]], .945, .05, viva, TINTA); f.espelha(k); f.bloco(2.55, 2.62, .08, .18, -.115, -.1, preto, CARBONO); f.bloco(2.55, 2.62, .08, .18, .1, .115, preto, CARBONO);
+  /* ---------- Asa da frente: a lâmina de baixo fica; as duas de cima abrem ---------- */
+  k = f.marca(); const lamina = (g, [dx, c, y, inc], cor, m, px, py) => g.asa([0, .13, .22, .34, .46, .58, .7, .82, .92].map(z => { const w = Math.max(0, z - .15) / .77, q = 1 - .1 * w, sobe = z < .2 ? .016 : .012 * w; return { z, x: 2.9 - dx - .27 * w * w - px, y: y + sobe + (dx ? .035 * (1 - w) : 0) - py, c: c * q, i: inc * (.6 + .4 * w) }; }), cor, m, .1, .13);
+  lamina(f, [0, .24, .07, .05], preto, CARBONO, 0, 0); lamina(f, [.22, .17, .102, .22], base, TINTA, 0, 0); f.espelha(k);
+  k = f.marca(); f.folha([[.03, .915, 2.64, 2.06], [.1, .945, 2.63, 2.05], [.2, .957, 2.52, 2.045], [.29, .95, 2.36, 2.05], [.335, .935, 2.24, 2.07]], .013, base, PINTURA); f.folha([[.028, .915, 2.62, 2.1], [.03, 1.0, 2.5, 2.09]], .011, preto, CARBONO, true); f.espelha(k); f.bloco(2.56, 2.66, .085, .2, -.112, -.098, preto, CARBONO); f.bloco(2.56, 2.66, .085, .2, .098, .112, preto, CARBONO);
+  const ab = new Peca(); k = ab.marca(); lamina(ab, [.37, .145, .15, .44], clara, TINTA, EF[0], EF[1]); lamina(ab, [.48, .105, .208, .68], viva, TINTA, EF[0], EF[1]); ab.espelha(k);
 
-  /* ---------- Atrás da cabina ---------- */
-  const capa = p => Object.assign((p[0] < -2.1 ? preto : base).slice(), { m: p[0] < -2.1 ? CARBONO : PINTURA });
-  t.casca([S(-.36, .56, .2, .08, .43, 2.6), S(-.42, .56, .235, .2, .43, 2.6), S(-.5, .56, .2, .37, .43, 2.4), S(-.56, .56, .165, .415, .43, 2.4), S(-.72, .55, .165, .41, .42, 2.2), S(-1.0, .53, .175, .37, .4, 2.1), S(-1.35, .48, .165, .29, .35, 2.1), S(-1.7, .43, .13, .2, .28, 2.1), S(-2.0, .4, .095, .12, .2, 2.2), S(-2.3, .37, .07, .07, .1, 2.6), S(-2.42, .36, .06, .055, .06, 3)], 30, capa, TINTA, { uv: p => [p[0], p[1] * 1.15] });
-  t.casca([S(-.5, .865, .085, .06, .06, 2.4), S(-.492, .865, .083, .058, .058, 2.4)], 14, fosco, TECIDO, {}); t.casca([S(-.505, .72, .055, .035, .035, 2.4), S(-.497, .72, .053, .033, .033, 2.4)], 12, fosco, TECIDO, {}); /* tomadas de ar */
-  t.chapa([[-1.0, .86], [-1.25, .8], [-2.02, .66], [-2.02, .5], [-1.7, .55]], 0, .012, base, TINTA); /* barbatana */
-  /* flancos: boca larga à frente, a descer e a estreitar para trás */
-  k = t.marca(); const flanco = p => Object.assign((p[1] < .1 ? preto : base).slice(), { m: p[1] < .1 ? CARBONO : FLANCO });
-  t.casca([S(.44, .445, .2, .075, .07, 5, .5, 0), S(.38, .44, .226, .092, .11, 5, .505, .02), S(.24, .43, .25, .108, .2, 4.4, .515, .07), S(0, .41, .27, .118, .32, 4, .512, .13), S(-.35, .385, .28, .118, .325, 3.8, .5, .15), S(-.75, .345, .27, .112, .285, 3.4, .46, .13), S(-1.1, .295, .235, .1, .235, 3, .4, .1), S(-1.45, .24, .18, .085, .18, 2.8, .31, .06), S(-1.8, .185, .11, .06, .12, 2.6, .2, .02)], 32, flanco, TINTA, { uv: p => [p[0], p[1] + Math.abs(p[2]) * .8] });
-  t.casca([S(.447, .447, .178, .056, .05, 5, .5), S(.438, .447, .176, .055, .049, 5, .5)], 16, fosco, TECIDO, {}); t.espelha(k);
-  /* fundo, difusor e estrutura de trás */
-  t.bloco(-1.8, .95, .045, .07, -.3, .3, fosco, CARBONO); k = t.marca(); t.malha([[1.0, .06, .3, .42], [.6, .055, .3, .7], [.2, .055, .3, .78], [-.9, .055, .3, .78], [-1.3, .055, .3, .66], [-1.8, .06, .25, .6], [-2.1, .14, .25, .58], [-2.32, .235, .25, .56]].map(q => [[q[0], q[1], 0], [q[0], q[1], q[2]], [q[0], q[1], q[3] - .03], [q[0], q[1] + .035, q[3]], [q[0], q[1] + .02, q[3] - .03], [q[0], q[1] + .02, 0]]), preto, CARBONO, { vira: true }); for (const z of [.13, .29, .45]) t.chapa([[-1.75, .05], [-1.8, .09], [-2.31, .24], [-2.25, .16]], z, .01, fosco, CARBONO); t.chapa([[-1.7, .05], [-1.75, .12], [-2.34, .3], [-2.34, .15]], .57, .012, preto, CARBONO); t.chapa([[1.02, .07], [.98, .24], [.5, .32], [.44, .07]], .37, .012, preto, CARBONO); t.chapa([[.86, .07], [.8, .2], [.42, .24], [.38, .07]], .6, .012, base, TINTA); t.espelha(k);
-  /* suspensão de trás */
-  k = t.marca(); for (const [a, b, r] of [[[-1.42, .5, .15], [-EIXO + .04, .47, .6], .014], [[-2.02, .47, .09], [-EIXO - .04, .47, .6], .014], [[-1.4, .25, .15], [-EIXO + .05, .22, .6], .015], [[-2.05, .26, .08], [-EIXO - .05, .22, .6], .015], [[-1.6, .56, .1], [-EIXO, .27, .58], .012]]) t.tubo([a, b], r, preto, CARBONO, 6, 2.2); t.tubo([[-EIXO, .35, .08], [-EIXO, .355, .6]], .026, cinza, METAL, 8); t.espelha(k);
-  /* asa de trás, com a de baixo, os lados e a luz */
-  const Z = [0, .2, .36, .46, .5]; k = t.marca(); t.asa(Z.map(z => ({ z, x: -2.02 + (z > .4 ? (.4 - z) * .5 : 0), y: .79 - z * z * .12, c: .3, i: .12 })), base, TINTA, .11, .13); t.asa([0, .2, .42, .49].map(z => ({ z, x: -2.12, y: .4, c: .2, i: .3 })), preto, CARBONO, .1, .12);
-  t.chapa([[-1.98, .72], [-2.0, .9], [-2.06, .955], [-2.44, .965], [-2.47, .93], [-2.44, .6], [-2.36, .3], [-2.16, .3], [-2.12, .55]], .505, .016, base, TINTA); t.espelha(k); t.asa([-.5, -.36, -.2, 0, .2, .36, .5].map(z => ({ z, x: -2.27, y: .845 - z * z * .06, c: .2, i: .66 })), viva, TINTA, .1, .1, true); for (const z of [-.06, .06]) t.chapa([[-2.0, .44], [-2.04, .8], [-2.16, .8], [-2.22, .42]], z, .014, preto, CARBONO);
-  t.tubo([[-2.18, .5, 0], [-2.36, .515, 0]], .045, cinza, METAL, 12); t.tubo([[-2.35, .515, 0], [-2.33, .515, 0]], .036, fosco, TECIDO, 10); t.bloco(-2.455, -2.425, .3, .42, -.05, .05, [255, 30, 20], LUZINHA); k = t.marca(); t.bloco(-2.478, -2.468, .64, .86, .498, .512, [255, 30, 20], LUZINHA); t.espelha(k);
-  return { frente: f.geo(), tras: t.geo(), pilar: pil.geo() };
+  /* ---------- Atrás da cabina: tampa do motor, tomada de ar, barbatana ---------- */
+  const capa = p => { const c = p[0] < -2.12 || p[1] < .2; return Object.assign((c ? preto : base).slice(), { m: c ? CARBONO : PINTURA }); };
+  t.casca([S(-.38, .56, .2, .09, .43, 2.6), S(-.44, .56, .245, .17, .43, 2.7), S(-.55, .56, .225, .245, .43, 2.6), S(-.75, .55, .2, .265, .42, 2.4), S(-1.0, .53, .185, .25, .4, 2.3), S(-1.35, .48, .165, .22, .35, 2.2), S(-1.7, .43, .135, .16, .28, 2.1), S(-2.0, .4, .1, .11, .2, 2.2), S(-2.26, .38, .072, .075, .12, 2.6), S(-2.42, .37, .055, .055, .07, 3)], 30, capa, TINTA, { uv: p => [p[0], p[1] * 1.15] });
+  t.casca([S(-.425, .878, .112, .07, .072, 3), S(-.445, .876, .127, .083, .088, 3), S(-.56, .868, .13, .088, .11, 2.8), S(-.8, .84, .108, .083, .13, 2.5), S(-1.15, .775, .072, .068, .13, 2.3), S(-1.6, .66, .036, .045, .1, 2.1), S(-1.9, .57, .012, .02, .05, 2)], 24, base, PINTURA, {});
+  t.casca([S(-.4235, .878, .094, .054, .056, 3), S(-.415, .878, .092, .052, .054, 3)], 16, fosco, TECIDO, {}); t.chapa([[-.42, .822], [-.42, .934], [-.45, .934], [-.45, .822]], 0, .012, preto, CARBONO); /* boca da tomada de ar, com a divisória */
+  t.chapa([[-.95, .9], [-1.2, .885], [-1.98, .815], [-2.06, .79], [-2.03, .48], [-1.7, .55], [-1.0, .76]], 0, .012, base, PINTURA); /* barbatana */
+  t.casca([S(-.5, .99, .03, .018, .02, 3, 0), S(-.51, .99, .034, .022, .022, 3, 0), S(-.62, .985, .03, .02, .022, 3, 0)], 10, preto, TINTA, {}); k = t.marca(); t.casca([S(-.52, .995, .055, .02, .018, 3, .085), S(-.53, .995, .058, .023, .02, 3, .085), S(-.6, .993, .054, .02, .018, 3, .085)], 10, viva, TINTA, {}); t.espelha(k); /* câmara de televisão */
+  /* flancos: boca larga em cima, cavados por baixo, a descer para trás até ao fundo */
+  k = t.marca(); const flanco = p => { const c = p[1] < .13; return Object.assign((c ? preto : base).slice(), { m: c ? CARBONO : PINTURA }); };
+  t.casca([S(.52, .55, .2, .052, .05, 5, .5, 0), S(.5, .55, .216, .066, .064, 5, .504, .005), S(.42, .546, .234, .08, .1, 5, .512, .03), S(.26, .535, .25, .092, .19, 4.6, .516, .1), S(.04, .515, .262, .1, .31, 4.2, .506, .19), S(-.3, .475, .265, .106, .385, 4, .486, .19), S(-.7, .408, .25, .106, .33, 3.7, .45, .14), S(-1.1, .33, .21, .1, .255, 3.3, .386, .09), S(-1.45, .262, .155, .09, .19, 3, .3, .05), S(-1.8, .2, .1, .065, .13, 2.6, .2, .02)], 34, flanco, TINTA, { uv: p => [p[0], p[1] + Math.abs(p[2]) * .8] });
+  t.casca([S(.5245, .55, .182, .037, .036, 5, .5), S(.516, .55, .18, .036, .035, 5, .5)], 18, fosco, TECIDO, {}); t.espelha(k);
+  /* fundo: prancha, bordos levantados, lâminas à entrada e as pranchas atrás das rodas da frente */
+  t.bloco(-1.8, .95, .045, .07, -.3, .3, fosco, CARBONO); k = t.marca();
+  t.malha([[1.02, .062, .3, .45], [.7, .055, .3, .72], [.3, .055, .3, .8], [-.9, .055, .3, .8], [-1.24, .055, .3, .74], [-1.36, .06, .3, .56], [-1.62, .065, .28, .55]].map(q => [[q[0], q[1], 0], [q[0], q[1], q[2]], [q[0], q[1], q[3] - .035], [q[0], q[1] + .038, q[3]], [q[0], q[1] + .022, q[3] - .035], [q[0], q[1] + .022, 0]]), preto, CARBONO, { vira: true });
+  for (const [z, h] of [[.36, .2], [.47, .18], [.58, .15]]) t.chapa([[1.0 - (z - .36) * .6, .065, z], [.94 - (z - .36) * .6, h, z + .015], [.62, h - .04, z + .05], [.5, .065, z + .05]], z, .009, fosco, CARBONO);
+  t.folha([[.07, .725, .98, .46], [.2, .735, .97, .45], [.33, .73, .9, .46], [.4, .715, .8, .5]], .012, base, PINTURA); t.espelha(k);
+  /* difusor: um arco largo, com paredes e lâminas, escuro por dentro */
+  const DF = [[-1.62, .06, .52], [-1.8, .085, .525], [-1.98, .145, .53], [-2.16, .225, .535], [-2.34, .315, .54]]; t.malha(DF.map(([x, y, z]) => [-1, -.72, -.4, 0, .4, .72, 1].map(w => [x, y - (Math.abs(w) > .9 ? .03 : 0), w * z])), fosco, CARBONO, { vira: true }); t.malha(DF.map(([x, y, z]) => [-1, -.72, -.4, 0, .4, .72, 1].map(w => [x, y + .02 - (Math.abs(w) > .9 ? .03 : 0), w * z])), preto, CARBONO, {});
+  t.asa([-.54, -.4, 0, .4, .54].map(z => ({ z, x: -2.32, y: .325 - (Math.abs(z) > .5 ? .03 : 0), c: .055, i: .9 })), preto, CARBONO, .16, .06); k = t.marca(); for (const [z, g, y] of [[.538, .014, .12], [.35, .009, .19], [.17, .009, .19]]) t.chapa([[-1.6, .05], [-1.75, .075], [-2.33, .3], [-2.345, .285], [-2.335, y + .02], [-2.3, y], [-1.7, .05]], z, g, z > .5 ? preto : fosco, CARBONO); t.espelha(k);
+  /* suspensão de trás, semieixos e as lâminas das condutas dos travões */
+  k = t.marca(); for (const [a, b, r] of [[[-1.4, .52, .15], [-EIXO + .05, .485, .6], .0135], [[-2.05, .49, .08], [-EIXO - .05, .485, .6], .0135], [[-1.38, .26, .15], [-EIXO + .06, .225, .6], .0145], [[-2.08, .27, .08], [-EIXO - .06, .225, .6], .0145], [[-1.58, .57, .1], [-EIXO, .27, .58], .012]]) t.tubo([a, b], r, preto, CARBONO, 6, 2.6); t.tubo([[-EIXO, .35, .08], [-EIXO, .355, .6]], .03, preto, CARBONO, 8);
+  t.casca([S(-EIXO + .2, .36, .026, .13, .13, 2.6, .57), S(-EIXO + .1, .36, .032, .21, .21, 2.4, .572), S(-EIXO - .12, .36, .032, .21, .21, 2.4, .572), S(-EIXO - .2, .36, .026, .13, .13, 2.6, .57)], 16, preto, CARBONO, {}); for (const y of [.2, .3, .4, .5]) t.asa([.47, .56].map(z => ({ z, x: -EIXO - .08, y: y + (z - .47) * .12, c: .16, i: .3 })), fosco, CARBONO, .08, .1); t.espelha(k);
+
+  /* ---------- Asa de trás: uma lâmina fixa, outra que se abre, os lados curvos, o pescoço de cisne e a de baixo ---------- */
+  k = t.marca(); t.asa([0, .16, .34, .45, .5].map(z => ({ z, x: -2.0 - Math.max(0, z - .34) * .12, y: .772 + (z > .3 ? (z - .3) * .11 : 0), c: .285, i: .15 })), preto, CARBONO, .11, .14); t.asa([0, .2, .42, .47].map(z => ({ z, x: -2.1, y: .425, c: .15, i: .22 })), preto, CARBONO, .1, .12); t.asa([0, .2, .42, .47].map(z => ({ z, x: -2.2, y: .487, c: .11, i: .5 })), base, TINTA, .1, .12);
+  t.folha([[.992, .462, -2.07, -2.39], [.974, .497, -2.01, -2.44], [.91, .516, -1.965, -2.475], [.72, .518, -1.975, -2.48], [.58, .508, -2.03, -2.465], [.44, .486, -2.09, -2.425], [.34, .455, -2.13, -2.39]], .014, base, PINTURA); t.chapa([[-2.478, .64], [-2.478, .92], [-2.462, .92], [-2.462, .64]], .5165, .012, [255, 30, 20], LUZINHA); t.espelha(k);
+  t.chapa([[-2.2, .43], [-2.06, .6], [-1.985, .74], [-1.955, .83], [-1.975, .872], [-2.03, .885], [-2.14, .872], [-2.14, .85], [-2.04, .855], [-2.015, .835], [-2.03, .76], [-2.12, .6], [-2.3, .43]], 0, .022, preto, CARBONO);
+  t.casca([S(-2.06, .885, .012, .012, .012, 2), S(-2.09, .888, .026, .024, .024, 2.2), S(-2.24, .905, .024, .022, .024, 2.2), S(-2.3, .92, .01, .01, .01, 2)], 10, viva, TINTA, {}); /* o motor da asa */
+  const lp = new Peca(); lp.asa([-.475, -.36, -.2, 0, .2, .36, .475].map(z => ({ z, x: -2.255 - ET[0], y: .82 + (Math.abs(z) > .4 ? .01 : 0) - ET[1], c: .21, i: .92 })), viva, TINTA, .1, .1, true);
+  /* escape, válvulas, luz de trás */
+  t.tubo([[-2.14, .535, 0], [-2.34, .55, 0]], .052, cinza, METAL, 14); t.tubo([[-2.335, .55, 0], [-2.31, .55, 0]], .043, fosco, TECIDO, 12); k = t.marca(); t.tubo([[-2.14, .56, .07], [-2.31, .575, .078]], .017, cinza, METAL, 8); t.espelha(k); t.casca([S(-2.4, .37, .052, .055, .062, 3), S(-2.49, .365, .046, .075, .08, 4), S(-2.5, .365, .042, .07, .076, 4)], 14, preto, CARBONO, {}); t.bloco(-2.508, -2.5, .3, .425, -.03, .03, [255, 30, 20], LUZINHA);
+  return { frente: f.geo(), tras: t.geo(), pilar: pil.geo(), abreF: ab.geo(), abreT: lp.geo() };
 }
 /* O piloto: só o capacete e os ombros */
 function piloto(tinta) {
@@ -108,7 +135,7 @@ function piloto(tinta) {
 }
 /* Uma roda, com o lado de fora em +z */
 function roda(larg, tinta) {
-  const g = new Peca(), R = RODA, h = larg / 2, b = [16, 16, 18], f = [230, 190, 40], P = [[.06, -h * .7, fosco, METAL], [.2, -h * .75, fosco, METAL], [.225, -h * .96, b, BORRACHA], [.3, -h, b, BORRACHA], [.345, -h * .93, b, BORRACHA], [R - .003, -h * .76, b, BORRACHA], [R, -h * .4, b, BORRACHA], [R, h * .4, b, BORRACHA], [R - .003, h * .76, b, BORRACHA], [.345, h * .93, b, BORRACHA], [.322, h * .985, b, BORRACHA], [.318, h * .99, f, BORRACHA], [.3, h, f, BORRACHA], [.296, h, b, BORRACHA], [.236, h * .97, b, BORRACHA], [.232, h * .93, [170, 172, 176], METAL], [.224, h * .9, [170, 172, 176], METAL], [.22, h * .8, tinta.base, JANTE], [.05, h * .72, tinta.base, JANTE], [.045, h * .8, tinta.viva, METAL], [0, h * .8, tinta.viva, METAL]];
+  const g = new Peca(), R = RODA, h = larg / 2, b = [36, 36, 38], f = [244, 176, 24], P = [[.06, -h * .7, fosco, METAL], [.2, -h * .75, fosco, METAL], [.225, -h * .96, b, BORRACHA], [.3, -h, b, BORRACHA], [.345, -h * .93, b, BORRACHA], [R - .003, -h * .76, b, BORRACHA], [R, -h * .4, b, BORRACHA], [R, h * .4, b, BORRACHA], [R - .003, h * .76, b, BORRACHA], [.345, h * .93, b, BORRACHA], [.322, h * .985, b, BORRACHA], [.318, h * .99, f, BORRACHA], [.3, h, f, BORRACHA], [.296, h, b, BORRACHA], [.236, h * .97, b, BORRACHA], [.232, h * .93, [120, 122, 128], METAL], [.224, h * .9, [120, 122, 128], METAL], [.22, h * .8, tinta.base, JANTE], [.05, h * .72, tinta.base, JANTE], [.045, h * .8, tinta.viva, METAL], [0, h * .8, tinta.viva, METAL]];
   return g.torno(P, 30).geo();
 }
 /* O volante com as luvas; o ecrã usa a textura do painel (uv 0 a 1) */
@@ -121,12 +148,16 @@ function volante(tinta) {
   return g.geo();
 }
 /* Um braço, da mão (origem) ao cotovelo (x = −1): estica-se entre os dois a cada quadro */
-const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : tinta.base, TECIDO, {}).geo();
+const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.1275, .0385], [-.1285, .0385], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : p[0] > -.128 ? tinta.clara : [15, 28, 70], TECIDO, {}).geo();
 
 /* ---------- O material ---------- */
 let letras = null;
-function letra() { /* o nome da casa, na asa de trás */
-  if (letras) return letras; const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 512; c.height = 96; x.fillStyle = "rgb(240,178,40)"; x.fillRect(0, 0, 512, 96); x.fillStyle = "#101B36"; x.textAlign = "center"; x.textBaseline = "middle"; let t = 62; x.font = t + "px Cartaz, Georgia, serif"; while (x.measureText("SALA DE ESPERA").width > 440 && t > 20) x.font = --t + "px Cartaz, Georgia, serif"; x.fillText("SALA DE ESPERA", 256, 52);
+/* As letras e a senha da pintura, em três máscaras: vermelho a tinta, verde o papel da senha, azul os dois riscos. A senha é a do logótipo. */
+function letra() {
+  if (letras) return letras; const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 1024; c.height = 512; x.fillStyle = "#000"; x.fillRect(0, 0, 1024, 512); x.textAlign = "center"; x.textBaseline = "alphabetic";
+  const escreve = (txt, cx, y, larg, tipo, estica, cor) => { x.save(); x.fillStyle = cor; let t = 170; x.font = tipo.replace("$", t); t = t * larg / estica / x.measureText(txt).width; x.font = tipo.replace("$", t.toFixed(1)); x.translate(cx, y); x.scale(estica, 1); x.fillText(txt, 0, 0); x.restore(); };
+  escreve("Sala de Espera", 512, 114, 980, "$px Cartaz, Georgia, serif", 1, "#f00"); escreve("SALA DE ESPERA", 512, 272, 920, "$px Cartaz, Georgia, serif", 1.02, "#f00"); escreve("BARLAVENTO", 640, 410, 480, "800 $px Jost, sans-serif", 1, "#f00"); escreve("BÓLIDE", 560, 492, 300, "$px Cartaz, Georgia, serif", 1, "#f00");
+  x.save(); x.translate(100, 426); x.scale(2.32, 2.32); x.translate(-50, -50); let d = "M26 16.5"; const p = "h1.5a2.5 2.5 0 0 0 5 0h1.5", q = "h-1.5a2.5 2.5 0 0 0 -5 0h-1.5"; for (let j = 0; j < 6; j++) d += p; d += "v67"; for (let j = 0; j < 6; j++) d += q; x.fillStyle = "#0f0"; x.fill(new Path2D(d + "z")); x.strokeStyle = "#0ff"; x.lineWidth = 2.8; x.stroke(new Path2D("M32 26.5H68M32 73.5H68")); x.fillStyle = "#ff0"; x.font = "52px Cartaz, Georgia, serif"; x.fillText("1", 50, 68); x.restore();
   letras = new T.CanvasTexture(c); letras.minFilter = T.LinearMipmapLinearFilter; letras.anisotropy = 4; return letras;
 }
 const linear = c => new T.Vector3(...c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }));
@@ -138,19 +169,39 @@ export function materialCarro(tex, tinta = PINTURAS.casa) {
     fragmentShader: LUZ + /* glsl */`uniform sampler2D uDecal, uLetra; uniform vec3 uBase, uClara, uViva; uniform float uGira, uTrava, uLuzes, uAltura, uAlfa; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
       float azul(vec2 p) { /* azulejo: flor de quatro pétalas, cantos e a junta */
         vec2 f = fract(p) - .5, a = abs(f); float r = length(f), t = atan(f.y, f.x), w = fwidth(p.x) + fwidth(p.y) + 1e-3, pet = .3 + .12 * cos(t * 4.), l = smoothstep(w, -w, abs(r - pet) - .028); l = max(l, smoothstep(w, -w, r - .085)); vec2 k = .5 - a; float c = length(k); l = max(l, smoothstep(w, -w, abs(c - .2) - .026)); l = max(l, smoothstep(w, -w, c - .08)); return mix(l, .32, smoothstep(.25, .7, w)); }
-      float ate(float x, float a) { return clamp((x - a) / (fwidth(x) + 1e-4) + .5, 0., 1.); } /* 0 antes de a, 1 depois, com a beira de um píxel */
-      vec3 pintura(vec3 p) { /* a pintura do carro, por zonas: bico amarelo, riscas em seta, flancos de azulejo com o lábio branco */
-        vec3 c = uBase; float l = abs(p.z), o = p.x - l * 1.6;
-        if (p.x > .9) { c = mix(c, uViva, ate(o, 1.3)); c = mix(c, uClara, ate(o, 1.39)); c = mix(c, uBase, ate(o, 1.84)); return mix(c, uViva, ate(p.x, 2.44)); }
-        if (p.x < -.4) { float d = p.x + p.y * .55; vec3 a = mix(uBase, vec3(.78, .8, .84), azul(vU * 5.2) * .92); c = mix(a, uClara, ate(d, -.36)); c = mix(c, uViva, ate(d, -.3)); return mix(c, uBase, ate(-p.y, -.58) * ate(p.x, -.62)); }
+      float uSelo; float ate(float x, float a) { return clamp((x - a) / (fwidth(x) + 1e-4) + .5, 0., 1.); } /* 0 antes de a, 1 depois, com a beira de um píxel */
+      float faixa2(float x, float a, float b) { return ate(x, a) * (1. - ate(x, b)); }
+      vec3 selo(vec3 c, vec3 p, vec2 q, vec4 r, vec3 tinta) { /* q: 0 a 1 dentro do selo; r: onde está na folha, em píxeis */
+        vec2 u = vec2(r.x + q.x * r.z, 512. - r.y - q.y * r.w) / vec2(1024., 512.); float n = log2(max(length(dFdx(p)), length(dFdy(p))) * r.w / max(.02, uSelo) + 1e-3);
+        vec3 m = textureLod(uLetra, u, max(n - .4, 0.)).rgb * step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.); c = mix(c, vec3(.96, .93, .84), m.g); c = mix(c, vec3(.54, .06, .026), m.b); return mix(c, tinta, m.r);
+      }
+      vec3 pintura(vec3 p) { /* a pintura da equipa: azul de azulejo, setas creme e amarelas, a senha n.º 1 e o nome nos flancos */
+        float l = abs(p.z), sd = p.z < 0. ? -1. : 1.; vec3 c = uBase, creme = uClara, tinta = vec3(.006, .011, .04);
+        if (l > .9 && p.x > 1.9) { /* lados da asa da frente */ float d = p.y - .13 - (2.6 - p.x) * .22; c = mix(uBase, creme, ate(d, .0)); return mix(c, uViva, ate(d, .018)); }
+        if (l > .43 && p.x < -1.93) { /* lados da asa de trás */ float d = p.x * .5 + p.y; c = mix(vec3(.012), creme, ate(d, -.62)); c = mix(c, uBase, ate(d, -.6)); uSelo = .3; vec2 q = vec2((p.x + 2.22) * sd, p.y - .76); return selo(c, p, vec2(q.x / .33 + .5, .5 - q.y / .3), vec4(0., 326., 200., 182.), tinta); }
+        if (l > .69 && p.x > .4 && p.y < .45) return mix(uBase, uViva, ate(p.y, .325)); /* pranchas */
+        if (p.x > .56) { /* bico: ponta amarela em seta, risca creme ao longo do chassis e a senha em cima */
+          float o = p.x + l * 1.15; float h = p.y - mix(.545, .3, clamp((p.x - .8) / 1.6, 0., 1.)); c = mix(c, creme, faixa2(h, -.016, .016) * ate(-p.x, -2.42)); c = mix(c, creme, ate(o, 2.56)); c = mix(c, uViva, ate(o, 2.62));
+          uSelo = .27; vec2 q = vec2(-p.z, p.x - 2.13); return p.x > 1.95 && p.x < 2.32 ? selo(c, p, vec2(q.x / .297 + .5, .5 + q.y / .27), vec4(0., 326., 200., 182.), tinta) : c;
+        }
+        float o = p.x + 2.1 * (l - .25), tr = ate(-o, .27); vec3 fundo = mix(uBase * .5, uBase * 1.45 + .012, azul(vU * 5.2) * .8); /* atrás das setas, azulejo azul sobre azul */
+        if (l < .3 && p.x < -.38) tr = 1.;
+        c = mix(c, fundo, tr); if (l > .24) { c = mix(c, creme, faixa2(o, -.17, 0.)); c = mix(c, uViva, faixa2(o, -.27, -.2)); }
+        if (l > .3) { /* flancos: o nome, e em baixo o risco vermelho antes do carbono */
+          float b = p.y - .2 - max(0., p.x + .1) * .32; c = mix(c, vec3(.54, .06, .026), ate(-b, -.022)); c = mix(c, vec3(.012), ate(-b, 0.)); uSelo = .165; float x = p.x + .33; vec2 q = vec2(x * sd, p.y - .462 - x * .125);
+          return l > .5 ? selo(c, p, vec2(q.x / 1.0 + .5, .5 - q.y / .165), vec4(0., 0., 1024., 160.), creme) : c;
+        }
+        if (p.x < -.38) { /* tampa do motor: tomada de ar amarela, senha grande e a ponta da barbatana */
+          float d = p.x - p.y * .5; c = mix(c, creme, ate(d, -1.08)); c = mix(c, uViva, ate(d, -1.045)); c = mix(c, creme, ate(-p.x - p.y * .55, 1.27)); c = mix(c, uViva, ate(-p.x - p.y * .55, 1.3));
+          uSelo = .33; vec2 q = vec2((p.x + 1.2) * sd, p.y - .7); return selo(c, p, vec2(q.x / .363 + .5, .5 - q.y / .33), vec4(0., 326., 200., 182.), tinta);
+        }
         return c;
       }
       void main() {
         int m = int(vM + .5); vec3 c = clara(vC), N = normalize(vN), V = normalize(vP - cameraPosition), e = vec3(0.); float bri = .9, dur = 300., f0 = .045, esp = 1.;
-        if (m == ${PINTURA}) c = pintura(vL);
-        else if (m == ${FLANCO}) c = mix(mix(mix(uBase, vec3(.78, .8, .84), azul(vU * 5.2) * .92), uViva, ate(vL.x, .2)), uClara, ate(vL.x, .235));
+        if (m == ${PINTURA} || m == ${FLANCO}) c = pintura(vL);
         else if (m == ${AZULEJO}) c = mix(c, vec3(.78, .8, .84), azul(vU * 5.2) * .9);
-        else if (m == ${LETRA}) { c = clara(texture2D(uLetra, vU).rgb); e = c * .22; }
+        else if (m == ${LETRA}) { c = mix(uViva, vec3(.006, .011, .04), texture2D(uLetra, vec2(vU.x, (187. + vU.y * 160.) / 512.)).r); e = c * .3; }
         else if (m == ${CARBONO}) { bri = .35; dur = 60.; vec2 q = vU * 90.; c *= .8 + .4 * step(.5, fract((floor(q.x) + floor(q.y)) * .5)) * (1. - smoothstep(.2, .7, fwidth(q.x))); }
         else if (m == ${BORRACHA}) { bri = .12; dur = 9.; esp = .25; c *= .8 + .5 * texture2D(uRuido, vL.xy * 1.4).r; }
         else if (m == ${METAL}) { f0 = .5; dur = 70.; }
@@ -158,7 +209,7 @@ export function materialCarro(tex, tinta = PINTURAS.casa) {
         else if (m == ${TECIDO}) { bri = 0.; esp = 0.; c *= .82 + .36 * texture2D(uRuido, vU * 6.).r; }
         else if (m == ${LUZINHA}) { e = vec3(1., .05, .03) * (.12 + 3. * uLuzes); c *= .3; }
         else if (m == ${DECALQUE}) { e = clara(texture2D(uDecal, vU).rgb) * 1.5; c = vec3(.01); bri = .25; }
-        else if (m == ${JANTE}) { float a = atan(vU.y, vU.x), r = length(vU), raio = smoothstep(-.15, .15, cos(a * 7.) - .2), q = mix(raio, .55, uGira); c = mix(vec3(.02), mix(c, vec3(.8, .8, .78), step(.185, r)), max(q, step(.185, r))); e = vec3(1.6, .34, .04) * uTrava * (1. - q) * smoothstep(.2, .12, r); f0 = .2; }
+        else if (m == ${JANTE}) { float a = atan(vU.y, vU.x), r = length(vU), raio = smoothstep(-.15, .15, cos(a * 7.) - .2), q = mix(raio, .55, uGira); c = mix(vec3(.012), c * .42, q); c = mix(c, uClara, faixa2(r, .186, .2)); c = mix(c, uViva, faixa2(r, .172, .18)); e = vec3(1.6, .34, .04) * uTrava * (1. - q) * smoothstep(.2, .12, r); f0 = .2; }
         float so = 1. - vS, dif = max(dot(N, uSol), 0.) * so, y = clamp((vP.y - uAltura) * 1.6 + .25, .3, 1.); vec3 a = mix(uSolo * .55, uCeu, N.y * .5 + .5) * y; vec3 o = c * (uCorSol * dif + a) + e, R = reflect(V, N); float fr = f0 + (1. - f0) * pow(1. - max(dot(-V, N), 0.), 5.);
         vec3 amb = mix(vec3(.1, .1, .105) * (uCorSol * .5 * so + uCeu * .6), ceu(normalize(vec3(R.x, max(R.y, .02), R.z))), smoothstep(-.06, .1, R.y)); o += (amb * fr * bri * y + uCorSol * pow(max(dot(R, uSol), 0.), dur) * so * bri * (dur > 200. ? 1.6 : .4)) * esp;
         gl_FragColor = vec4(fim(neblina(o, vP)), uAlfa);
@@ -177,7 +228,7 @@ let formas = null;
 const tudo = () => formas || (formas = Object.assign(corpo(PINTURAS.casa), { piloto: piloto(PINTURAS.casa), rf: roda(.3, PINTURAS.casa), rt: roda(.4, PINTURAS.casa), volante: volante(PINTURAS.casa), braco: braco(PINTURAS.casa) }));
 export function carro(o = {}) {
   const F = tudo(), g = new T.Group(), corpoG = new T.Group(), mat = o.fantasma ? materialFantasma(o.fantasma) : materialCarro(o.painel), matR = o.fantasma ? mat : materialCarro(null); g.add(corpoG);
-  const frente = new T.Mesh(F.frente, mat), tras = new T.Mesh(F.tras, mat), pil = new T.Mesh(F.piloto, mat), pilar = new T.Mesh(F.pilar, mat); corpoG.add(frente, tras, pil, pilar); let vol = null, matP = null; const bracos = [];
+  const frente = new T.Mesh(F.frente, mat), tras = new T.Mesh(F.tras, mat), pil = new T.Mesh(F.piloto, mat), pilar = new T.Mesh(F.pilar, mat), abreF = new T.Mesh(F.abreF, mat), abreT = new T.Mesh(F.abreT, mat); abreF.position.set(EF[0], EF[1], 0); abreT.position.set(ET[0], ET[1], 0); corpoG.add(frente, tras, pil, pilar, abreF, abreT); let vol = null, matP = null; const bracos = [];
   if (!o.fantasma) { vol = new T.Group(); vol.v = new T.Mesh(F.volante, mat); vol.add(vol.v); vol.position.set(.335, .63, 0); vol.rotation.z = -.34; corpoG.add(vol); for (const s of [-1, 1]) { const m = new T.Mesh(F.braco, mat); m.lado = s; corpoG.add(m); bracos.push(m); } matP = materialCarro(o.painel); matP.transparent = true; matP.uniforms.uAlfa.value = .38; }
   const rodas = [[EIXO, .83, 0, F.rf], [EIXO, -.83, 1, F.rf], [-EIXO, .79, 0, F.rt], [-EIXO, -.79, 1, F.rt]].map(([x, z, e, geo], j) => { const eixo = new T.Group(), r = new T.Mesh(geo, matR); eixo.position.set(x, RODA, z); if (e) eixo.rotation.y = Math.PI; eixo.add(r); g.add(eixo); return { eixo, r, frente: j < 2, sinal: e ? 1 : -1, base: e ? Math.PI : 0 }; });
   let ang = 0; const mao = new T.Vector3(), dir = new T.Vector3(), eixoX = new T.Vector3(-1, 0, 0), cz = Math.cos(-.34), sz = Math.sin(-.34);
@@ -188,5 +239,7 @@ export function carro(o = {}) {
   if (!o.fantasma) { vira(0); cabina(false); }
   return { g, corpo: corpoG, frente, tras, piloto: pil, rodas, mat, matR, vira, cabina,
     /* roda: metros andados; rodasA: ângulo das rodas da frente (direita positiva); adorna: rolar e mergulhar */
+    /* abre: 0 asas fechadas, 1 abertas (as lâminas deitam-se ao vento e deixam passar o ar) */
+    asas(abre) { abreT.rotation.z = .84 * abre; abreF.rotation.z = .34 * abre; },
     move(metros, rodasA, rola, mergulha, v, trava) { ang = (ang + metros / RODA) % (Math.PI * 2); for (const q of rodas) { q.r.rotation.z = ang * q.sinal; if (q.frente) q.eixo.rotation.y = q.base - rodasA; } corpoG.rotation.x = rola; corpoG.rotation.z = mergulha; if (!o.fantasma) { matR.uniforms.uGira.value = Math.min(1, v / 26); matR.uniforms.uTrava.value += ((trava > .3 && v > 14 ? 1 : 0) - matR.uniforms.uTrava.value) * .06; } } };
 }

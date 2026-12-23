@@ -12,10 +12,11 @@
     const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir o circuito…"); board.appendChild(espera);
     try {
       const [mod] = await Promise.all([import("../bolide/jogo.js"), estilo()]); if (eu !== vez) return;
-      const j = await mod.abre(board, { ID, MODO, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (j && eu !== vez) j.fecha(); else jogo = j;
+      const j = await mod.abre(board, { ID, MODO, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
     } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Bólide pela primeira vez." : "Não foi possível abrir o Bólide. Volta ao menu e tenta outra vez."; }
   }
-  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; }
+  /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */
+  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; document.documentElement.classList.remove("bo-cheio", "bo-corre"); }
 
   Sala.registerGame({
     id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: [{ id: MODO, label: "Circuito do Barlavento" }], lastDiff: () => MODO,
@@ -24,8 +25,9 @@
     art: '<svg viewBox="0 0 36 36"><path d="M2 20h9v-4h5l5-3h4l3 4 6 1 2 5H2z" fill="var(--blue)"/><circle cx="10" cy="23" r="4" fill="var(--ink)"/><circle cx="28" cy="23" r="4" fill="var(--ink)"/></svg>',
     meta() { const m = store.get(ID, {}); return [{ text: m.melhor ? "Melhor volta: " + tempo(m.melhor.ms) : "Uma volta, cerca de 1 min e meio" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
     help: () => "<h4>Objetivo</h4><p>Dar a volta mais rápida ao Circuito do Barlavento. A primeira passagem pela meta é lançada; a partir daí o relógio não para, volta atrás de volta.</p>" +
-      "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, o travão e o acelerador à direita. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel (aí, a metade esquerda do ecrã trava e a direita acelera), trocar os lados ou deixar o carro acelerar e travar por ti.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. R para recomeçar, C para mudar de câmara e P para a pausa. Também aceita um comando de jogos.</p>" +
+      "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, o travão e o acelerador à direita. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel (aí, a metade esquerda do ecrã trava e a direita acelera), trocar os lados, deixar o carro acelerar e travar por ti, ou baixar o som do motor.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. R para recomeçar, C para mudar de câmara e P para a pausa. Também aceita um comando de jogos.</p>" +
       "<h4>A linha na pista</h4><p>Verde é para acelerar; amarela e vermelha, para travar. A relva e a gravilha seguram o carro: sair da pista custa tempo, mas não anula a volta.</p>" +
+      "<h4>As asas</h4><p>Nas duas retas em que o circuito a sério o permite, as asas abrem sozinhas e acende-se a luz <b>DRS</b>. Fecham mal travas. É só para ver: não tens de carregar em nada, nem ganhas tempo com isso.</p>" +
       "<h4>Quem perseguir</h4><p>Escolhe um piloto da casa e o carro fantasma dele parte contigo. O número ao alto diz quanto levas de avanço (verde) ou de atraso (vermelho). Bater o Jorge Russo vale bronze, o Carlos do Clero prata, o Luís Hamiltão ouro e o Valter Botas um azulejo.</p>" +
       "<h4>De onde vem a pista</h4><p>O traçado é © dos <b>contribuidores do OpenStreetMap</b> (licença ODbL) e foi adaptado; o relevo vem do Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido ao abrigo do COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados) e a cobertura do solo do ESA WorldCover 2021 (CC BY 4.0). Nada disto tem a aprovação dessas entidades. Os avisos completos estão em <a href=\"licencas/circuito.txt\" target=\"_blank\" rel=\"noopener\">licencas/circuito.txt</a>.</p>",
     mount, unmount, save() { if (jogo) jogo.pausa(); }, jogo: () => jogo

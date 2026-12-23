@@ -5,7 +5,7 @@ import * as T from "../vendor/three.js";
 const cor = (r, g, b) => new T.Vector3(r, g, b);
 /* sol: altura e direção em graus (0 = este, 90 = sul). Cores em luz linear. */
 export const HORAS = {
-  dia: { sol: [41, 158], corSol: cor(2.5, 2.3, 1.95), ceu: cor(.42, .6, .92), solo: cor(.3, .265, .2), zenite: cor(.06, .2, .58), meio: cor(.2, .43, .86), horizonte: cor(.66, .8, .95), halo: cor(1, .86, .62), nuvem: .6, neblina: 1 },
+  dia: { sol: [38, 158], corSol: cor(3.5, 2.95, 2.1), ceu: cor(.42, .53, .76), solo: cor(.34, .27, .18), zenite: cor(.025, .15, .62), meio: cor(.12, .4, 1.0), horizonte: cor(.72, .93, 1.12), halo: cor(1.1, .86, .5), nuvem: .55, neblina: .9 },
   fim: { sol: [13, 196], corSol: cor(2.9, 1.62, .74), ceu: cor(.38, .43, .68), solo: cor(.27, .2, .155), zenite: cor(.06, .135, .4), meio: cor(.33, .39, .62), horizonte: cor(1.05, .64, .38), halo: cor(1.7, .82, .34), nuvem: .85, neblina: 1.2 }
 };
 export const horaDe = h => h >= 8 && h < 18 ? "dia" : "fim";
@@ -48,9 +48,9 @@ vec3 neblina(vec3 c, vec3 p) {
   vec3 v = p - cameraPosition; float l = length(v); v /= l; float f = 1. - exp(-pow(l * .000165 * uNeblina, 1.12));
   vec3 h = normalize(vec3(v.x, .035, v.z)); return mix(c, ceu(h) * .92, f);
 }
-vec3 fim(vec3 c) { /* curva suave nas luzes altas e passagem para sRGB */
-  c = c * (1. + c * .1) / (1. + c * .62) * 1.04; c = max(c, 0.);
-  float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12);
+vec3 fim(vec3 c) { /* a cor final: contraste de película (escuros fundos, claros que não queimam), sombras frias, luz quente, e passagem para sRGB */
+  c = max(c * .72, 0.); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
+  float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.2), 0.) * mix(vec3(.98, 1., 1.05), vec3(1.035, 1., .95), smoothstep(.03, .6, l));
   return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
 vec3 clara(vec3 c) { return c * c * (c * .305306011 + .682171111) + c * .012522878; } /* sRGB para linear */
@@ -60,14 +60,14 @@ export const SOMBRA = /* glsl */`
 uniform sampler2D uSombra; uniform vec4 uSombraT, uCarro; uniform float uCarroY;
 float caixa(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 float sombraGrande(vec2 p) { vec2 u = (p - uSombraT.xy) * uSombraT.zw; return u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ? 0. : texture2D(uSombra, u).r; }
-float sombraCarro(vec3 p) {
-  vec2 q = p.xz - uCarro.xy; if (dot(q, q) > 60. || abs(p.y - uCarroY) > 3.) return 0.;
+vec2 sombraCarro(vec3 p) { /* x: o sol que o carro tapa; y: a luz do céu que não chega ao chão, por baixo dele e à volta de cada pneu */
+  vec2 q = p.xz - uCarro.xy; if (dot(q, q) > 60. || abs(p.y - uCarroY) > 3.) return vec2(0.);
   vec2 k = uSol.xz / max(uSol.y, .22), a = q + k * .3; a = vec2(dot(a, uCarro.zw), dot(a, vec2(-uCarro.w, uCarro.z))); vec2 b = q + k * .75; b = vec2(dot(b, uCarro.zw), dot(b, vec2(-uCarro.w, uCarro.z)));
   float s = min(caixa(a - vec2(.1, 0.), vec2(2.5, .34), .25), caixa(a + vec2(.65, 0.), vec2(1.15, .78), .3)); s = min(s, caixa(a - vec2(2.42, 0.), vec2(.34, .96), .15));
   vec2 w = vec2(a.x, abs(a.y)); s = min(s, min(caixa(w - vec2(1.72, .83), vec2(.38, .17), .1), caixa(w - vec2(-1.72, .8), vec2(.38, .21), .1)));
   float d = 1. - smoothstep(-.16, .2, s); d = max(d, (1. - smoothstep(-.12, .3, caixa(b + vec2(2.25, 0.), vec2(.24, .5), .1))) * .85);
-  vec2 c = vec2(dot(q, uCarro.zw), dot(q, vec2(-uCarro.w, uCarro.z))); float junto = 1. - smoothstep(-.35, .35, caixa(c + vec2(.2, 0.), vec2(2.4, .75), .4)); /* por baixo do carro nunca entra luz */
-  return max(d * .92, junto * .8);
+  vec2 c = vec2(dot(q, uCarro.zw), dot(q, vec2(-uCarro.w, uCarro.z))); w = vec2(c.x, abs(c.y)); float junto = 1. - smoothstep(-.35, .35, caixa(c + vec2(.25, 0.), vec2(2.35, .75), .4)), pneu = 1. - smoothstep(-.08, .3, min(caixa(w - vec2(1.72, .83), vec2(.2, .16), .1), caixa(w - vec2(-1.72, .8), vec2(.22, .2), .1)));
+  return vec2(max(d * .92, max(junto, pneu) * .8), max(junto * .7, pneu));
 }
 `;
 
