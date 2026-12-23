@@ -10,7 +10,7 @@ const PORTA = 8797, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSy
 const W = path.resolve("node_modules/wrangler/bin/wrangler.js"), env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 let proc, A;
 before(async () => {
-  fs.mkdirSync(site); for (const f of ["_headers", "index.html", "privacidade.html", "sw.js", "manifest.webmanifest", "css", "js", "img", "fonts", "icon-192.png"]) fs.cpSync(f, path.join(site, f), { recursive: true });
+  fs.mkdirSync(site); for (const f of ["_headers", "index.html", "privacidade.html", "sw.js", "manifest.webmanifest", "css", "js", "img", "fonts", "icone-senha-192.png"]) fs.cpSync(f, path.join(site, f), { recursive: true });
   /* Numa cópia à parte: dois wrangler na mesma pasta (o outro é o de api.teste.mjs) estragam os temporários um do outro. */
   for (const f of ["wrangler.toml", "functions", "server", "js"]) fs.cpSync(f, path.join(dir, f), { recursive: true });
   /* As tabelas dos amigos não se criam aqui de propósito: o servidor tem de as criar sozinho. */
