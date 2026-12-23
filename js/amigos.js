@@ -12,7 +12,7 @@
     minas: ["beginner", "easy", "medium", "hard", "extreme"], soli: ["d3"], dobra: ["s3", "s4", "s5"]
   };
   const PADRAO = { sudoku: "easy", palavras: "livre", cobra: "normal", minas: "easy", soli: "d3", dobra: "s4" };
-  const DIA = ["palavras", "sudoku", "minas", "soli"], MAX_ESCOLHA = 10;
+  const DIA = ["concelho", "palavras", "sudoku", "minas", "soli"], MAX_ESCOLHA = 10;
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   /* ---------- Estado ---------- */
@@ -117,11 +117,11 @@
   }
   const lista = (box, titulo, itens, id) => { if (!itens.length) return; box.appendChild(el("h4", { class: "am-h", id: id || false }, esc(titulo))); const u = el("ul", { class: "am-l" }); u.append(...itens); box.appendChild(u); };
   const placar = a => !(a.v + a.d + a.e) ? "Ainda sem duelos" : (a.v > a.d ? "Ganhas " + a.v + " a " + a.d : a.v < a.d ? "Perdes " + a.v + " a " + a.d : a.v ? "Empatados a " + a.v : "") + (a.e ? (a.v + a.d ? " · " : "") + plural(a.e, "empate", "empates") : "");
-  /* Desafio do dia de alguém, em quatro sinais: por jogar, feito, ganho. */
+  /* Desafio do dia de alguém, em cinco sinais: por jogar, feito, ganho. */
   function dia4(h) {
     const n = DIA.filter(g => h[g]).length;
     if (!n) return "";
-    return '<span class="am-dia" role="img" aria-label="Desafio do dia: ' + n + ' de 4 jogos feitos">Hoje' + DIA.map(g => '<i class="' + (!h[g] ? "" : h[g].ganhou ? "ganho" : "feito") + '"></i>').join("") + "</span>";
+    return '<span class="am-dia" role="img" aria-label="Desafio do dia: ' + n + ' de ' + DIA.length + ' jogos feitos">Hoje' + DIA.map(g => '<i class="' + (!h[g] ? "" : h[g].ganhou ? "ganho" : "feito") + '"></i>').join("") + "</span>";
   }
   async function faz(b, caminho, corpo, depois) {
     if (b.disabled) return; b.disabled = true;

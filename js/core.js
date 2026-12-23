@@ -246,7 +246,7 @@
   const today = () => ymd(new Date());
   const daily = {
     today,
-    GAMES: ["palavras", "sudoku", "minas", "soli"],
+    GAMES: ["concelho", "palavras", "sudoku", "minas", "soli"],
     label: ds => ds.split("-").reverse().join("/"),
     long(ds) { const [y, m, d] = (ds || today()).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" }); },
     rng: (game, ds) => rng("sala-de-espera:" + game + ":" + (ds || today())),

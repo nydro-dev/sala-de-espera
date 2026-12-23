@@ -46,13 +46,14 @@
 .daily.por-tirar .btn{flex:none;min-height:50px}
 .daily-games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;border-top:2px dashed #c4bb9e;padding-top:4px}
 .dg{display:flex;align-items:center;gap:11px;padding:9px 0;border:0;background:none;color:inherit;text-align:left;min-width:0}
-.dg:nth-child(-n+2){border-bottom:1px solid var(--line)}
+.dg:nth-child(-n+4){border-bottom:1px solid var(--line)}
 .dg .art{width:46px;height:46px;flex:none;overflow:hidden;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .dg .art svg{width:100%;height:100%;display:block}
 .dg-txt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
 .dg b{font-size:1.05rem;font-weight:600;line-height:1.1}
 .dg .chip{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (min-width:600px){.daily{padding:24px 26px 22px}.daily-games{grid-template-columns:repeat(4,minmax(0,1fr))}.dg:nth-child(-n+2){border-bottom:0}}
+@media (min-width:600px){.daily{padding:24px 26px 22px}.daily-games{grid-template-columns:repeat(3,minmax(0,1fr))}.dg:nth-child(n){border-bottom:0}}
+@media (min-width:1000px){.daily-games{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 /* Amigos e Duelo recebido: dois postais encostados ao talão. */
 .mn-duelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

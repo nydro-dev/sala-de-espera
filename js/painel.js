@@ -1,11 +1,12 @@
 /* Sala de Espera — painel de azulejos (Fase A).
    Cada dia tem um azulejo próprio, desenhado a partir da data. Cada jogo do desafio do dia pinta uma parte:
-   Palavras o centro, Solitário as folhas, Sudoku as margens e Minas os cantos. Vitória leva ocre.
+   Palavras o centro, Solitário as folhas, Sudoku as margens, Minas os cantos e Concelhos o anel. Vitória leva ocre.
    Os azulejos do mesmo mês partilham motivos, para o painel ligar como uma parede a sério. */
 (function () {
   "use strict";
   const { store, daily, rng, el, esc, gameById, modal, ui } = Sala;
   const PARTES = ["minas", "sudoku", "soli", "palavras"]; /* ordem de pintura */
+  const TODAS = ["concelho", ...PARTES], ANEL = SalaLogica.concelho.INICIO; /* os Concelhos entraram nesse dia: antes, bastavam quatro para o azulejo ficar completo */
   const AZUL = "#1E4FA3", CLARO = "#8DADE0", AGUADA = "#CBDCF5", OCRE = "#E0A526", VIDRADO = "#FBFCFE";
   const p2 = n => String(n).padStart(2, "0");
   const data = (a, m, d) => a + "-" + p2(m) + "-" + p2(d);
@@ -14,7 +15,7 @@
   let D = null;
   const dados = () => D || (D = store.get("painel", {}));
   function marca(ds, jogo, ganhou) {
-    if (!/^\d{4}-\d\d-\d\d$/.test(ds || "") || !PARTES.includes(jogo)) return false;
+    if (!/^\d{4}-\d\d-\d\d$/.test(ds || "") || !TODAS.includes(jogo)) return false;
     const x = dados()[ds] || (dados()[ds] = {}), v = ganhou ? 2 : 1;
     if ((x[jogo] || 0) >= v) return false;
     x[jogo] = v; return true;
@@ -38,7 +39,8 @@
   const guardar = daily.save;
   daily.save = (g, r) => { guardar(g, r); if (r && marca(r.date, g, r.won)) store.set("painel", D); };
   const dia = ds => dados()[ds] || null;
-  const partes = ds => { const x = dia(ds); return x ? PARTES.filter(g => x[g]).length : 0; };
+  const partes = ds => { const x = dia(ds); return x ? TODAS.filter(g => x[g]).length : 0; };
+  const completo = ds => { const x = dia(ds); return !!x && (ds < ANEL ? PARTES : TODAS).every(g => x[g]); };
 
   /* ---------- Motivos ----------
      Tudo num azulejo de 100 × 100, com o centro em 0,0. Cada motivo desenha um quarto e repete-se quatro vezes. */
@@ -46,6 +48,8 @@
   const cheio = (x, c, f) => { x.beginPath(); f(); x.fillStyle = c; x.fill(); };
   const traco = (x, c, w, f) => { x.beginPath(); f(); x.strokeStyle = c; x.lineWidth = w; x.stroke(); };
   const folha = (x, a, b, w) => { x.moveTo(a, 0); x.quadraticCurveTo((a + b) / 2, -w, b, 0); x.quadraticCurveTo((a + b) / 2, w, a, 0); };
+  /* O anel passa por baixo dos outros motivos, à volta do centro. */
+  const anel = (x, o) => { traco(x, o ? OCRE : AZUL, 2.6, () => x.arc(0, 0, 24.5, 0, 7)); for (let k = 0; k < 12; k++) cheio(x, k % 3 ? CLARO : o ? OCRE : AZUL, () => x.arc(Math.cos(k * Math.PI / 6) * 24.5, Math.sin(k * Math.PI / 6) * 24.5, k % 3 ? 2 : 3.6, 0, 7)); };
   const MOTIVO = {
     minas: [
       (x, o) => volta(x, () => { cheio(x, AGUADA, () => { x.moveTo(50, 50); x.arc(50, 50, 31, Math.PI, 1.5 * Math.PI); }); traco(x, AZUL, 4.5, () => x.arc(50, 50, 31, Math.PI, 1.5 * Math.PI)); cheio(x, o ? OCRE : CLARO, () => { x.moveTo(50, 50); x.arc(50, 50, 19, Math.PI, 1.5 * Math.PI); }); cheio(x, AZUL, () => { x.moveTo(50, 50); x.arc(50, 50, 9, Math.PI, 1.5 * Math.PI); }); }),
@@ -95,7 +99,7 @@
   }
   /* Desenha o azulejo do dia em x,y com lado s. "estado" troca o que está guardado (para testes e animações). */
   function azulejo(c, x, y, s, ds, estado) {
-    const st = estado || dia(ds) || {}, M = motivos(ds), E = Sala.natal ? Sala.natal.especial(ds) : null, hoje = ds === daily.today(), n = PARTES.filter(p => st[p]).length;
+    const st = estado || dia(ds) || {}, M = motivos(ds), E = Sala.natal ? Sala.natal.especial(ds) : null, hoje = ds === daily.today(), n = TODAS.filter(p => st[p]).length;
     c.save(); c.beginPath(); c.rect(x, y, s, s); c.clip(); c.translate(x + s / 2, y + s / 2); c.scale(s / 100, s / 100);
     if (!n) {
       /* Por assentar: reboco com o risco do azulejo. */
@@ -108,10 +112,11 @@
     } else {
       const t = rng("vidrado:" + ds)();
       c.fillStyle = ["#FBFCFE", "#F6F9FD", "#F9FAF8"][Math.floor(t * 3)]; c.fillRect(-50, -50, 100, 100);
+      if (st.concelho) anel(c, st.concelho === 2);
       PARTES.forEach(p => { if (st[p]) (E ? E[p] : MOTIVO[p][M[p]])(c, st[p] === 2); });
       c.strokeStyle = "rgba(20,33,61,.22)"; c.lineWidth = 1.6; c.strokeRect(-50, -50, 100, 100);
     }
-    if (hoje && n < 4) {
+    if (hoje && n < TODAS.length) {
       c.strokeStyle = n ? OCRE : "#C98A10"; c.lineWidth = 5; c.strokeRect(-46, -46, 92, 92);
       if (!n) { c.fillStyle = "#14213D"; c.font = '900 44px Jost,"Segoe UI",sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(+ds.slice(8)), 0, 3); }
     }
@@ -132,9 +137,9 @@
   }
 
   /* ---------- Janela do painel ---------- */
-  const NOMES = { palavras: "Palavras, o centro", soli: "Solitário, as folhas", sudoku: "Sudoku, as margens", minas: "Minas, os cantos" };
+  const NOMES = { palavras: "Palavras, o centro", soli: "Solitário, as folhas", sudoku: "Sudoku, as margens", minas: "Minas, os cantos", concelho: "Concelhos, o anel" };
   const nomeMes = (a, m) => new Date(a, m - 1, 1).toLocaleDateString("pt-PT", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase());
-  function contas(a, m) { let dias = 0, cheios = 0; for (let d = 1; d <= diasDe(a, m); d++) { const n = partes(data(a, m, d)); if (n) dias++; if (n === 4) cheios++; } return { dias, cheios }; }
+  function contas(a, m) { let dias = 0, cheios = 0; for (let d = 1; d <= diasDe(a, m); d++) { const ds = data(a, m, d); if (partes(ds)) dias++; if (completo(ds)) cheios++; } return { dias, cheios }; }
   const resumo = r => !r.dias ? "Ainda sem azulejos." : r.dias + (r.dias === 1 ? " azulejo assente" : " azulejos assentes") + (r.cheios ? ", " + r.cheios + (r.cheios === 1 ? " completo" : " completos") : "") + ".";
   function abrir() {
     recolher();
@@ -146,7 +151,7 @@
     nav.append(ant, tit, seg);
     const cv = el("canvas", { class: "pn-cv", width: 980, height: 840, role: "img" }), info = el("p", { class: "pn-info" });
     const leg = el("ul", { class: "pn-leg" });
-    ["palavras", "soli", "sudoku", "minas"].forEach(g => {
+    ["palavras", "concelho", "soli", "sudoku", "minas"].forEach(g => {
       const li = el("li"), mini = el("canvas", { width: 88, height: 88, "aria-hidden": "true" });
       li.append(mini, el("span", {}, esc(NOMES[g]))); leg.appendChild(li);
       li._g = g; li._c = mini;
@@ -168,7 +173,7 @@
     cv.onclick = e => {
       const b = cv.getBoundingClientRect(), k = Math.floor((e.clientX - b.left) / b.width * 7) + 7 * Math.floor((e.clientY - b.top) / b.height * 6), d = k - coluna1(a, m) + 1;
       if (d < 1 || d > diasDe(a, m)) return;
-      const ds = data(a, m, d), st = dia(ds), feitos = st ? ["palavras", "sudoku", "minas", "soli"].filter(g => st[g]).map(g => gameById(g).name + (st[g] === 2 ? " (ganho)" : "")) : [];
+      const ds = data(a, m, d), st = dia(ds), feitos = st ? ["concelho", "palavras", "sudoku", "minas", "soli"].filter(g => st[g]).map(g => gameById(g).name + (st[g] === 2 ? " (ganho)" : "")) : [];
       info.textContent = daily.long(ds).replace(/^./, c => c.toUpperCase()) + ": " + (feitos.length ? feitos.join(", ") + "." : ds > daily.today() ? "ainda por chegar." : ds === daily.today() ? "por jogar." : "sem azulejo.") + (Sala.natal && Sala.natal.especial(ds) ? " Azulejo especial: " + Sala.natal.especial(ds).nome + "." : "");
     };
     desenha();
@@ -189,5 +194,5 @@
     Sala.share({ title: "O meu painel", text: "O meu painel de azulejos de " + nomeMes(a, m).toLowerCase() + " na Sala de Espera. " + resumo(contas(a, m)) + "\n" + Sala.SITE }, blob);
   }
 
-  Sala.painel = { recolher, dia, partes, azulejo, painel, liso, abrir, coluna1, diasDe, data, PARTES, contas, resumo, nomeMes, marca };
+  Sala.painel = { recolher, dia, partes, azulejo, painel, liso, abrir, coluna1, diasDe, data, PARTES, TODAS, completo, contas, resumo, nomeMes, marca };
 })();
