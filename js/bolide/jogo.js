@@ -78,9 +78,12 @@ export async function abre(caixa, G) {
     larg = R.clientWidth || innerWidth; alto = R.clientHeight || innerHeight; const pe = alto > larg; R.dataset.lado = pe ? "alto" : "largo"; s.tamanho(larg, alto, dpr());
     fm = tela2(D.mapa, pe ? 104 : 118, pe ? 50 : 54, { pe: 0, inclina: .72, exagero: 3.500, margem: 6 }); fm.desenha(fm.x, 1, 2); poeFita(); enquadra(); if (modo === "pausa" || modo === "retoma") desenha(0, 1);
   }
-  function poeFita() { const cx = D.fita.parentNode, w = Math.min(460, cx.clientWidth), h = Math.min(w * .40, larg > alto ? alto * .36 : alto * .15); if (w < 40) return; fp = tela2(D.fita, w, h, { margem: 7 }); fp.desenha(fp.x, 1, 2.500); }
-  /* No menu o carro aparece no bocado de ecrã que o painel deixa livre. */
-  const enquadra = () => { if (modo !== "menu") return s.desvia(0, 0); if (alto >= larg) return s.desvia(0, .25); const livre = larg - R.querySelector(".bo-lado").offsetWidth; livre > 760 ? s.desvia(.5 - (livre + 470) / 2 / larg, .04) : s.desvia(.5 - livre * .56 / larg, .22); };
+  function poeFita() { const cx = D.fita.parentNode, w = Math.min(460, cx.clientWidth), h = Math.min(w * .40, alto * (larg > alto ? .36 : alto < 740 ? .115 : .15)); if (w < 40) return; fp = tela2(D.fita, w, h, { margem: 7 }); fp.desenha(fp.x, 1, 2.500); }
+  /* No menu o carro aparece no bocado de ecrã que o painel deixa livre. A conduzir de pé, sobe o que for preciso para não ficar atrás da velocidade. */
+  const enquadra = () => {
+    if (modo !== "menu") { const v = alto > larg ? D.vel.parentNode.offsetTop : 0; return s.desvia(0, v ? Math.max(0, .745 - (v - 6) / alto) : 0); }
+    if (alto >= larg) return s.desvia(0, .25); const livre = larg - R.querySelector(".bo-lado").offsetWidth; livre > 760 ? s.desvia(.5 - (livre + 470) / 2 / larg, .04) : s.desvia(.5 - livre * .56 / larg, .22);
+  };
   /* Se o aparelho não aguenta, desenha com menos pontos; se isso não ajudar, o limite é outro (poupança de bateria) e volta atrás. */
   function adapta(dt) {
     re.soma += dt; if (++re.n < 50) return; const m = re.soma / re.n * 1000; re.soma = re.n = 0; if (re.espera > 0) { re.espera--; return; } if (re.fixa || m < 18.900) { re.mexeu = false; return; }
@@ -176,9 +179,9 @@ export async function abre(caixa, G) {
   function conta(t) { D.conta.innerHTML = ""; if (t) D.conta.appendChild(el("b", { class: t.length > 1 ? "vai" : "" }, t)); }
 
   function pausa() { if (!aCorrer()) return; antesDaPausa = modo; solta(); poeModo("pausa"); if (sm) sm.volume(false); painel(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); }
-  function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); poeModo("retoma"); tRet = 1.500; contou = 0; }
+  function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); poeModo("retoma"); enquadra(); tRet = 1.500; contou = 0; }
   function menu() { poeModo("menu"); if (sm) sm.volume(false); conta(""); escondePlaca(); s.fantasma(0, null); s.muda("longe"); s.guia(0, 0, 0); comecaDemo(); painel(); enquadra(); }
-  function trocaCamara() { opc.camara = opc.camara === "longe" ? "cabina" : "longe"; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); if (!aCorrer()) desenha(0, 1); } painel(); }
+  function trocaCamara() { opc.camara = opc.camara === "longe" ? "cabina" : "longe"; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); if (!aCorrer()) desenha(0, 1); } painel(); }
 
   /* No menu passa na televisão a melhor volta de quem joga ou, enquanto não houver, a do piloto mais rápido da casa. */
   const demo = { c: null, a: {}, k: 0, log: null };

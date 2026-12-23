@@ -35,7 +35,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo-mapa canvas,.bo-fita canvas{display:block}
 .bo-mapa i,.bo-fita i{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ocre);box-shadow:0 0 0 2px #0A1228}
 .bo-mapa .f{width:9px;height:9px;margin:-4.500px 0 0 -4.500px;background:#8fb8ff}
-.bo-vel{position:absolute;left:50%;bottom:calc(var(--b) + 26px);transform:translateX(-50%);display:grid;justify-items:center;line-height:1;text-shadow:0 1px 5px rgba(8,15,36,.75)}
+.bo-vel{position:absolute;left:50%;bottom:calc(var(--b) + 24px);transform:translateX(-50%);display:grid;justify-items:center;padding:8px 12px 11px;border-radius:16px;background:rgba(8,15,36,.52);line-height:1}
 .bo-vel b{min-width:3ch;text-align:center;font-size:2.300rem;font-weight:750}
 .bo-vel small{font-size:.8rem;font-weight:550}
 .bo-vel em{order:-1;margin-bottom:5px;font:400 1.500rem/1 var(--num);color:var(--ocre)}
@@ -114,8 +114,10 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo[data-mao="direita"]:not([data-volante="inclinar"]) .bo-setas{left:auto;right:calc(var(--d) + 14px)}
 .bo[data-mao="direita"]:not([data-volante="inclinar"]) .bo-pedal{right:auto;left:calc(var(--e) + 20px)}
 .bo[data-mao="direita"][data-ajuda="manual"]:not([data-volante="inclinar"]) .bo-pedal.trava{right:auto;left:calc(var(--e) + 108px)}
-/* de pé não há lugar entre os polegares: a velocidade sobe um andar */
-.bo[data-lado="alto"] .bo-vel{bottom:calc(var(--b) + 149px)}
+/* de pé não há lugar entre os polegares: a velocidade sobe um andar e fica numa linha só, por baixo do carro */
+.bo[data-lado="alto"] .bo-vel{bottom:calc(var(--b) + 152px);grid-template-columns:auto auto auto;align-items:baseline;column-gap:7px;padding:5px 14px 10px}
+.bo[data-lado="alto"] .bo-vel em{margin:0 4px 0 0;font-size:1.700rem}
+.bo[data-lado="alto"] .bo-vel span{grid-column:1/-1;width:100%;margin-top:5px}
 
 /* ---------- Menu e pausa ---------- */
 .bo-painel{position:absolute;inset:0;z-index:5;flex-direction:column;justify-content:space-between;gap:14px;padding:calc(var(--c) + 62px) calc(var(--d) + 18px) calc(var(--b) + 16px) calc(var(--e) + 18px);overflow-y:auto;touch-action:pan-y;background:linear-gradient(rgba(8,15,36,.72),rgba(8,15,36,.12) 30%,rgba(8,15,36,.10) 40%,rgba(8,15,36,.90) 58%)}
@@ -128,7 +130,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo-dados{margin-top:3px;font-size:.93rem;line-height:1.350}
 .bo-dados:empty{display:none}
 .bo-lado{display:grid;gap:10px;width:100%;max-width:520px}
-.bo-modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;border-radius:18px;background:rgba(5,10,26,.72)}
+.bo-modos{display:grid;grid-template-columns:minmax(0,1.240fr) repeat(2,minmax(0,1fr));gap:3px;padding:4px;border-radius:18px;background:rgba(5,10,26,.72)}
 .bo-modos button{min-height:46px;padding:2px 4px;border:0;border-radius:14px;background:none;color:inherit;font-weight:600;font-size:.92rem;line-height:1.150;white-space:nowrap}
 .bo-modos button[aria-pressed="true"]{background:var(--papel);color:#101B36;font-weight:700}
 .bo-modos button[aria-disabled="true"]{color:#B9C6E2}
@@ -154,11 +156,11 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 
 .bo[data-lado="alto"] .bo-dif{left:calc(50% + 15px)}
 .bo[data-lado="alto"] .bo-dif.grande{font-size:1.350rem;padding-inline:10px}
-.bo[data-lado="largo"] .bo-vel{left:auto;right:calc(var(--d) + 142px);transform:none}
-.bo[data-lado="largo"][data-ajuda="manual"] .bo-vel{right:calc(var(--d) + 208px)}
-.bo[data-lado="largo"][data-mao="direita"]:not([data-volante="inclinar"]) .bo-vel{right:auto;left:calc(var(--e) + 142px)}
-.bo[data-lado="largo"][data-mao="direita"][data-ajuda="manual"]:not([data-volante="inclinar"]) .bo-vel{left:calc(var(--e) + 208px)}
-.bo[data-lado="largo"][data-via="teclas"] .bo-vel{left:auto;right:calc(var(--d) + 40px)}
+.bo[data-lado="largo"] .bo-vel{left:auto;right:calc(var(--d) + 130px);transform:none}
+.bo[data-lado="largo"][data-ajuda="manual"] .bo-vel{right:calc(var(--d) + 196px)}
+.bo[data-lado="largo"][data-mao="direita"]:not([data-volante="inclinar"]) .bo-vel{right:auto;left:calc(var(--e) + 130px)}
+.bo[data-lado="largo"][data-mao="direita"][data-ajuda="manual"]:not([data-volante="inclinar"]) .bo-vel{left:calc(var(--e) + 196px)}
+.bo[data-lado="largo"][data-via="teclas"] .bo-vel{left:auto;right:calc(var(--d) + 24px)}
 
 /* deitado (e no computador): capa à esquerda, escolhas à direita */
 .bo[data-lado="largo"] .bo-painel{flex-direction:row;align-items:stretch;gap:24px;padding:0;background:linear-gradient(90deg,rgba(8,15,36,.66),rgba(8,15,36,.06) 46%)}
@@ -170,10 +172,25 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo[data-lado="largo"] .bo-dica{top:calc(var(--c) + 66px)}
 .bo[data-lado="largo"] .bo-conta{bottom:52%}
 .bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,32vh)}
+/* de pé num ecrã baixo, ou com as barras do navegador à mostra */
+@media (max-height:740px){
+  .bo[data-lado="alto"] .bo-painel{gap:8px}
+  .bo[data-lado="alto"] .bo-capa h3{font-size:3rem}
+  .bo[data-lado="alto"] .bo-dados{display:none}
+  .bo[data-lado="alto"] .bo-lado{gap:8px}
+  .bo[data-lado="alto"] .bo-linha{min-height:42px}
+}
+@media (max-height:620px){
+  .bo[data-lado="alto"] .bo-acoes{position:sticky;bottom:calc(var(--b) + 12px)}
+  .bo[data-lado="alto"] .bo-acoes::before{content:"";position:absolute;inset:-10px -18px calc(-16px - var(--b));z-index:-1;background:linear-gradient(rgba(8,15,36,0),#0A1228 14px)}
+}
 @media (max-height:430px){
   .bo[data-lado="largo"] .bo-capa h3{font-size:3rem}
-  .bo[data-lado="largo"] .bo-lado{padding-top:calc(var(--c) + 10px);padding-right:calc(var(--d) + 118px);width:calc(min(490px,60vw) + var(--d))}
-  .bo[data-lado="largo"] .bo-modos button{min-height:40px;font-size:.9rem}
+  .bo[data-lado="largo"][data-modo="pausa"] .bo-capa h3{font-size:2.500rem}
+  .bo[data-lado="largo"] .bo-lado{padding-top:calc(var(--c) + 10px);width:calc(min(440px,60vw) + var(--d))}
+  /* só a primeira linha tem de deixar lugar aos botões do canto */
+  .bo[data-lado="largo"] .bo-modos{margin-right:102px}
+  .bo[data-lado="largo"] .bo-modos button{min-height:40px;padding-inline:2px;font-size:min(.9rem,2vw)}
   .bo[data-lado="largo"] .bo-linha{font-size:1rem}
   .bo[data-lado="largo"] .bo-acoes .btn{min-height:42px;gap:5px;font-size:.9rem}
   .bo[data-lado="largo"] .bo-acoes .btn svg{width:17px;height:17px}

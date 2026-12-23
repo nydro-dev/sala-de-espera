@@ -102,11 +102,11 @@ function efeitos(P, W, rnd) {
         else if (e.piso === 2 && e.v > 5) { const [x, z] = F(-1.7, (rnd() < .5 ? -1 : 1) * .8); solta(x, y + .1, z, e.vx * .3 + (rnd() - .5) * 3, .8 + rnd() * 1.8, e.vz * .3 + (rnd() - .5) * 3, .5 + rnd() * .5, .25, 1.3 + rnd(), .34 * ve, TERRA, 0, -1.6); }
         else if ((des > .22 || bloq > 0) && e.v > 9 && rnd() < .3 + des) { const [x, z] = F(des > .22 ? -1.75 : 1.6, (rnd() < .5 ? -1 : 1) * .8); solta(x, y + .15, z, e.vx * .25 + (rnd() - .5) * 2, .5 + rnd(), e.vz * .25 + (rnd() - .5) * 2, .6 + rnd() * .6, .3, 1.7 + rnd() * 1.2, .1 + .3 * des, FUMO, 0, .5); }
         const co2 = P.lomba[Math.round(e.s / P.ds) % P.n] * e.v * e.v; if (e.piso < 2 && e.v > 55 && (co2 > 5.5 || e.piso === 1 && rnd() < .3) && rnd() < .75) for (let k = 0; k < 3; k++) { const [x, z] = F(-1.6, (rnd() - .5) * .6); solta(x, y + .05, z, e.vx * (.45 + rnd() * .3) + (rnd() - .5) * 6, .6 + rnd() * 2.8, e.vz * (.45 + rnd() * .3) + (rnd() - .5) * 6, .22 + rnd() * .3, .035, .015, 1, FUMO, 1, -9); } }
-      const cx = cam.position.x, cz = cam.position.z; for (let i = 0; i < N; i++) {
-        const q = v[i]; q.t += dt; const k = q.t / q.d; if (k >= 1) { if (dad[i * 16 + 3] !== 0 || dad[i * 16 + 2] !== 0) for (let j = 0; j < 4; j++) { dad[(i * 4 + j) * 4 + 2] = 0; dad[(i * 4 + j) * 4 + 3] = 0; } continue; }
+      const cx = cam.position.x, cz = cam.position.z; let mexe = false; for (let i = 0; i < N; i++) {
+        const q = v[i]; q.t += dt; const k = q.t / q.d; if (k >= 1) { if (dad[i * 16 + 3] !== 0 || dad[i * 16 + 2] !== 0) for (let j = 0; j < 4; j++) { dad[(i * 4 + j) * 4 + 2] = 0; dad[(i * 4 + j) * 4 + 3] = 0; mexe = true; } continue; } mexe = true;
         const ar = Math.exp(-dt * (q.s ? .6 : 2.2)); q.vx *= ar; q.vz *= ar; q.vy = q.vy * ar + q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < y - 1.5) q.t = q.d; const T0 = q.a + (q.b - q.a) * Math.sqrt(k), per = Math.hypot(q.x - cx, q.z - cz), al = q.f * (q.s ? 1 - k : Math.min(1, k * 8) * (1 - k) * (1 - k)) * Math.min(1, per / 3);
         for (let j = 0; j < 4; j++) { const a = i * 4 + j; pos[a * 3] = q.x; pos[a * 3 + 1] = q.y; pos[a * 3 + 2] = q.z; dad[a * 4] = j === 0 || j === 3 ? -1 : 1; dad[a * 4 + 1] = j < 2 ? -1 : 1; dad[a * 4 + 2] = q.s ? -T0 : T0; dad[a * 4 + 3] = al; cor[a * 3] = q.c[0]; cor[a * 3 + 1] = q.c[1]; cor[a * 3 + 2] = q.c[2]; }
-      } aP.needsUpdate = aD.needsUpdate = aC.needsUpdate = true;
+      } if (mexe) aP.needsUpdate = aD.needsUpdate = aC.needsUpdate = true; o.visible = mexe;
     }
   };
 }
