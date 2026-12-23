@@ -24,12 +24,12 @@ const abre = r => { if (!r) return null; r.d = JSON.parse(r.dados); r.R = M.REGR
 export const mesaPorId = async (env, id) => abre(await env.DB.prepare("SELECT * FROM mesas WHERE id = ?1 AND mexida > ?2").bind(id, viva()).first());
 export const mesaPorCodigo = async (env, cod) => abre(await env.DB.prepare("SELECT * FROM mesas WHERE codigo = ?1 AND mexida > ?2").bind(cod, viva()).first());
 
-/* Altera uma mesa. "f(m, agora)" mexe em m.d e devolve o prazo novo (ms, 0 = sem prazo), ou { erro } para desistir.
+/* Altera uma mesa. "f(m, agora)" mexe em m.d e devolve o prazo novo (ms, 0 = sem prazo), ou { erro } para desistir ({ erro: null }: não há nada a mudar).
    A versão garante que duas alterações ao mesmo tempo não se perdem: quem chega tarde volta a ler e repete. */
 export async function altera(env, id, f) {
   for (let k = 0; k < 5; k++) {
     const m = await mesaPorId(env, id); if (!m) return { erro: falha(404, FECHOU) };
-    const agora = Date.now(), p = await f(m, agora); if (p && p.erro) return p;
+    const agora = Date.now(), p = await f(m, agora); if (p && typeof p === "object") return p;
     const r = await env.DB.prepare("UPDATE mesas SET dados = ?1, prazo = ?2, mexida = ?3, dono = ?4, fase = ?5, versao = versao + 1 WHERE id = ?6 AND versao = ?7")
       .bind(JSON.stringify(m.d), p || 0, agora, m.dono, m.d.d ? 1 : 0, id, m.versao).run();
     if (r.meta.changes) { m.versao++; m.prazo = p || 0; return { m }; }

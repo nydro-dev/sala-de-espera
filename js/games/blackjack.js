@@ -216,7 +216,7 @@
       const resCls = h.res === "Ganhou" || h.res === "Blackjack" ? " win" : "";
       const showRes = S.phase === "bet" && h.res;
       return '<div class="bj-hand' + (S.phase === "play" && k === S.active && S.hands.length > 1 ? " active" : "") + '"><div class="bj-cards">' + cards + '</div><div class="lbl"><span class="val">' + valText(h.cards) + "</span> " + fmtNum(h.bet) + (h.doubled ? " ×2" : "") + "</div>" +
-        (showRes ? '<span class="res' + resCls + '" data-later>' + h.res + "</span>" : "") + "</div>";
+        (showRes ? '<span class="res' + resCls + '" data-later>' + Sala.esc(h.res) + "</span>" : "") + "</div>";
     }).join("") || '<div class="bj-aposta">' + (S.bet ? ficha(S.bet) : "Faz a tua aposta") + "</div>";
     if (anim && S.phase === "bet") hs.querySelectorAll("[data-later]").forEach(x => x.hidden = true);
     if (anim) flyFromShoe();

@@ -8,7 +8,7 @@ export async function onRequestPost({ request, env }) {
   /* Alcunha inexistente: responde já, sem gastar CPU com o PBKDF2 (as alcunhas são públicas no ranking). */
   const c = !a.erro && await env.DB.prepare("SELECT id, nome, alcunha, senha FROM contas WHERE nome = ?1").bind(a.nome).first();
   if (!c) return falha(401, "Não há nenhuma conta com essa alcunha.");
-  const err = await conferirComLimite(env, c, b.senha); if (err) return err;
+  const err = await conferirComLimite(request, env, c, b.senha); if (err) return err;
   return json({ sessao: await novaSessao(env, c.id), alcunha: c.alcunha }, 201);
 }
 

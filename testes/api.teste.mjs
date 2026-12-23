@@ -16,7 +16,7 @@ before(async () => {
   for (let i = 0; ; i++) { try { if ((await fetch(URL0 + "/api/ranking?jogo=sudoku&modo=easy")).ok) break; } catch (e) {} if (i > 90) throw new Error("O servidor não arrancou:\n" + log.slice(-1500)); await new Promise(r => setTimeout(r, 1000)); }
 }, { timeout: 180000 });
 after(async () => { if (proc.pid) { if (process.platform === "win32") try { execFileSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" }); } catch (e) {} else proc.kill("SIGTERM"); } await new Promise(r => setTimeout(r, 1500)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) {} });
-const pede = async (m, c, corpo, sessao) => { const r = await fetch(URL0 + "/api/" + c, { method: m, headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(sessao ? { Authorization: "Bearer " + sessao } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }), t = await r.text(); return { s: r.status, d: t && r.headers.get("content-type")?.includes("json") ? JSON.parse(t) : null }; };
+const pede = async (m, c, corpo, sessao, ip) => { const r = await fetch(URL0 + "/api/" + c, { method: m, headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(sessao ? { Authorization: "Bearer " + sessao } : {}), ...(ip ? { "CF-Connecting-IP": ip } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }), t = await r.text(); return { s: r.status, d: t && r.headers.get("content-type")?.includes("json") ? JSON.parse(t) : null }; };
 
 test("conta: criar, entrar, recuperar e apagar", async () => {
   const s1 = crypto.randomUUID(), s2 = crypto.randomUUID();
@@ -30,6 +30,19 @@ test("conta: criar, entrar, recuperar e apagar", async () => {
   assert.equal((await pede("DELETE", "conta", { senha: s1 }, r.d.sessao)).s, 401);
   assert.equal((await pede("DELETE", "conta", { senha: s2 }, r.d.sessao)).s, 204);
   assert.equal((await pede("GET", "conta", null, r.d.sessao)).s, 401);
+});
+
+test("entrar: o limite de tentativas conta também os pedidos ao mesmo tempo, e só para quem os fez", async () => {
+  const senha = crypto.randomUUID(), a = await pede("POST", "conta", { alcunha: "Teste Limite", senha, idade: true }); assert.equal(a.s, 201);
+  const tenta = (s, ip) => pede("POST", "sessao", { alcunha: "Teste Limite", senha: s }, null, ip).then(r => r.s), conta = l => l.filter(s => s === 401).length;
+  for (let i = 0; i < 12; i++) assert.equal(await tenta(senha, "192.0.2.1"), 201, "entrar bem não gasta tentativas");
+  const l = await Promise.all(Array.from({ length: 30 }, (_, i) => tenta("errada-" + i, "192.0.2.1")));
+  assert.equal(conta(l), 10); assert.equal(l.filter(s => s === 429).length, 20);
+  assert.equal(await tenta(senha, "192.0.2.1"), 429); assert.equal(await tenta(senha, "198.51.100.7"), 201, "noutra ligação, a conta continua aberta");
+  assert.equal((await pede("POST", "recuperar", { alcunha: "Teste Limite", reserva: a.d.reserva, nova: crypto.randomUUID() }, null, "192.0.2.1")).s, 429, "o código de reserva partilha o limite");
+  /* A mesma rede IPv6 conta como uma só origem, escrita de qualquer maneira. */
+  const v6 = await Promise.all(Array.from({ length: 14 }, (_, i) => tenta("errada-" + i, i % 2 ? "2001:db8:1:2::" + (i + 1) : "2001:0db8:0001:0002:0:0:0:" + (i + 1)))); assert.equal(conta(v6), 10);
+  let n = 20; for (let k = 1; k < 9; k++) n += conta(await Promise.all(Array.from({ length: 10 }, (_, i) => tenta("errada-" + i, "203.0.113." + k)))); assert.equal(n, 50, "teto por alcunha");
 });
 
 test("resultado: o servidor repete as jogadas e só aceita o desafio uma vez", async () => {

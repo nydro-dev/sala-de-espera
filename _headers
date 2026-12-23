@@ -1,0 +1,4 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-rjR7pbHSsU5ARMPrWRiHxlHwOqOnj+tAhPSsXRVwUo8=' 'sha256-1yP10/p5q7KjkRRTHsA/282Tf6XhgzDSB6kWmapAFjA=' 'sha256-sc4tAbOPlP+O4Cug7el9Yxzd8a1pWSqyVdohvnCgpLw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

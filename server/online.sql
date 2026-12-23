@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS sessoes (
 );
 CREATE INDEX IF NOT EXISTS sessoes_conta ON sessoes (conta);
 
--- Tentativas falhadas de entrar (palavra-passe ou código de reserva), por alcunha; guardadas uma hora.
+-- Tentativas falhadas de entrar (palavra-passe ou código de reserva), por alcunha e grupo de origem ("alcunha|3f2"); guardadas uma hora.
 CREATE TABLE IF NOT EXISTS tentativas (
   nome TEXT NOT NULL,
   quando TEXT NOT NULL          -- data e hora UTC

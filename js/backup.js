@@ -42,6 +42,16 @@
     return "SDE1." + kind + "." + fnv(raw) + "." + b64(data);
   }
 
+  /* Um código pode vir de qualquer pessoa: só entram valores em JSON, como a app os escreve, e os textos perdem os
+     caracteres com que se faz HTML. Devolve só o que serve. */
+  const semHtml = s => s.replace(/[<>"]/g, "");
+  const limpo = v => typeof v === "string" ? semHtml(v) : Array.isArray(v) ? v.map(limpo) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [semHtml(k), limpo(x)])) : v;
+  function filtra(d) {
+    const o = {};
+    for (const k in d) if (k.startsWith(PFX) && typeof d[k] === "string") try { o[semHtml(k)] = JSON.stringify(limpo(JSON.parse(d[k]))); } catch (e) {}
+    return o;
+  }
+
   /* Devolve { data } ou { err } com uma frase para mostrar a quem importa. */
   async function decode(text) {
     let s = String(text || "").trim();
@@ -56,8 +66,8 @@
       }
       if (fnv(u) !== m[2]) return { err: "O código está incompleto ou foi alterado. Copia-o outra vez, do princípio ao fim." };
       const o = JSON.parse(new TextDecoder().decode(u));
-      if (!o || o.v !== 1 || typeof o.d !== "object") return { err: "Este código é de uma versão que esta app não conhece. Atualiza a app e tenta outra vez." };
-      return { data: o };
+      if (!o || o.v !== 1 || !o.d || typeof o.d !== "object") return { err: "Este código é de uma versão que esta app não conhece. Atualiza a app e tenta outra vez." };
+      return { data: { v: 1, t: +o.t || 0, d: filtra(o.d) } };
     } catch (e) { return { err: "O código está incompleto ou foi alterado. Copia-o outra vez, do princípio ao fim." }; }
   }
 

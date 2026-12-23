@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v30 → sala-v31).
-const VERSION = "sala-v30";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v31 → sala-v32).
+const VERSION = "sala-v31";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
@@ -18,7 +18,12 @@ const CORE = [
 // O alojamento encaminha index.html para "/" e privacidade.html para "privacidade", e o browser recusa abrir uma página
 // a partir de uma resposta encaminhada (a app não abria sem rede). Guarda-se uma cópia limpa, lida até ao fim logo que
 // chega: com respostas por ler, as ligações ficam ocupadas e as restantes nunca começam.
-const limpa = r => r.blob().then(b => new Response(b, { headers: { "Content-Type": r.headers.get("Content-Type") || b.type } }));
+// As regras de segurança da página (_headers) vão com a cópia.
+const limpa = r => r.blob().then(b => {
+  const h = { "Content-Type": r.headers.get("Content-Type") || b.type }, regras = r.headers.get("Content-Security-Policy");
+  if (regras) h["Content-Security-Policy"] = regras;
+  return new Response(b, { headers: h });
+});
 const guardado = req => caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }));
 
 self.addEventListener("install", e => {

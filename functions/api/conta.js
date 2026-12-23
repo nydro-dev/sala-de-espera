@@ -47,7 +47,7 @@ export async function onRequestDelete({ request, env }) {
   const c = await contaDoPedido(request, env); if (!c) return falha(401, SEM_SESSAO);
   const b = await corpo(request, 2000); if (!b) return falha(400, "Pedido inválido.");
   const conta = await env.DB.prepare("SELECT id, nome, senha FROM contas WHERE id = ?1").bind(c.id).first();
-  const err = await conferirComLimite(env, conta, b.senha); if (err) return err;
+  const err = await conferirComLimite(request, env, conta, b.senha); if (err) return err;
   await apagarConta(env, c.id);
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }
