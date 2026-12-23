@@ -63,7 +63,9 @@
      Acelerações em m/s². A aderência cresce com o quadrado da velocidade, como num carro com asas. */
   const LADO = v => 17.5 + .007 * v * v, TRAVA = v => 18 + .0049 * v * v, POT = 925, ARRASTO = .00108, TRACAO = v => 12.2 + .0021 * v * v;
   const puxa = v => Math.min(TRACAO(v), POT / Math.max(v, 5));
-  const ADERE = [1, .96, .5, .46, .94], AGARRA = [[0, 0], [0, 0], [2.5, .1], [3.2, .32], [4, .11]]; /* por tipo de chão: aderência e travagem do próprio chão (fixa + por velocidade) */
+  /* Por tipo de chão: aderência e travagem do próprio chão (fixa + por velocidade). Fora da pista nunca se ganha tempo: o chão
+     agarra ou os travões travam, o que for mais, mas não se somam; senão, travar em cima da pintura compensava. */
+  const ADERE = [1, .96, .5, .46, .88], AGARRA = [[0, 0], [0, 0], [2.5, .1], [3.2, .32], [5, .13]];
   /* Nas lombas o carro fica leve e nas covas pesado: quanto muda a aderência. */
   const peso = (lomba, v) => lim(1 + lomba * v * v / ((17.5 + .007 * v * v) / 1.7), .62, 1.3);
 
@@ -85,7 +87,7 @@
     const gl = ld * g, gt = (18 + .0049 * v2) * g, vm = vl > 5 ? vl : 5; let motor = 0;
     if (tr <= .1) { const pega = (12.2 + .0021 * vl * vl) * g, pot = POT / vm; motor = ac * (pega < pot ? pega : pot); }
     const trava = tr * gt; let uso = (motor * .55 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - .6 * uso * uso);
-    let a = motor - ARRASTO * vl * vl - trava - 9.8 * P.sobe[i] * sentido; if (ac < .1) a -= .8 + .02 * vl; if (g0 < 1 && vl > .5) { const q = AGARRA[c.piso]; a -= q[0] + q[1] * vl; }
+    let a = motor - ARRASTO * vl * vl - trava - 9.8 * P.sobe[i] * sentido; if (ac < .1) a -= .8 + .02 * vl; if (g0 < 1 && vl > .5) { const q = AGARRA[c.piso][0] + AGARRA[c.piso][1] * vl; if (q > trava) a -= q - trava; }
     vl += a * DT; if (vl < 0) vl = 0;
     /* De lado: o volante pede uma rotação, limitada pela aderência, e os pneus trazem a velocidade atrás do nariz do carro. */
     const r1 = vl / 8, r2 = 1.1 * livre / (vl > 4 ? vl : 4); let r = c.r; r += (vol * (r1 < r2 ? r1 : r2) - r) * (DT / .075); c.r = r;

@@ -35,6 +35,8 @@ test("abre sem rede", async () => {
   await p.waitForFunction(() => { const i = document.querySelector("#m-sala img"); return i.complete && i.naturalWidth > 0; }); assert.equal(await p.locator("#m-sala.natal").count(), 0);
   assert.equal(await p.evaluate(async () => typeof (await import(new URL("js/sala3d.js", document.baseURI).href)).criar), "function");
   await p.evaluate(() => { location.hash = "#/sudoku"; }); await p.locator("#g-board > *").first().waitFor();
+  /* O Bólide só se carrega ao abrir, mas os ficheiros dele também já cá estão. */
+  await p.evaluate(() => { localStorage.setItem("sde:seenHelp:bolide", "true"); location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
   assert.deepEqual(erros.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);
   await p.goto(A.url + "privacidade.html"); assert.match(await p.locator("h1").first().textContent(), /Privacidade/); await c.close();
 });

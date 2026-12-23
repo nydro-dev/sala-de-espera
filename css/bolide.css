@@ -115,7 +115,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo[data-mao="direita"]:not([data-volante="inclinar"]) .bo-pedal{right:auto;left:calc(var(--e) + 20px)}
 .bo[data-mao="direita"][data-ajuda="manual"]:not([data-volante="inclinar"]) .bo-pedal.trava{right:auto;left:calc(var(--e) + 108px)}
 /* de pé não há lugar entre os polegares: a velocidade sobe um andar */
-.bo[data-lado="alto"] .bo-vel{bottom:calc(var(--b) + 158px)}
+.bo[data-lado="alto"] .bo-vel{bottom:calc(var(--b) + 149px)}
 
 /* ---------- Menu e pausa ---------- */
 .bo-painel{position:absolute;inset:0;z-index:5;flex-direction:column;justify-content:space-between;gap:14px;padding:calc(var(--c) + 62px) calc(var(--d) + 18px) calc(var(--b) + 16px) calc(var(--e) + 18px);overflow-y:auto;touch-action:pan-y;background:linear-gradient(rgba(8,15,36,.72),rgba(8,15,36,.12) 30%,rgba(8,15,36,.10) 40%,rgba(8,15,36,.90) 58%)}
@@ -148,7 +148,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo-linha em{display:block;line-height:0}
 .bo-linha em svg{width:36px;height:15px;fill:currentColor}
 .bo-acoes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.bo-acoes .btn{grid-column:span 2;padding:0 8px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
+.bo-acoes .btn{grid-column:span 2;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
 .bo-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.200rem}
 .bo-acoes .btn:nth-child(2):nth-last-child(2),.bo-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 3}
 
@@ -175,7 +175,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
   .bo[data-lado="largo"] .bo-lado{padding-top:calc(var(--c) + 10px);padding-right:calc(var(--d) + 118px);width:calc(min(490px,60vw) + var(--d))}
   .bo[data-lado="largo"] .bo-modos button{min-height:40px;font-size:.9rem}
   .bo[data-lado="largo"] .bo-linha{font-size:1rem}
-  .bo[data-lado="largo"] .bo-acoes .btn{min-height:42px}
+  .bo[data-lado="largo"] .bo-acoes .btn{min-height:42px;gap:5px;font-size:.9rem}
+  .bo[data-lado="largo"] .bo-acoes .btn svg{width:17px;height:17px}
   .bo[data-lado="largo"] .bo-acoes .btn.primary{min-height:46px;font-size:1.080rem}
   .bo[data-lado="largo"] .bo-placa b{font-size:2.500rem}
   .bo[data-lado="largo"] .bo-placa{padding:8px 10px}

@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v33 → sala-v34).
-const VERSION = "sala-v33";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v34 → sala-v35).
+const VERSION = "sala-v34";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "css/concelho.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
@@ -11,6 +11,7 @@ const CORE = [
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
+  "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/logic/bolide.js", "js/data/circuito.js", "js/data/circuito-mapa.js",
   "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
   "icone-senha-192.png", "icone-senha-512.png", "icone-senha-maskable-512.png", "icone-senha-apple.png"
 ];

@@ -876,17 +876,17 @@
         }).join("") + "</ul>" + '<p class="hint st-note">Os duelos por link não contam para o ranking nem para as estatísticas. Os duelos com amigos da app ficam em Amigos, no menu.</p>';
     };
     const drawRank = () => {
-      const l = ranking.list(g.id, key()), isDay = d === "dia";
+      const l = ranking.list(g.id, key()), isDay = d === "dia", pts = g.pts || fmtNum; /* g.pts: jogos em que os pontos são um tempo (Bólide) */
       if (!l.length) { table.innerHTML = '<p class="empty">' + (isDay ? "Ainda não fizeste nenhum desafio do dia.<br>O de hoje está à espera no menu." : (g.emptyText || "Ainda não há pontuações nesta dificuldade.<br>A primeira é tua.")) + "</p>"; return; }
-      table.innerHTML = '<table class="rank"><thead><tr><th>#</th><th>' + (isDay ? "Dia" : "Nome") + '</th><th>Tempo</th><th class="pts">' + esc(g.unitLabel || "Pontos") + '</th></tr></thead><tbody>' +
-        l.map((e, i) => '<tr' + (e.id === highlightId ? ' class="me"' : "") + '><td class="pos">' + (i + 1) + '</td><td>' + esc(isDay ? daily.label((e.extra && e.extra.day) || e.date.slice(0, 10)) : e.name) + '</td><td>' + fmtTime(e.time) + '</td><td class="pts">' + fmtNum(e.score) + '</td></tr>').join("") +
+      table.innerHTML = '<table class="rank"><thead><tr><th>#</th><th>' + (isDay ? "Dia" : "Nome") + '</th><th>' + (g.pts ? "Dia" : "Tempo") + '</th><th class="pts">' + esc(g.unitLabel || "Pontos") + '</th></tr></thead><tbody>' +
+        l.map((e, i) => '<tr' + (e.id === highlightId ? ' class="me"' : "") + '><td class="pos">' + (i + 1) + '</td><td>' + esc(isDay ? daily.label((e.extra && e.extra.day) || e.date.slice(0, 10)) : e.name) + '</td><td>' + (g.pts ? esc(daily.label(e.date.slice(0, 10))) : fmtTime(e.time)) + '</td><td class="pts">' + pts(e.score) + '</td></tr>').join("") +
         '</tbody></table>';
     };
     const drawStats = () => {
       const b = stats.get(g.id, key());
       if (!b || !b.played) { table.innerHTML = '<p class="empty">Ainda não há jogos registados aqui.<br>As estatísticas contam a partir desta versão.</p>'; return; }
       const unit = " " + (g.unitLabel ? g.unitLabel.toLowerCase() : "pts");
-      const cells = g.statsKind === "score"
+      const cells = g.pts ? [["Voltas", fmtNum(b.played)], ["Melhor", g.pts(b.sBest)], ["Média", g.pts(b.sSum / b.played)], ["Tempo de pista", fmtTime(b.tAll)]] : g.statsKind === "score"
         ? [["Jogos", fmtNum(b.played)], ["Melhor", fmtNum(b.sBest) + unit], ["Média", fmtNum(b.sSum / b.played) + unit], ["Tempo de jogo", fmtTime(b.tAll)]]
         : [["Jogos", fmtNum(b.played)], ["Vitórias", fmtNum(b.won) + " · " + Math.round(100 * b.won / b.played) + " %"],
            ["Sequência", fmtNum(b.streak)], ["Melhor sequência", fmtNum(b.best)],

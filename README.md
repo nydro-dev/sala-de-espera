@@ -3,6 +3,7 @@
 Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Funciona no telemóvel e no computador, com tema claro, escuro ou automático.
 
 ## Jogos
+- **Bólide**: um carro de fórmula contra o relógio, em 3D, num circuito português com as curvas e as subidas de um a sério (4,6 km, 15 curvas), visto de longe ou da cabina, com o telemóvel de pé ou deitado. Quatro pilotos da casa para perseguir, com carro fantasma e medalhas, três níveis de ajuda e comandos por polegar, botões, inclinação, teclado ou comando de jogos. As corridas contra o computador e com amigos vêm a seguir.
 - **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Cada quadrado completo pinta um azulejo do painel. Inclui notas a lápis, desfazer e pistas que explicam o raciocínio.
 - **Concelhos**: descobrir um dos 308 concelhos de Portugal pelo contorno, em seis tentativas. Cada tentativa diz a distância, a direção e a proximidade, e se faz fronteira. Há o concelho do dia, no desafio do dia (308 dias sem repetir), e o jogo livre. Os descobertos ficam pintados no **Passaporte**, um mapa do país com os distritos e as ilhas.
 - **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta. Também se joga com amigos, cada um no seu aparelho.
@@ -62,7 +63,7 @@ A mesma página aceita uma alcunha escrita à mão, mesmo sem denúncias. Para l
 
 Para mudar a chave, repetir o passo 2 e publicar outra vez. Sem chave, a página de moderação fica desligada e o resto funciona.
 
-Entram o Sudoku, as Minas, o Solitário e a Dobra (cada dificuldade e o desafio do dia) e a palavra do dia. O servidor não confia nos pontos do aparelho: repete as jogadas no mesmo tabuleiro, com o mesmo código da app (`js/logic/`), e calcula-os ele próprio; o desafio do dia conta uma vez por conta e o mesmo tabuleiro também. O tempo vem do aparelho e só se recusam tempos impossíveis. Fora ficam o Elétrico, a Sueca e o casino (pontos que o servidor não consegue confirmar) e o jogo livre das Palavras (a palavra é escolhida no aparelho). Na palavra do dia, online contam só os pontos da tentativa, sem o bónus de sequência. Nada disto impede quem escreva um programa para resolver os tabuleiros.
+Entram o Sudoku, as Minas, o Solitário e a Dobra (cada dificuldade e o desafio do dia), a palavra e o concelho do dia e a melhor volta no Bólide. O servidor não confia nos pontos do aparelho: repete as jogadas no mesmo tabuleiro, com o mesmo código da app (`js/logic/`), e calcula-os ele próprio; o desafio do dia conta uma vez por conta e o mesmo tabuleiro também. O tempo vem do aparelho e só se recusam tempos impossíveis (no Bólide não vem: sai da volta repetida). Fora ficam o Elétrico, a Sueca e o casino (pontos que o servidor não consegue confirmar) e o jogo livre das Palavras (a palavra é escolhida no aparelho). Na palavra do dia, online contam só os pontos da tentativa, sem o bónus de sequência. Nada disto impede quem escreva um programa para resolver os tabuleiros.
 
 ## Endereço
 A app está em **https://saladeespera.pages.dev/**. O endereço antigo, no GitHub Pages, continua no ar só para encaminhar: mostra "Mudámo-nos", leva o progresso de quem lá jogava (dentro do próprio link, depois do `#`) e reencaminha os links de duelo antigos.
@@ -83,6 +84,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/core.js`: base comum (definições, som, janelas, efeitos, pontuação, ranking, estatísticas, desafio do dia, duelos e partilha).
 - `js/logic/`: a parte dos jogos sem ecrã (geradores, regras, pontos e repetição das jogadas), usada pela app e pelo servidor.
 - `js/games/`: um ficheiro por jogo.
+- `js/bolide/` e `css/bolide.css`: o Bólide, que só se carrega ao abrir. `jogo.js` (menu, corrida, comandos e gravação), `cena.js` (câmaras e efeitos), `terreno.js` e `mundo.js` (chão, bancadas, muros e vegetação), `carro.js`, `luz.js`, `fita.js` (o mapa em azulejo) e `som.js` (motor sintetizado). O circuito está em `js/data/circuito.js` e `circuito-mapa.js`; a física em `js/logic/bolide.js`.
 - `js/online.js`: ranking online (conta, envio dos resultados e separador Online).
 - `js/backup.js`: exportar e importar o progresso.
 - `js/mudanca.js`: ecrã "Mudámo-nos" no endereço antigo.
@@ -108,7 +110,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v33` → `sala-v34`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v34` → `sala-v35`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 
@@ -117,6 +119,11 @@ Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou d
 
 ## Privacidade
 Sem cookies, sem publicidade e sem pedidos a serviços de terceiros (os tipos de letra e o ranking vêm do próprio site). Os jogos a meio, as definições, o ranking local e as estatísticas ficam no armazenamento local do browser. Partilhar um resultado, um duelo ou um código de progresso só envia o que tu escolheres. Sem o ranking online ligado, o único pedido próprio é uma contagem de visitas, no máximo uma por dia e por aparelho, que o servidor guarda apenas como total diário, sem IP nem identificadores. Com o ranking online ligado, o servidor guarda a alcunha, resumos da palavra-passe (PBKDF2), do código de reserva e das sessões, e os resultados (nada de email, IP ou aparelho), com prazos de apagamento. Os pormenores estão em [privacidade.html](privacidade.html).
+
+## Créditos do circuito
+O traçado do Bólide (`js/data/circuito.js` e `js/data/circuito-mapa.js`) deriva do [OpenStreetMap](https://www.openstreetmap.org/copyright), © contribuidores do OpenStreetMap, e estes dois ficheiros ficam sob a mesma licença, a [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). O relevo vem do Copernicus WorldDEM-30 e a cobertura do solo do ESA WorldCover 2021 (CC BY 4.0). Os avisos completos e o que se alterou estão em `licencas/circuito.txt`.
+
+Ao guiar, a app grava os comandos passo a passo (60 por segundo) e o servidor repete a volta com a mesma física para confirmar o tempo. Por isso `js/logic/bolide.js` só usa somas, produtos, divisões e raízes, que dão os mesmos bits em todos os motores de JavaScript: nada de `Math.sin`, `Math.pow`, `Math.random` ou relógio. Mexer na física muda os tempos dos pilotos da casa (`testes/bolide.teste.mjs` avisa) e deixa de bater certo com as voltas guardadas.
 
 ## Créditos do mapa
 Os contornos dos concelhos (`js/data/concelhos.js` e o cartaz do jogo) vêm da Carta Administrativa Oficial de Portugal (CAOP 2020), da [Direção-Geral do Território](https://www.dgterritorio.gov.pt/dados-abertos), com licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt). Foram simplificados, e os ilhéus mais afastados saíram; `scripts/preparar-concelhos.js` diz como e volta a gerar o ficheiro. Nunca reordenar a lista: o calendário e os Passaportes guardam a posição.

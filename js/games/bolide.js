@@ -20,7 +20,7 @@
   Sala.registerGame({
     id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: [{ id: MODO, label: "Circuito do Barlavento" }], lastDiff: () => MODO,
     desc: "Uma volta ao circuito, contra o relógio.",
-    pts: p => tempo(LOTE - p), /* como se escrevem os pontos deste jogo */
+    pts: p => tempo(LOTE - p), unitLabel: "Volta", emptyText: "Ainda não há voltas.<br>A primeira é tua.", /* pts: como se escrevem os pontos deste jogo */
     art: '<svg viewBox="0 0 36 36"><path d="M2 20h9v-4h5l5-3h4l3 4 6 1 2 5H2z" fill="var(--blue)"/><circle cx="10" cy="23" r="4" fill="var(--ink)"/><circle cx="28" cy="23" r="4" fill="var(--ink)"/></svg>',
     meta() { const m = store.get(ID, {}); return [{ text: m.melhor ? "Melhor volta: " + tempo(m.melhor.ms) : "Uma volta, cerca de 1 min e meio" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
     help: () => "<h4>Objetivo</h4><p>Dar a volta mais rápida ao Circuito do Barlavento. A primeira passagem pela meta é lançada; a partir daí o relógio não para, volta atrás de volta.</p>" +

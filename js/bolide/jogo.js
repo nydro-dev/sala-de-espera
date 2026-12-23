@@ -11,7 +11,8 @@ const B = SalaLogica.bolide, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, se
 const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3), RAD = Math.PI / 180;
 const ENTREGA = -170, ARTE_PARTIDA = .93; /* onde o piloto automático larga o volante e como guia até lá */
 const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id;
-const OPC = { ajuda: "normal", volante: "polegar", resposta: "normal", mao: "esquerda", linha: true, fantasma: true, luz: "auto", camara: "longe", rival: "auto" };
+/* As opções e o que cada uma aceita; a primeira é a de origem. */
+const OPCOES = { ajuda: ["normal", "facil", "manual"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
 const ICO = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
   camara: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
@@ -22,7 +23,9 @@ const ICO = {
 
 /* Um ecrã de jogo dentro de caixa. G: { ID, MODO, LOTE, tempo(ms) }, do js/games/bolide.js. Devolve { fecha, pausa }. */
 export async function abre(caixa, G) {
-  const { ID, MODO, LOTE, tempo, vivo } = G, M = Object.assign({ melhor: null, medalha: "", enviado: 0, vezes: 0, escala: 1, opc: {} }, store.get(ID, {})), opc = Object.assign({}, OPC, M.opc), guarda = () => { M.opc = opc; store.set(ID, M); };
+  const { ID, MODO, LOTE, tempo, vivo } = G, M = Object.assign({ melhor: null, medalha: "", vezes: 0, escala: 1, opc: {} }, store.get(ID, {})), opc = {}, guarda = () => { M.opc = opc; store.set(ID, M); };
+  /* O que está guardado pode vir de uma importação: só se aproveita o que faz sentido. */
+  for (const k in OPCOES) opc[k] = M.opc && OPCOES[k].includes(M.opc[k]) ? M.opc[k] : OPCOES[k][0]; if (!(M.melhor && M.melhor.ms > 0 && Array.isArray(M.melhor.parciais))) M.melhor = null; if (!PILOTOS.some(p => p.medalha === M.medalha)) M.medalha = ""; if (!(M.escala > .5 && M.escala <= 1)) M.escala = 1; M.vezes = +M.vezes || 0;
   const raiz = document.documentElement, R = el("div", { class: "bo" }, `
     <canvas class="bo-tela" role="img" aria-label="O circuito, visto do carro"></canvas>
     <div class="bo-toque" aria-hidden="true"><div class="bo-leme"><i></i></div><div class="bo-setas"><b class="e"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></b><b class="d"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></b></div><div class="bo-pedal trava"><span>Travão</span></div><div class="bo-pedal acel"><span>Acelerador</span></div></div>
@@ -161,7 +164,7 @@ export async function abre(caixa, G) {
     stats.record(ID, MODO, { time: Math.round(ms / 1000), score: LOTE - ms }); ranking.add(ID, MODO, { name: settings.name || "Eu", score: LOTE - ms, time: Math.round(ms / 1000), extra: { ms } });
     if (melhor) {
       const v = { e: e0, log: B.escreve(log) }; M.melhor = { ms, parciais: ps.slice(), em: Date.now() }; refs.eu = { e: e0, log: Uint16Array.from(log), ms, parciais: ps.slice(), T }; if (ganhou) M.medalha = ganhou.medalha; if (ganhou && opc.rival !== "auto" && opc.rival !== "eu" && refs[opc.rival].ms > ms) opc.rival = "auto"; store.set(ID + ":volta", v); guarda();
-      if (Sala.online) Sala.online.submit({ game: ID, diff: MODO, time: ms / 1000, score: LOTE - ms, online: v });
+      if (Sala.online && !auto && ms < 24e4) Sala.online.submit({ game: ID, diff: MODO, time: ms / 1000, score: LOTE - ms, so: true, online: Object.assign({ ms }, v) }); /* o servidor repete a volta com os mesmos comandos */
     }
     const prox = rival(), pr = refs[prox]; placa(ms, dif === null ? "Primeiro tempo" : sinal(dif), dif === null || dif < 0, ganhou ? "À frente do " + ganhou.nome : melhor && antes ? "A tua melhor volta" : pr && prox !== "eu" ? "Faltam " + ((ms - pr.ms) / 1000).toFixed(3) + " s para o " + nomeDe(prox) : "Melhor: " + tempo(M.melhor.ms), ganhou);
     if (sm) { if (ganhou) [784, 988, 1175, 1568].forEach((f, j) => setTimeout(() => sm && sm.apito(f, .22, .14), j * 110)); else if (melhor) [784, 1175].forEach((f, j) => setTimeout(() => sm && sm.apito(f, .16, .12), j * 100)); else sm.apito(660, .12, .1); } if (melhor) vibrate(ganhou ? [30, 50, 30, 50, 70] : 30);
