@@ -1,19 +1,19 @@
-/* Bólide — o jogo: menu, partida lançada, relógio, comandos, fantasmas e gravação das voltas.
+/* Bólide — o jogo: escolha do circuito, menu, partida lançada, relógio, comandos, fantasmas e gravação das voltas.
    A física está em js/logic/bolide.js (o servidor corre a mesma) e o desenho em cena.js; aqui decide-se o que acontece e quando. */
-import "../data/circuito.js";
+import "../data/circuito-barlavento.js";
 import "../logic/bolide.js";
 import { cena } from "./cena.js";
 import { horaDe } from "./luz.js";
-import { fita } from "./fita.js";
+import { fita, contorno } from "./fita.js";
 import { som, caixa } from "./som.js";
 
 const B = SalaLogica.bolide, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, settings, setSetting, toast, modal, ranking, stats, ui, vibrate, motion, sound } = Sala;
 const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3), RAD = Math.PI / 180;
-const ENTREGA = -170, ARTE_PARTIDA = .93, LADO_PARTIDA = -3.6; /* onde o piloto automático larga o volante, como guia até lá e a que distância do meio da reta deixa o carro */
-const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, MOTOR = { normal: 1, baixo: .4, sem: 0 };
+const ARTE_PARTIDA = .93; /* como guia o piloto automático até entregar o carro a quem joga */
+const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, CIRCUITOS = globalThis.SALA_CIRCUITOS, MOTOR = { normal: 1, baixo: .4, sem: 0 };
 /* As opções e o que cada uma aceita; a primeira é a de origem. No computador, com rato e teclado, o carro acelera sozinho de origem; no telemóvel há os dois pedais. */
 const RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
-const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], motor: ["normal", "baixo", "sem"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
+const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "halo", "cabina"], motor: ["normal", "baixo", "sem"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
 const ICO = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
   camara: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
@@ -22,11 +22,13 @@ const ICO = {
   carro: '<svg viewBox="0 0 40 16" aria-hidden="true"><path d="M2 3h7v3.500h5l5-3h4l3 3.200 9 1.300 3 3H2z"/><circle cx="8.500" cy="11.500" r="3.700"/><circle cx="30" cy="11.500" r="3.700"/></svg>'
 };
 
-/* Um ecrã de jogo dentro de sitio. G: { ID, MODO, LOTE, tempo(ms) }, do js/games/bolide.js. Devolve { fecha, pausa }. */
+/* Um ecrã de jogo dentro de sitio. G vem do js/games/bolide.js. Devolve { fecha, pausa }.
+   Uma página aberta desde antes da atualização ainda só conhece um circuito (G.MODO), e tem de servir na mesma. */
 export async function abre(sitio, G) {
-  const { ID, MODO, LOTE, tempo, vivo } = G, M = Object.assign({ melhor: null, medalha: "", vezes: 0, escala: 1, opc: {} }, store.get(ID, {})), opc = {}, guarda = () => { M.opc = opc; store.set(ID, M); };
+  const { ID, LOTE, tempo, vivo, PISTAS = [{ id: G.MODO }], daPista = m => m, pistaDe = () => G.MODO } = G, M = Object.assign({ melhor: null, medalha: "", vezes: 0, escala: 1, opc: {} }, store.get(ID, {})), opc = {}, guarda = () => { M.opc = opc; store.set(ID, M); };
   /* O que está guardado pode vir de uma importação: só se aproveita o que faz sentido. */
-  for (const k in OPCOES) opc[k] = M.opc && OPCOES[k].includes(M.opc[k]) ? M.opc[k] : OPCOES[k][0]; if (!(M.melhor && M.melhor.ms > 0 && Array.isArray(M.melhor.parciais))) M.melhor = null; if (!PILOTOS.some(p => p.medalha === M.medalha)) M.medalha = ""; if (!(M.escala > .5 && M.escala <= 1)) M.escala = 1; M.vezes = +M.vezes || 0;
+  for (const k in OPCOES) opc[k] = M.opc && OPCOES[k].includes(M.opc[k]) ? M.opc[k] : OPCOES[k][0]; if (!(M.escala > .5 && M.escala <= 1)) M.escala = 1; M.vezes = +M.vezes || 0; if (!M.pistas || typeof M.pistas !== "object" || Array.isArray(M.pistas)) M.pistas = {};
+  for (const { id } of PISTAS) { const q = daPista(M, id); if (!(q.melhor && q.melhor.ms > 0 && Array.isArray(q.melhor.parciais))) q.melhor = null; if (!PILOTOS.some(p => p.medalha === q.medalha)) q.medalha = ""; }
   /* 23/12/2026: no telemóvel passou a haver os dois pedais de origem. Quem tinha o que vinha antes muda também, e volta a ver as dicas. */
   if (M.pedais !== 2) { M.pedais = 2; if (!RATO) { if (opc.ajuda === "normal") opc.ajuda = "manual"; M.vezes = 0; } }
   const raiz = document.documentElement, R = el("div", { class: "bo" }, `
@@ -36,14 +38,17 @@ export async function abre(sitio, G) {
     <div class="bo-bts"><button class="icon-btn" type="button" data-a="camara" aria-label="Mudar de câmara">${ICO.camara}</button><button class="icon-btn" type="button" data-a="pausa" aria-label="Pausa">${ICO.pausa}</button></div>
     <p class="bo-aviso" role="status"></p><button class="btn primary bo-repor" type="button" data-a="repor">Voltar à pista</button>
     <div class="bo-conta" aria-hidden="true"></div><div class="bo-placa" aria-hidden="true"><b></b><span></span><em></em><small></small></div>
-    <section class="bo-painel" aria-label="Bólide"><div class="bo-capa"><div><h3></h3><p class="bo-sub"></p><p class="bo-dados"></p></div><div class="bo-fita"><canvas></canvas><i></i></div></div>
+    <section class="bo-painel" aria-label="Bólide"><div class="bo-capa"><div><h3></h3><p class="bo-sub"></p><div class="bo-pistas" role="radiogroup" aria-label="Circuito"></div><p class="bo-dados"></p></div><div class="bo-fita"><canvas></canvas><i></i></div></div>
       <div class="bo-lado"><div class="bo-modos" role="group" aria-label="Tipo de corrida"><button type="button" aria-pressed="true">Contra-relógio</button><button type="button" aria-disabled="true" data-breve="Corridas contra o computador, com quatro dificuldades e até dez carros. Em breve.">Computador<small>Em breve</small></button><button type="button" aria-disabled="true" data-breve="Corridas com amigos na mesma pista. Em breve.">Amigos<small>Em breve</small></button></div>
       <p class="bo-pergunta" id="bo-perg">Quem queres perseguir?</p><div class="bo-tabela" role="radiogroup" aria-labelledby="bo-perg"></div><div class="bo-acoes"></div></div></section>
-    <div class="bo-carrega"><div><h3>Bólide</h3><canvas></canvas><p role="status">A abrir o circuito</p><small>Traçado: © contribuidores do OpenStreetMap. Relevo: Copernicus.</small></div></div>
+    <div class="bo-carrega"><div><h3>Bólide</h3><b></b><canvas></canvas><p role="status">A abrir o circuito</p><small>Traçado: © contribuidores do OpenStreetMap. Relevo: Copernicus.</small></div></div>
     <p class="sr" role="status" data-v="fala"></p>`), q = s => R.querySelector(s), D = {};
-  for (const [k, s] of Object.entries({ tela: ".bo-tela", toque: ".bo-toque", leme: ".bo-leme", setaE: ".bo-setas .e", setaD: ".bo-setas .d", pTrava: ".bo-pedal.trava", pAcel: ".bo-pedal.acel", mTrava: ".bo-metade.trava", mAcel: ".bo-metade.acel", nivel: ".bo-nivel i", rel: ".bo-rel b", ult: ".bo-rel small", dif: ".bo-dif", mapa: ".bo-mapa canvas", mE: ".bo-mapa .e", mF: ".bo-mapa .f", vel: ".bo-vel b", mud: ".bo-vel em", rpm: ".bo-vel span i", dica: ".bo-dica", nome: ".bo-nome", aviso: ".bo-aviso", conta: ".bo-conta", placa: ".bo-placa", capa: ".bo-capa h3", sub: ".bo-sub", fita: ".bo-fita canvas", fE: ".bo-fita i", dados: ".bo-dados", tabela: ".bo-tabela", acoes: ".bo-acoes", carrega: ".bo-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
+  for (const [k, s] of Object.entries({ tela: ".bo-tela", toque: ".bo-toque", leme: ".bo-leme", setaE: ".bo-setas .e", setaD: ".bo-setas .d", pTrava: ".bo-pedal.trava", pAcel: ".bo-pedal.acel", mTrava: ".bo-metade.trava", mAcel: ".bo-metade.acel", nivel: ".bo-nivel i", rel: ".bo-rel b", ult: ".bo-rel small", dif: ".bo-dif", mapa: ".bo-mapa canvas", mE: ".bo-mapa .e", mF: ".bo-mapa .f", vel: ".bo-vel b", mud: ".bo-vel em", rpm: ".bo-vel span i", dica: ".bo-dica", nome: ".bo-nome", aviso: ".bo-aviso", conta: ".bo-conta", placa: ".bo-placa", capa: ".bo-capa h3", sub: ".bo-sub", pistas: ".bo-pistas", fita: ".bo-fita canvas", fE: ".bo-fita i", dados: ".bo-dados", tabela: ".bo-tabela", acoes: ".bo-acoes", carrega: ".bo-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }; /* só mexe na página quando o texto muda */
-  const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, P = null, luzAtiva = null, vigia = null;
+  const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, luzAtiva = null, vigia = null;
+  /* O circuito em que se está: P é a pista, N o que se guarda dela (a melhor volta e a medalha) e refs as voltas de referência. */
+  let pista = "", P = null, N = null, refs = null; const refsDe = {}, chave = () => ID + ":volta" + (pista === PISTAS[0].id ? "" : ":" + pista); /* a volta do primeiro circuito fica onde sempre esteve */
+  function escolhe(id) { pista = id; B.usa(id); P = B.ideal(); N = daPista(M, id); refs = refsDe[id] || (refsDe[id] = {}); }
   sitio.appendChild(R); raiz.classList.add("bo-cheio");
   const aCorrer = () => modo === "corre" || modo === "partida";
   function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma"); acorda(aCorrer()); }
@@ -51,7 +56,7 @@ export async function abre(sitio, G) {
   /* O ecrã não se apaga a meio de uma volta. */
   async function acorda(on) { try { if (on && !luzAtiva && navigator.wakeLock) { luzAtiva = await navigator.wakeLock.request("screen"); if (!aCorrer()) acorda(false); } else if (!on && luzAtiva) { const l = luzAtiva; luzAtiva = null; await l.release(); } } catch (e) { luzAtiva = null; } }
 
-  poeModo("carrega"); poeOpc(); P = B.ideal(); const refs = {};
+  poeModo("carrega"); poeOpc(); escolhe(pistaDe(M));
   const quadroNovo = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), dp = Math.min(2, devicePixelRatio || 1);
   function tela2(cv, larg, alt, o) { cv.width = larg * dp; cv.height = alt * dp; cv.style.width = larg + "px"; cv.style.height = alt + "px"; const x = cv.getContext("2d"); x.setTransform(dp, 0, 0, dp, 0, 0); const f = fita(P, Object.assign({ larg, alt }, o)); f.x = x; return f; }
   function luz() { return opc.luz === "auto" ? horaDe(new Date().getHours()) : opc.luz; }
@@ -68,10 +73,10 @@ export async function abre(sitio, G) {
     while (!c.ms) { const m = B.piloto(c, p.arte), k = B.codigo(m); B.passo(c, m); if (e) log.push(k); else if (c.voltas) e = B.estado(c); }
     return mede({ e, log: B.escreve(log) });
   }
-  function minha() { const v = store.get(ID + ":volta", null); if (!v || !M.melhor) return null; const r = mede(v); return r && r.ms === M.melhor.ms ? r : null; }
+  function minha() { const v = store.get(chave(), null); if (!v || !N.melhor) return null; const r = mede(v); return r && r.ms === N.melhor.ms ? r : null; }
   const tempoEm = (r, d) => { const x = lim(d / P.ds, 0, P.n), i = Math.min(P.n - 1, Math.floor(x)); return r.T[i] + (r.T[i + 1] - r.T[i]) * (x - i); };
   /* Quem se persegue: o que se escolheu ou, em automático, o próximo piloto da casa por bater; depois, a melhor volta de quem joga. */
-  function rival() { if (opc.rival !== "auto" && refs[opc.rival]) return opc.rival; for (const p of PILOTOS) if (!M.melhor || M.melhor.ms >= p.ms) return p.id; return refs.eu ? "eu" : MAIS_RAPIDO; }
+  function rival() { if (opc.rival !== "auto" && refs[opc.rival]) return opc.rival; for (const p of P.pilotos) if (!N.melhor || N.melhor.ms >= p.ms) return p.id; return refs.eu ? "eu" : MAIS_RAPIDO; }
   const nomeDe = id => id === "eu" ? "a tua melhor volta" : (PILOTOS.find(p => p.id === id) || {}).nome || "";
 
   /* ---------- Tamanho, resolução e ecrã ---------- */
@@ -161,7 +166,7 @@ export async function abre(sitio, G) {
     const r = pedeRepor; pedeRepor = false; return B.comando(vol, ac, tr, r);
   }
   /* A entrada lançada sai da trajetória ideal, que passa rente à relva, e acaba com o carro direito e com folga dos dois lados. */
-  function entrada(c) { const t = lim((c.dist + 420) / 160, 0, 1); return B.piloto(c, ARTE_PARTIDA, P.linha[B.frente(c)] * (1 - t) + LADO_PARTIDA * t); }
+  function entrada(c) { const t = lim((c.dist - P.partida[0] - 50) / 160, 0, 1); return B.piloto(c, ARTE_PARTIDA, P.linha[B.frente(c)] * (1 - t) + P.partida[2] * t); }
 
   /* ---------- A corrida ---------- */
   const CI = ["x", "z", "h", "vx", "vz", "v", "r", "d", "ax", "ay", "vol"], CC = CI.concat("s", "dist"), copia = (a, b) => { for (const k of CC) a[k] = b[k]; return a; };
@@ -186,18 +191,18 @@ export async function abre(sitio, G) {
     copia(A, C); const m = modo === "partida" ? entrada(C) : auto ? B.piloto(C, auto) : comandos(C); if (log) log.push(B.codigo(m)); if (m.repor) s.salta(); const v = C.voltas; B.passo(C, m); if (m.repor) { copia(A, C); cx.poe(C.v); } if (fan) andaFantasma();
     if (C.bate > 2.500) { if (sm) sm.pancada(C.bate); if (C.bate > 7) vibrate(40); }
     if (log) { const d = C.ms ? P.L : C.dist, t = C.ms ? C.ms / 1000 : C.t; for (; tk <= P.n && tk * P.ds <= d; tk++) T[tk] = tt + (t - tt) * lim((tk * P.ds - td) / Math.max(1e-6, d - td), 0, 1); td = d; tt = t; if (ps.length < 2 && C.dist >= PARCIAIS[ps.length] * P.L) parcial(); }
-    if (C.ms) acabou(C.ms); if (C.ms || C.voltas !== v) novaVolta(); if (modo === "partida" && C.dist > ENTREGA) { poeModo("corre"); conta("Vai!"); if (sm) sm.apito(990, .35, .2); }
+    if (C.ms) acabou(C.ms); if (C.ms || C.voltas !== v) novaVolta(); if (modo === "partida" && C.dist > P.partida[1]) { poeModo("corre"); conta("Vai!"); if (sm) sm.apito(990, .35, .2); }
   }
   function parcial() { const t = Math.round(C.t * 1000); ps.push(t); if (fan) { mostraDif((t - fan.r.parciais[ps.length - 1]) / 1000, true); tFixa = 2.600; } if (sm) sm.apito(1320, .07, .08); }
   function mostraDif(v, grande) { poe(D.dif, grande ? sinal(v) : (v < 0 ? "−" : "+") + Math.abs(v).toFixed(2)); D.dif.className = "bo-dif " + (v <= 0 ? "bom" : "mau") + (grande ? " grande" : ""); }
   function acabou(ms) {
-    const antes = M.melhor, melhor = !antes || ms < antes.ms, ganhou = PILOTOS.filter(p => ms < p.ms && (!antes || antes.ms >= p.ms)).pop(); sessao.push(ms); const dif = antes ? (ms - antes.ms) / 1000 : null;
-    stats.record(ID, MODO, { time: Math.round(ms / 1000), score: LOTE - ms }); ranking.add(ID, MODO, { name: settings.name || "Eu", score: LOTE - ms, time: Math.round(ms / 1000), extra: { ms } });
+    const antes = N.melhor, melhor = !antes || ms < antes.ms, ganhou = P.pilotos.filter(p => ms < p.ms && (!antes || antes.ms >= p.ms)).pop(); sessao.push(ms); const dif = antes ? (ms - antes.ms) / 1000 : null;
+    stats.record(ID, pista, { time: Math.round(ms / 1000), score: LOTE - ms }); ranking.add(ID, pista, { name: settings.name || "Eu", score: LOTE - ms, time: Math.round(ms / 1000), extra: { ms } });
     if (melhor) {
-      const v = { e: e0, log: B.escreve(log) }; M.melhor = { ms, parciais: ps.slice(), em: Date.now() }; refs.eu = { e: e0, log: Uint16Array.from(log), ms, parciais: ps.slice(), T }; if (ganhou) M.medalha = ganhou.medalha; if (ganhou && opc.rival !== "auto" && opc.rival !== "eu" && refs[opc.rival].ms > ms) opc.rival = "auto"; store.set(ID + ":volta", v); guarda();
-      if (Sala.online && !auto && ms < 24e4) Sala.online.submit({ game: ID, diff: MODO, time: ms / 1000, score: LOTE - ms, so: true, online: Object.assign({ ms }, v) }); /* o servidor repete a volta com os mesmos comandos */
+      const v = { e: e0, log: B.escreve(log) }; N.melhor = { ms, parciais: ps.slice(), em: Date.now() }; refs.eu = { e: e0, log: Uint16Array.from(log), ms, parciais: ps.slice(), T }; if (ganhou) N.medalha = ganhou.medalha; if (ganhou && opc.rival !== "auto" && opc.rival !== "eu" && refs[opc.rival].ms > ms) opc.rival = "auto"; store.set(chave(), v); guarda();
+      if (Sala.online && !auto && ms < 24e4) Sala.online.submit({ game: ID, diff: pista, time: ms / 1000, score: LOTE - ms, so: true, online: Object.assign({ ms }, v) }); /* o servidor repete a volta com os mesmos comandos */
     }
-    const prox = rival(), pr = refs[prox]; placa(ms, dif === null ? "Primeiro tempo" : sinal(dif), dif === null || dif < 0, ganhou ? "À frente do " + ganhou.nome : melhor && antes ? "A tua melhor volta" : pr && prox !== "eu" ? "Faltam " + ((ms - pr.ms) / 1000).toFixed(3) + " s para o " + nomeDe(prox) : "Melhor: " + tempo(M.melhor.ms), ganhou);
+    const prox = rival(), pr = refs[prox]; placa(ms, dif === null ? "Primeiro tempo" : sinal(dif), dif === null || dif < 0, ganhou ? "À frente do " + ganhou.nome : melhor && antes ? "A tua melhor volta" : pr && prox !== "eu" ? "Faltam " + ((ms - pr.ms) / 1000).toFixed(3) + " s para o " + nomeDe(prox) : "Melhor: " + tempo(N.melhor.ms), ganhou);
     if (sm) { if (ganhou) [784, 988, 1175, 1568].forEach((f, j) => setTimeout(() => sm && sm.apito(f, .22, .14), j * 110)); else if (melhor) [784, 1175].forEach((f, j) => setTimeout(() => sm && sm.apito(f, .16, .12), j * 100)); else sm.apito(660, .12, .1); } if (melhor) vibrate(ganhou ? [30, 50, 30, 50, 70] : 30);
     D.fala.textContent = "Volta em " + tempo(ms) + ". " + (melhor ? "É a tua melhor." : ""); poe(D.ult, "Última " + tempo(ms)); tFixa = 0; poe(D.dif, "");
     if (tFora > 14 && opc.ajuda !== "facil" && !M.sugeriu) { M.sugeriu = true; guarda(); setTimeout(() => toast("Muita relva? Na pausa, em Opções, escolhe Pedais: nenhum, e o carro trava por ti.", 5000), 5200); } tFora = 0;
@@ -209,7 +214,7 @@ export async function abre(sitio, G) {
   function pausa() { if (!aCorrer()) return; antesDaPausa = modo; solta(); poeModo("pausa"); if (sm) sm.volume(false); painel(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); }
   function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); if (mudou) { tDica = 9; mudou = false; } dica(); poeModo("retoma"); enquadra(); tRet = 1.500; contou = 0; }
   function menu() { poeModo("menu"); if (sm) sm.volume(false); conta(""); escondePlaca(); s.fantasma(0, null); s.muda("longe"); s.guia(0, 0, 0); comecaDemo(); painel(); enquadra(); }
-  function trocaCamara() { opc.camara = opc.camara === "longe" ? "cabina" : "longe"; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); if (!aCorrer()) desenha(0, 1); } painel(); }
+  function trocaCamara() { const l = OPCOES.camara; opc.camara = l[(l.indexOf(opc.camara) + 1) % l.length]; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); if (!aCorrer()) desenha(0, 1); } painel(); }
 
   /* No menu passa na televisão a melhor volta de quem joga ou, enquanto não houver, a do piloto mais rápido da casa. */
   const demo = { c: null, a: {}, k: 0, log: null };
@@ -245,22 +250,27 @@ export async function abre(sitio, G) {
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida") { tPart += dt; const n = tPart < .8 ? 0 : 4 - Math.floor((tPart - .8) / 1 + 1); if (n !== contou && n > 0) { contou = n; conta(String(n)); if (sm) sm.apito(495, .14, .16); } }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return;
-    if (tPlaca > 0 && (tPlaca -= dt) <= 0) escondePlaca(); if (tFixa > 0) tFixa -= dt; if (tDica > 0 && modo === "corre" && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && modo === "corre" && C.dist > ENTREGA + 60) conta("");
-    if (modo === "corre") { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara === "cabina", MOTOR[opc.motor]);
+    if (tPlaca > 0 && (tPlaca -= dt) <= 0) escondePlaca(); if (tFixa > 0) tFixa -= dt; if (tDica > 0 && modo === "corre" && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && modo === "corre" && C.dist > P.partida[1] + 60) conta("");
+    if (modo === "corre") { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor]);
   }
 
   /* ---------- Menu e pausa: o mesmo painel ---------- */
   function painel() {
-    const p = modo === "pausa", m = M.melhor; poe(D.capa, p ? "Em pausa" : "Bólide"); poe(D.sub, p ? (log ? "Volta " + (sessao.length + 1) + ", " + relogio() : "A chegar à meta") : "Circuito do Barlavento"); D.dados.textContent = p ? (sessao.length ? "Voltas de agora: " + sessao.slice(-4).map(tempo).join(", ") : "") : (P.L / 1000).toFixed(3).replace(".", ",") + " km, " + P.curvas.length + " curvas e " + Math.round(Math.max(...P.y) - Math.min(...P.y)) + " m de desnível";
-    const l = PILOTOS.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";
+    const p = modo === "pausa", m = N.melhor; poe(D.capa, p ? "Em pausa" : "Bólide"); poe(D.sub, p ? (log ? "Volta " + (sessao.length + 1) + ", " + relogio() : "A chegar à meta") : PISTAS.length > 1 ? "" : P.nome); pistas(!p && PISTAS.length > 1); D.dados.textContent = p ? (sessao.length ? "Voltas de agora: " + sessao.slice(-4).map(tempo).join(", ") : "") : (P.L / 1000).toFixed(3).replace(".", ",") + " km, " + P.curvas.length + " curvas e " + Math.round(Math.max(...P.y) - Math.min(...P.y)) + " m de desnível";
+    const l = P.pilotos.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";
     l.forEach(x => { const b = el("button", { type: "button", role: "radio", class: "bo-linha " + x.id, "aria-checked": String(x.id === r), disabled: !refs[x.id] }, "<i></i><b>" + esc(x.nome) + "</b>" + (x.id === r ? "<em>" + ICO.carro + "</em>" : "") + "<span>" + (x.ms ? tempo(x.ms) : "sem tempo") + "</span>"); b.onclick = () => { opc.rival = x.id; guarda(); sound.tap(); painel(); const n = D.tabela.querySelector("[aria-checked=true]"); if (n && R.dataset.via === "teclas") n.focus(); }; D.tabela.appendChild(b); });
     D.acoes.innerHTML = ""; const bt = (t, f, c, i) => { const b = el("button", { type: "button", class: "btn " + (c || "") }, (i || "") + "<span>" + t + "</span>"); b.onclick = f; D.acoes.appendChild(b); };
-    if (p) { bt("Continuar", continua, "primary"); bt("Recomeçar", parte, "", ICO.outra); bt("Opções", opcoes, "", ICO.opcoes); bt("Terminar", menu, "", ui.ICON.flag); } else { bt("Arrancar", parte, "primary"); bt(opc.camara === "longe" ? "De longe" : "Na cabina", () => { sound.tap(); trocaCamara(); }, "", ICO.camara); bt("Opções", opcoes, "", ICO.opcoes); if (m) bt("Partilhar", partilha, "", ui.ICON.share); }
+    if (p) { bt("Continuar", continua, "primary"); bt("Recomeçar", parte, "", ICO.outra); bt("Opções", opcoes, "", ICO.opcoes); bt("Terminar", menu, "", ui.ICON.flag); } else { bt("Arrancar", parte, "primary"); bt({ longe: "De longe", halo: "No halo", cabina: "Na cabina" }[opc.camara], () => { sound.tap(); trocaCamara(); }, "", ICO.camara); bt("Opções", opcoes, "", ICO.opcoes); if (m) bt("Partilhar", partilha, "", ui.ICON.share); }
     poeFita(); if (p && fp) poePonto(D.fE, fp, C.s);
+  }
+  /* Os circuitos: o contorno de cada um, o nome e a medalha que lá se tem. Escolher outro monta-o e volta ao menu. */
+  function pistas(ver) {
+    D.pistas.hidden = !ver; if (!ver) return; D.pistas.innerHTML = "";
+    for (const x of PISTAS) { const q = daPista(M, x.id), v = PILOTOS.find(p => p.medalha === q.medalha), b = el("button", { type: "button", role: "radio", "aria-checked": String(x.id === pista), "data-pista": x.id }, contorno(CIRCUITOS[x.id], 38, 26) + "<span>" + x.label + "</span>" + (v ? '<i class="' + v.id + '" role="img" aria-label="Medalha: ' + v.medalha.toLowerCase() + '"></i>' : "")); b.onclick = () => { if (x.id !== pista) { sound.tap(); mudaPista(x.id); } }; D.pistas.appendChild(b); }
   }
   function opcoes() {
     const c = el("div", { class: "bo-opc" }), linha = (t, k, itens, sub, depois) => { const f = el("div", { class: "field col" }, '<span class="lbl">' + t + "<small></small></span>"), n = f.querySelector("small"), diz = v => { n.textContent = typeof sub === "object" ? sub[v] || "" : sub || ""; n.hidden = !n.textContent; }; f.appendChild(ui.seg(itens.map(([id, label]) => ({ id, label })), opc[k], v => { opc[k] = v; guarda(); poeOpc(); diz(v); if (depois) depois(v, f); }, t)); diz(opc[k]); c.appendChild(f); return f; };
-    const ouve = () => { const x = fazSom(); if (x) x.prova(opc.camara === "cabina", MOTOR[opc.motor]); }; /* escolhe-se de ouvido */
+    const ouve = () => { const x = fazSom(); if (x) x.prova(opc.camara !== "longe", MOTOR[opc.motor]); }; /* escolhe-se de ouvido */
     linha("Pedais", "ajuda", [["manual", "Os dois"], ["normal", "Só travão"], ["facil", "Nenhum"]], { manual: "Travas e aceleras tu.", normal: "Travas tu; o carro acelera sozinho.", facil: "O carro acelera e trava sozinho, com calma, e dá uma mão a virar." }, () => { mudou = true; });
     linha("Virar", "volante", [["polegar", "Polegar"], ["botoes", "Botões"], ["inclinar", "Inclinar"]], { polegar: "Pousa o polegar e desliza para os lados.", botoes: "Duas setas grandes.", inclinar: "O telemóvel é o volante. Não há botões: a metade esquerda do ecrã trava e a direita acelera." }, async (v, f) => { mudou = true; if (v === "inclinar" && !await pedeInclinar()) { toast("Este aparelho não deixou usar a inclinação."); opc.volante = "polegar"; guarda(); poeOpc(); modal.close(); opcoes(); } });
     linha("Resposta do volante", "resposta", [["suave", "Suave"], ["normal", "Normal"], ["direta", "Direta"]]); linha("Lado do volante", "mao", [["esquerda", "Esquerdo"], ["direita", "Direito"]], "Os pedais ficam do outro lado.", () => { mudou = true; });
@@ -271,23 +281,33 @@ export async function abre(sitio, G) {
     modal.open({ title: "Opções", body: c, actions: [{ label: "Pronto", primary: true }], onClose: painel });
   }
   function partilha() {
-    const m = M.melhor; if (!m) return; const seg = PILOTOS.filter(p => m.ms >= p.ms).pop(), l = [M.medalha ? "Medalha: " + M.medalha.toLowerCase() : "Contra-relógio", "Terços: " + [m.parciais[0], m.parciais[1] - m.parciais[0], m.ms - m.parciais[1]].map(x => (x / 1000).toFixed(3)).join(", "), seg ? "A " + ((m.ms - seg.ms) / 1000).toFixed(3) + " s de " + seg.nome : "Mais depressa do que toda a casa"];
-    Sala.share({ title: "Bólide", sub: "Circuito do Barlavento", big: tempo(m.ms), unit: "", lines: l, text: "Bólide · Circuito do Barlavento\nA minha melhor volta: " + tempo(m.ms) + "\n" + l[0] + "\nFazes melhor?\n" + Sala.SITE });
+    const m = N.melhor; if (!m) return; const seg = P.pilotos.filter(p => m.ms >= p.ms).pop(), l = [N.medalha ? "Medalha: " + N.medalha.toLowerCase() : "Contra-relógio", "Terços: " + [m.parciais[0], m.parciais[1] - m.parciais[0], m.ms - m.parciais[1]].map(x => (x / 1000).toFixed(3)).join(", "), seg ? "A " + ((m.ms - seg.ms) / 1000).toFixed(3) + " s de " + seg.nome : "Mais depressa do que toda a casa"];
+    Sala.share({ title: "Bólide", sub: P.nome, big: tempo(m.ms), unit: "", lines: l, text: "Bólide · " + P.nome + "\nA minha melhor volta: " + tempo(m.ms) + "\n" + l[0] + "\nFazes melhor?\n" + Sala.SITE });
   }
 
-  /* ---------- Carregar ---------- */
-  const cv0 = D.carrega.querySelector("canvas"), fc = tela2(cv0, Math.min(420, innerWidth - 48), Math.min(170, innerHeight * .4), {}), txt0 = D.carrega.querySelector("p"); let feito = 0;
-  const carrega = async (t, ate) => { poe(txt0, t); for (const a = feito; feito < ate;) { feito = Math.min(ate, feito + Math.max(.04, (ate - a) / 3)); fc.desenha(fc.x, feito, 3); await quadroNovo(); if (!vivo()) { fim = true; throw new Error("saiu"); } } };
+  /* ---------- Carregar ----------
+     Monta o circuito escolhido enquanto a fita dele cresce no ecrã. O cenário de cada um só vem quando é preciso. */
+  const cvC = D.carrega.querySelector("canvas"), txC = D.carrega.querySelector("p"), nomeC = D.carrega.querySelector("b");
+  async function monta(id) {
+    escolhe(id); poe(nomeC, P.nome); const fc = tela2(cvC, Math.min(420, innerWidth - 48), Math.min(170, innerHeight * .4), {}); let feito = 0;
+    const carrega = async (t, ate) => { poe(txC, t); for (const a = feito; feito < ate;) { feito = Math.min(ate, feito + Math.max(.04, (ate - a) / 3)); fc.desenha(fc.x, feito, 3); await quadroNovo(); if (!vivo()) { fim = true; throw new Error("saiu"); } } };
+    await carrega("A abrir o circuito", .12); const V = (await import("./cenario-" + id + ".js")).default, passos = { "o asfalto": .3, "as bancadas": .55, "o carro": .75 };
+    if (!s) s = await cena(D.tela, { hora: luz() }); await s.poe(P, V, n => carrega("A preparar " + n, passos[n]));
+    for (const p of P.pilotos) { if (!refs[p.id]) refs[p.id] = daCasa(p); await carrega("A chamar os pilotos da casa", feito + .05); }
+    if (!refs.eu) refs.eu = minha(); await carrega("Pronto", 1); if (M.pista !== id) { M.pista = id; guarda(); }
+  }
+  async function mudaPista(id) {
+    const antes = pista; poeModo("carrega"); D.carrega.classList.remove("sai"); await new Promise(r => setTimeout(r, motion() ? 240 : 0));
+    try { await monta(id); } catch (e) { if (fim) return; console.error(e); toast(navigator.onLine === false ? "Falta a internet para abrir este circuito pela primeira vez." : "Não foi possível abrir este circuito.", 4000); try { await monta(antes); } catch (x) { return; } }
+    if (fim) return; s.muda("longe"); tamanho(); menu(); D.carrega.classList.add("sai"); ult = performance.now(); const b = D.pistas.querySelector("[aria-checked=true]"); if (b && R.dataset.via === "teclas") b.focus();
+  }
   try {
     if (document.fonts) await Promise.race([Promise.all(["800 40px Jost", "600 20px Jost", "400 40px Cartaz"].map(f => document.fonts.load(f, "Bólide 1"))), new Promise(r => setTimeout(r, 1500))]).catch(() => 0);
-    await carrega("A abrir o circuito", .12); const passos = { "o asfalto": .3, "as bancadas": .55, "o carro": .75 };
-    s = await cena(D.tela, P, { hora: luz(), passo: n => carrega("A preparar " + n, passos[n] || feito) });
-    for (const p of PILOTOS) { refs[p.id] = daCasa(p); await carrega("A chamar os pilotos da casa", feito + .05); }
-    refs.eu = minha(); tamanho(); s.muda("longe"); await s.prepara(); await carrega("Pronto", 1);
+    await monta(pista); s.muda("longe"); tamanho();
   } catch (e) {
     if (s) try { s.fecha(); } catch (x) {}
     const arruma = () => { fim = true; R.remove(); if (!document.querySelector(".bo")) raiz.classList.remove("bo-cheio", "bo-corre"); }; if (fim) { arruma(); return null; } /* saiu-se antes de acabar de carregar */
-    fim = true; console.error(e); D.carrega.querySelector("div").innerHTML = "<h3>Bólide</h3><p>Este aparelho não conseguiu abrir o jogo em 3D. Fecha outras aplicações e tenta outra vez.</p>"; return { fecha: arruma, pausa() {} };
+    fim = true; console.error(e); D.carrega.querySelector("div").innerHTML = "<h3>Bólide</h3><p>" + (navigator.onLine === false ? "Falta a internet para abrir o Bólide pela primeira vez." : "Este aparelho não conseguiu abrir o jogo em 3D. Fecha outras aplicações e tenta outra vez.") + "</p>"; return { fecha: arruma, pausa() {} };
   }
 
   /* ---------- Ligações ---------- */
@@ -296,7 +316,7 @@ export async function abre(sitio, G) {
   addEventListener("keydown", tecla, true); addEventListener("keyup", tecla, true); addEventListener("blur", pausa); document.addEventListener("visibilitychange", escondido); addEventListener("gamepadconnected", ligouComando); D.tela.addEventListener("webglcontextlost", perdeu);
   let tRes = 0; vigia = new ResizeObserver(() => { cancelAnimationFrame(tRes); tRes = requestAnimationFrame(() => { if (!fim) tamanho(); }); }); vigia.observe(R);
 
-  menu(); D.carrega.classList.add("sai"); setTimeout(() => D.carrega.remove(), 700); M.escala = Math.min(1, M.escala * 1.060); ult = performance.now(); raf = requestAnimationFrame(quadro);
+  menu(); D.carrega.classList.add("sai"); M.escala = Math.min(1, M.escala * 1.060); ult = performance.now(); raf = requestAnimationFrame(quadro);
   return {
     pausa,
     fecha() {
@@ -304,6 +324,6 @@ export async function abre(sitio, G) {
       poeModo("fora"); if (sm) sm.fecha(); s.fecha(); R.remove(); raiz.classList.remove("bo-cheio", "bo-corre");
     },
     /* para os testes: o estado e um piloto automático que anda n passos de uma vez e fica ao volante */
-    _: { get C() { return C; }, get modo() { return modo; }, get som() { return sm; }, cx, compasso, M, refs, opc, s, P, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); cx.poe(C.v); if (aCorrer()) desenha(0, 0); } }
+    _: { get C() { return C; }, get modo() { return modo; }, get som() { return sm; }, cx, compasso, M, opc, s, get N() { return N; }, get refs() { return refs; }, get P() { return P; }, get pista() { return pista; }, mudaPista, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); cx.poe(C.v); if (aCorrer()) desenha(0, 0); } }
   };
 }

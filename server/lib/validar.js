@@ -11,7 +11,7 @@ import "../../js/logic/dobra.js";
 import "../../js/logic/solitario.js";
 import "../../js/logic/palavras.js";
 import "../../js/logic/concelho.js";
-import "../../js/data/circuito.js";
+import "../../js/data/circuito-barlavento.js";
 import "../../js/logic/bolide.js";
 import "../../js/data/validas.js";
 import "../../js/data/solucoes.js";
@@ -40,7 +40,7 @@ export const JOGOS = {
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */
-L.bolide.pista(); /* as contas do circuito ficam feitas quando o servidor arranca, fora dos pedidos */
+JOGOS.bolide.forEach(L.bolide.usa); /* as contas dos circuitos ficam feitas quando o servidor arranca, fora dos pedidos */
 /* Impressão digital de uma volta, para a mesma não contar duas vezes. */
 function marca(txt) { let a = 0x811c9dc5, b = 0x1b873593; for (let i = 0; i < txt.length; i++) { const q = txt.charCodeAt(i); a = Math.imul(a ^ q, 16777619); b = Math.imul(b + q, 0x85ebca6b) ^ (b >>> 13); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 /* Tempos mínimos plausíveis (segundos), à volta dos recordes humanos conhecidos. */
@@ -143,7 +143,7 @@ export function validar(b, hoje) {
   if (jogo === "bolide") {
     /* O carro parte do estado em que cruzou a meta e leva os mesmos comandos, passo a passo: o tempo é o que daqui sair. */
     if (typeof b.log !== "string" || b.log.length > BOLIDE_MAX) return erro("volta");
-    const r = L.bolide.repetir({ e: b.e, log: b.log });
+    L.bolide.usa(modo); const r = L.bolide.repetir({ e: b.e, log: b.log });
     if (r.erro) return erro("volta");
     if (r.ms !== b.ms) return erro("versão");
     return Object.assign(out(BOLIDE_LOTE - r.ms, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
