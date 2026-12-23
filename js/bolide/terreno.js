@@ -159,21 +159,21 @@ function material() {
           vec4 m = vec4(0.); vec2 q = (u - uMapaT.xy) * uMapaT.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) m = texture2D(uMapa, q);
           float k = .5 + (n1.g - .5) * .5 + (n1.r - .5) * .16, br = smoothstep(k - .13, k + .13, m.r), as = smoothstep(.4, .6, m.g), re = smoothstep(k * .5 - .1, k * .5 + .16, m.b);
           vec3 terra = clara(vC) * (.62 + .76 * n2.g) * (.8 + .4 * n3.b) * (.84 + .32 * grao); terra = mix(terra, vec3(.42, .31, .19), smoothstep(.55, .72, n3.b * .6 + n2.g * .4) * .45); terra *= .8 + .4 * smoothstep(.35, .65, texture2D(uRuido, u * .021).g);
-          float tufo = texture2D(uRuido, u * .13).g; vec3 relva = mix(vec3(.05, .1, .02), vec3(.135, .19, .046), n2.g * .5 + n3.g * .2 + tufo * .3) * (.62 + .76 * mix(n1.r, .5, smoothstep(12., 90., longe))) * (.78 + .44 * smoothstep(.3, .7, tufo)); relva = mix(relva, vec3(.235, .2, .095), smoothstep(.5, .66, n3.b * .5 + n2.b * .3 + tufo * .2) * .5);
-          vec3 brita = vec3(.66, .585, .47) * (.8 + .4 * grao) * (.9 + .2 * n2.g) * (.93 + .14 * n3.g), pav = vec3(.285, .28, .272) * (.84 + .32 * grao) * (.82 + .36 * n2.g);
+          float tufo = texture2D(uRuido, u * .13).g; vec3 relva = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), n2.g * .5 + n3.g * .2 + tufo * .3) * (.62 + .76 * mix(n1.r, .5, smoothstep(12., 90., longe))) * (.78 + .44 * smoothstep(.3, .7, tufo)); relva = mix(relva, vec3(.2, .155, .07), smoothstep(.5, .66, n3.b * .5 + n2.b * .3 + tufo * .2) * .5);
+          vec3 brita = vec3(.47, .37, .245) * (.8 + .4 * grao) * (.9 + .2 * n2.g) * (.93 + .14 * n3.g), pav = vec3(.2, .195, .185) * (.84 + .32 * grao) * (.82 + .36 * n2.g);
           if (ad < 900.) brita *= .95 + .1 * sin(e * 9. + n2.g * 5.) * (1. - smoothstep(20., 60., longe)); /* a gravilha é penteada ao longo da pista */
           cor = mix(terra, relva, re); cor = mix(cor, pav, as); cor = mix(cor, brita, br);
           if (ad < 900.) {
             float asf = as * (1. - br), kb = vM.y; /* tinta verde atrás dos corretores e blocos verdes e brancos nas escapatórias de asfalto */
-            float tinta = faixa(e, 1.3, 3.4, wd) * smoothstep(.45, .55, kb); vec3 vde = vec3(.012, .33, .105) * (.8 + .4 * grao);
+            float tinta = faixa(e, 1.3, 3.4, wd) * smoothstep(.45, .55, kb); vec3 vde = vec3(.016, .18, .075) * (.8 + .4 * grao);
             float bl = mod(s, 17.); tinta = max(tinta, asf * faixa(e, 1.6, 6.4, wd) * faixa(bl, 0., 11.5, ws)); cor = mix(cor, vde, tinta * .93);
             cor = mix(cor, vec3(.62), asf * faixa(e, 1.6, 6.4, wd) * faixa(bl, 12.4, 16.1, ws) * .9);
-            cor = mix(cor, vec3(.012, .33, .105), asf * step(6.4, e) * faixa(mod(e - s * .35, 6.), 0., .5, wd + ws * .35) * .55);
-            float zebra = faixa(e, -.02, 1.32, wd) * smoothstep(.4, .5, kb); if (zebra > 0.) { float r = clamp((abs(mod(s, 2.8) - 1.4) - .7) / ws + .5, 0., 1.); cor = mix(cor, mix(vec3(.6, .018, .02), vec3(.72, .71, .69), r) * (.86 + .24 * grao), zebra); brilho = zebra * .1; }
+            cor = mix(cor, vec3(.016, .18, .075), asf * step(6.4, e) * faixa(mod(e - s * .35, 6.), 0., .5, wd + ws * .35) * .55);
+            float zebra = faixa(e, -.02, 1.32, wd) * smoothstep(.4, .5, kb); if (zebra > 0.) { float r = clamp((abs(mod(s, 2.8) - 1.4) - .7) / ws + .5, 0., 1.); cor = mix(cor, mix(vec3(.56, .03, .014), vec3(.66, .64, .59), r) * (.86 + .24 * grao), zebra); brilho = zebra * .1; }
           }
         } else { /* a pista */
           vec4 r1 = texture2D(uRuido, vec2(d * .21, s * .0052)), r2 = texture2D(uRuido, vec2(d * .75, s * .021));
-          cor = vec3(.098, .097, .1) * (.76 + .48 * grao) * (.84 + .32 * n2.g) * (.9 + .2 * r1.g);
+          cor = vec3(.078, .076, .075) * (.76 + .48 * grao) * (.84 + .32 * n2.g) * (.9 + .2 * r1.g);
           float g = d - vS.z; /* borracha ao longo da trajetória */
           float bor = exp(-g * g / 3.4) * (.34 + .3 * r2.g) + (exp(-pow(abs(g - .8), 2.) * 9.) + exp(-pow(abs(g + .8), 2.) * 9.)) * .2 * smoothstep(.35, .75, r2.r); cor *= 1. - bor * .72;
           cor = mix(cor, cor * 1.35, smoothstep(.93, .99, texture2D(uRuido, vec2(d * .035 + .3, s * .0011)).b) * .5);

@@ -5,7 +5,7 @@ import * as T from "../vendor/three.js";
 const cor = (r, g, b) => new T.Vector3(r, g, b);
 /* sol: altura e direção em graus (0 = este, 90 = sul). Cores em luz linear. */
 export const HORAS = {
-  dia: { sol: [41, 158], corSol: cor(2.5, 2.3, 1.95), ceu: cor(.42, .6, .92), solo: cor(.3, .265, .2), zenite: cor(.06, .2, .58), meio: cor(.2, .43, .86), horizonte: cor(.66, .8, .95), halo: cor(1, .86, .62), nuvem: .6, neblina: 1 },
+  dia: { sol: [38, 158], corSol: cor(3.5, 2.95, 2.1), ceu: cor(.42, .53, .76), solo: cor(.34, .27, .18), zenite: cor(.025, .15, .62), meio: cor(.12, .4, 1.0), horizonte: cor(.72, .93, 1.12), halo: cor(1.1, .86, .5), nuvem: .55, neblina: .9 },
   fim: { sol: [13, 196], corSol: cor(2.9, 1.62, .74), ceu: cor(.38, .43, .68), solo: cor(.27, .2, .155), zenite: cor(.06, .135, .4), meio: cor(.33, .39, .62), horizonte: cor(1.05, .64, .38), halo: cor(1.7, .82, .34), nuvem: .85, neblina: 1.2 }
 };
 export const horaDe = h => h >= 8 && h < 18 ? "dia" : "fim";
@@ -48,9 +48,9 @@ vec3 neblina(vec3 c, vec3 p) {
   vec3 v = p - cameraPosition; float l = length(v); v /= l; float f = 1. - exp(-pow(l * .000165 * uNeblina, 1.12));
   vec3 h = normalize(vec3(v.x, .035, v.z)); return mix(c, ceu(h) * .92, f);
 }
-vec3 fim(vec3 c) { /* curva suave nas luzes altas e passagem para sRGB */
-  c = c * (1. + c * .1) / (1. + c * .62) * 1.04; c = max(c, 0.);
-  float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12);
+vec3 fim(vec3 c) { /* a cor final: contraste de película (escuros fundos, claros que não queimam), sombras frias, luz quente, e passagem para sRGB */
+  c = max(c * .72, 0.); c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
+  float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.2), 0.) * mix(vec3(.98, 1., 1.05), vec3(1.035, 1., .95), smoothstep(.03, .6, l));
   return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
 vec3 clara(vec3 c) { return c * c * (c * .305306011 + .682171111) + c * .012522878; } /* sRGB para linear */

@@ -151,7 +151,7 @@ export async function abre(caixa, G) {
   }
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
   function comandos(c) {
-    const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? 4.200 : 9) * DT; kv += lim(quer - kv, -rampa, rampa);
+    const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(8.2 - c.v * .055, 3.6, 8.2) : 10) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
     let vol = kv, tr = tc.trava || z.includes("trava") ? 1 : 0, ac = tc.acel || z.includes("acel") ? 1 : 0; if (leme.id !== null) vol = leme.v; else if (opc.volante === "inclinar" && inc.ok && !quer && !kv) vol = inc.v; if (g) { if (Math.abs(g.v) > .02) vol = g.v; tr = Math.max(tr, g.tr); ac = Math.max(ac, g.ac); }
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .75 * lim((Math.abs(vol) - .84) / .16, 0, 1) * lim((c.v - 12) / 12, 0, 1);
     /* "Fácil": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da pista. */
@@ -230,8 +230,16 @@ export async function abre(caixa, G) {
   const relogio = () => { if (!log) return "0:00.0"; const t = Math.max(0, C.t), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); };
   let mudSem = 1; const VM = [21, 30, 39, 48, 58, 69, 81, 96], rpmSem = v => { if (v > VM[mudSem - 1] * .985 && mudSem < 8) mudSem++; else if (mudSem > 1 && v < VM[mudSem - 2] * .86) mudSem--; return lim(v / VM[mudSem - 1], .28, 1); };
 
+  /* As imagens aparecem no ecrã a intervalos certos, mas a hora que o navegador dá a cada uma anda uns milésimos para trás e para a frente, e a pista parecia
+     andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença acerta-se aos poucos. */
+  let per = 1 / 60, falta = 0;
+  function compasso(cru) {
+    if (cru > .09) { falta = 0; return Math.min(cru, .1); } const n = Math.max(1, Math.round(cru / per)), d = cru / n - per; if (Math.abs(d) > per * .3) { per = cru; falta = 0; return cru; }
+    per += d * .06; falta += cru - n * per; const q = lim(falta * .08, -per * .1, per * .1); falta -= q; return n * per + q;
+  }
+
   function quadro(agora) {
-    if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = Math.min(cru, .1); gp = comandoDeJogo();
+    if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);

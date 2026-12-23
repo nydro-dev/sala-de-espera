@@ -60,14 +60,17 @@
   }
 
   /* ---------- O carro ----------
-     Acelerações em m/s². A aderência cresce com o quadrado da velocidade, como num carro com asas. */
-  const LADO = v => 17.5 + .007 * v * v, TRAVA = v => 18 + .0049 * v * v, POT = 925, ARRASTO = .00108, TRACAO = v => 12.2 + .0021 * v * v;
+     Acelerações em m/s². A aderência cresce com o quadrado da velocidade, como num carro com asas. É um carro de jogo: agarra mais nas
+     curvas lentas do que um verdadeiro, para virar logo e sair de lá depressa, e a volta fica no mesmo tempo da volta verdadeira. */
+  const LA = 30, LB = .003, TA = 19, TB = .0032, MA = 14, MB = .0021, POT = 840, ARRASTO = .00116; /* de lado, a travar e a puxar: fixo + por v² */
+  const RAIO = 7, CRUZA = .4, ESC = .06, ESCK = 9, TRODA = .045, TRODAV = .0002, TLADO = .05, VOL = 14, VOLV = 45; /* como responde: ver passo() */
+  const LADO = v => LA + LB * v * v, TRAVA = v => TA + TB * v * v, TRACAO = v => MA + MB * v * v;
   const puxa = v => Math.min(TRACAO(v), POT / Math.max(v, 5));
   /* Por tipo de chão: aderência e travagem do próprio chão (fixa + por velocidade). Fora da pista nunca se ganha tempo: o chão
      agarra ou os travões travam, o que for mais, mas não se somam; senão, travar em cima da pintura compensava. */
   const ADERE = [1, .96, .5, .46, .88], AGARRA = [[0, 0], [0, 0], [2.5, .1], [3.2, .32], [5, .13]];
   /* Nas lombas o carro fica leve e nas covas pesado: quanto muda a aderência. */
-  const peso = (lomba, v) => lim(1 + lomba * v * v / ((17.5 + .007 * v * v) / 1.7), .62, 1.3);
+  const peso = (lomba, v) => lim(1 + lomba * v * v * 1.7 / LADO(v), .62, 1.3);
 
   /* Um carro parado ou lançado: s (metros desde a meta, pode ser negativo), d (ao lado do eixo), v (velocidade). */
   function novo(s, d, v) {
@@ -79,20 +82,22 @@
     const P = pista(), n = P.n, ds = P.ds; let i = c.i, h = c.h; c.bate = 0; c.ms = 0;
     if (m.repor) { c.x = P.x[i]; c.z = P.z[i]; h = arco(P.tz[i], P.tx[i]); c.vx = P.tx[i] * 5; c.vz = P.tz[i] * 5; c.r = c.vol = c.tr = c.desliza = 0; }
     /* Os comandos não saltam: o volante e os pedais levam um instante a chegar onde se pede. */
-    const antes = c.v, rv = 9 * DT / (1 + antes / 70); let e = m.vol - c.vol, vol = c.vol, ac = c.ac, tr = c.tr;
+    const antes = c.v, rv = VOL * DT / (1 + antes / VOLV); let e = m.vol - c.vol, vol = c.vol, ac = c.ac, tr = c.tr;
     vol += e > rv ? rv : e < -rv ? -rv : e; e = m.ac - ac; ac += e > 6 * DT ? 6 * DT : e < -9 * DT ? -9 * DT : e; e = m.tr - tr; tr += e > 9 * DT ? 9 * DT : e < -12 * DT ? -12 * DT : e; c.vol = vol; c.ac = ac; c.tr = tr;
     roda(h); const fx = COS, fz = SEN; let vx = c.vx, vz = c.vz, vl = vx * fx + vz * fz, vt = vz * fx - vx * fz, tx = P.tx[i], tz = P.tz[i]; const v2 = vl * vl + vt * vt, v = Math.sqrt(v2), sentido = tx * fx + tz * fz;
-    const g0 = ADERE[c.piso], ld = 17.5 + .007 * v2; let g = 1 + P.lomba[i] * v2 * 1.7 / ld; g = g0 * (g < .62 ? .62 : g > 1.3 ? 1.3 : g);
-    /* Ao comprido: motor, travões, ar, chão e inclinação. O que se gasta a travar ou a acelerar falta para virar. */
-    const gl = ld * g, gt = (18 + .0049 * v2) * g, vm = vl > 5 ? vl : 5; let motor = 0;
-    if (tr <= .1) { const pega = (12.2 + .0021 * vl * vl) * g, pot = POT / vm; motor = ac * (pega < pot ? pega : pot); }
-    const trava = tr * gt; let uso = (motor * .55 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - .6 * uso * uso);
+    const g0 = ADERE[c.piso], ld = LA + LB * v2; let g = 1 + P.lomba[i] * v2 * 1.7 / ld; g = g0 * (g < .62 ? .62 : g > 1.3 ? 1.3 : g);
+    /* Ao comprido: motor, travões, ar, chão e inclinação. O que os pneus gastam a virar falta para acelerar, e o que gastam a travar falta, em parte, para virar. */
+    const gl = ld * g, gt = (TA + TB * v2) * g, vm = vl > 5 ? vl : 5, r1 = vl / RAIO, r2 = gl / vm; let motor = 0, vira = vol * (r1 < r2 ? r1 : r2);
+    if (tr <= .1) { const w = vira / r2, pega = (MA + MB * vl * vl) * g * Math.sqrt(1 - .84 * w * w), pot = POT / vm; motor = ac * (pega < pot ? pega : pot); }
+    const trava = tr * gt; let uso = (motor * .5 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - CRUZA * uso * uso);
     let a = motor - ARRASTO * vl * vl - trava - 9.8 * P.sobe[i] * sentido; if (ac < .1) a -= .8 + .02 * vl; if (g0 < 1 && vl > .5) { const q = AGARRA[c.piso][0] + AGARRA[c.piso][1] * vl; if (q > trava) a -= q - trava; }
     vl += a * DT; if (vl < 0) vl = 0;
-    /* De lado: o volante pede uma rotação, limitada pela aderência, e os pneus trazem a velocidade atrás do nariz do carro. */
-    const r1 = vl / 8, r2 = 1.1 * livre / (vl > 4 ? vl : 4); let r = c.r; r += (vol * (r1 < r2 ? r1 : r2) - r) * (DT / .075); c.r = r;
-    const quer = -vt / .075, f = quer > livre ? livre : quer < -livre ? -livre : quer; vt += f * DT;
-    if (f !== quer) { const q = (quer < 0 ? -quer : quer) / livre - .8; c.desliza = q > 1 ? 1 : q; } else if (c.desliza > 0) { const q = c.desliza - 4 * DT; c.desliza = q > 0 ? q : 0; }
+    /* De lado: volante a fundo é a curva mais apertada que os pneus aguentam a esta velocidade. O nariz vira logo e os pneus trazem a velocidade atrás dele;
+       a travar, o nariz continua a entrar na curva, mas a partir de um certo ângulo pára de rodar: o carro nunca faz pião. */
+    const foge = (vira > 0 ? -vt : vt) / vm; if (foge > ESC) { const q = 1 - (foge - ESC) * ESCK; vira = q > 0 ? vira * q : 0; }
+    let r = c.r; r += (vira - r) * (DT / (TRODA + TRODAV * vl)); c.r = r;
+    const quer = -vt / TLADO, f = quer > livre ? livre : quer < -livre ? -livre : quer; vt += f * DT;
+    let q0 = ((quer < 0 ? -quer : quer) / livre - 1.15) * .8; if (q0 > 1) q0 = 1; const q1 = c.desliza - 4 * DT; c.desliza = q0 > q1 ? (q0 > 0 ? q0 : 0) : q1 > 0 ? q1 : 0;
     vx = vl * fx - vt * fz; vz = vl * fz + vt * fx; h += r * DT; let x = c.x + vx * DT, z = c.z + vz * DT;
     /* Onde está: a projeção no eixo; se passou de meia amostra, muda-se para a vizinha. */
     let rx = x - P.x[i], rz = z - P.z[i], d = rz * tx - rx * tz, q = 1 - d * P.k[i], ao = (rx * tx + rz * tz) / (q > .2 ? q : .2);
@@ -103,7 +108,7 @@
       const fora = d > mx ? d - mx : d - mn, lado = fora > 0 ? 1 : -1; x += tz * fora; z -= tx * fora; d -= fora;
       let vn = vz * tx - vx * tz, vs = vx * tx + vz * tz;
       if (vn * lado > 0) { const b = vn * lado; c.bate = b; vs *= Math.max(.2, 1 - .02 * b) * (b > .5 ? .98 : .9985); vn = -vn * .2; vx = vs * tx - vn * tz; vz = vs * tz + vn * tx; }
-      const cr = fx * tz - fz * tx, vira = sentido < 0 ? -cr : cr; if (vira * lado < 0) h += vira * 7 * DT;
+      const cr = fx * tz - fz * tx, torce = sentido < 0 ? -cr : cr; if (torce * lado < 0) h += torce * 7 * DT;
     }
     const m0 = P.meia[i] + .3; c.d = d; c.piso = d < m0 && d > -m0 ? 0 : solo(P, i, d);
     const vf = Math.sqrt(vx * vx + vz * vz); c.x = x; c.z = z; c.h = h; c.vx = vx; c.vz = vz; c.v = vf; c.contra = sentido < -.2 && vf > 3; c.ax = (vf - antes) / DT; c.ay = f; c.t += DT;
@@ -146,12 +151,12 @@
   /* ---------- Pilotos da casa: guiam o mesmo carro pela trajetória ideal, cada um com o seu à-vontade (arte) ----------
      ms é o tempo que cada um faz com esta física; se ela mudar, testes/bolide.teste.mjs avisa.
      Com "lado", em vez da trajetória ideal segue a pista a essa distância do meio. */
-  const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", arte: .785, ms: 95150, medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", arte: .875, ms: 85782, medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", arte: .95734, ms: 78750, medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", arte: .98767, ms: 76466, medalha: "Azulejo" }];
+  const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", arte: .763055, ms: 95150, medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", arte: .85021, ms: 85782, medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", arte: .930445, ms: 78750, medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", arte: .959432, ms: 76466, medalha: "Azulejo" }];
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
   const frente = c => (c.i + Math.round((5 + c.v * .2) / pista().ds)) % pista().n; /* o ponto da pista para onde se olha */
   function piloto(c, arte, lado) {
     const P = ideal(), n = P.n, a = frente(c), livre = lado === undefined, ax = (livre ? P.lx[a] : P.x[a] - P.tz[a] * lado) - c.x, az = (livre ? P.lz[a] : P.z[a] + P.tx[a] * lado) - c.z, m = ax * ax + az * az; roda(c.h);
-    const kq = 2 * (COS * az - SEN * ax) / m, v = Math.max(4, c.v), kx = Math.min(1 / 8, 1.1 * LADO(v) * peso(P.lomba[c.i], v) / (v * v)); /* perseguição pura: a curva que leva ao ponto da frente */
+    const kq = 2 * (COS * az - SEN * ax) / m, v = Math.max(4, c.v), kx = Math.min(1 / RAIO, LADO(v) * peso(P.lomba[c.i], v) / (v * v)); /* perseguição pura: a curva que leva ao ponto da frente */
     const e = P.vi[(c.i + Math.round(c.v * .05 / P.ds)) % n] * arte - c.v;
     return comando(lim(kq / kx, -1, 1), e < -.5 ? 0 : lim(e * .5 + .6, 0, 1), e < -.5 ? lim(-e * .25, 0, 1) : 0);
   }
