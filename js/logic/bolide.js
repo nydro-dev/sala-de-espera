@@ -144,11 +144,13 @@
   }
 
   /* ---------- Pilotos da casa: guiam o mesmo carro pela trajetória ideal, cada um com o seu à-vontade (arte) ----------
-     ms é o tempo que cada um faz com esta física; se ela mudar, testes/bolide.teste.mjs avisa. */
+     ms é o tempo que cada um faz com esta física; se ela mudar, testes/bolide.teste.mjs avisa.
+     Com "lado", em vez da trajetória ideal segue a pista a essa distância do meio. */
   const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", arte: .785, ms: 95150, medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", arte: .875, ms: 85782, medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", arte: .95734, ms: 78750, medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", arte: .98767, ms: 76466, medalha: "Azulejo" }];
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
-  function piloto(c, arte) {
-    const P = ideal(), n = P.n, a = (c.i + Math.round((5 + c.v * .2) / P.ds)) % n, ax = P.lx[a] - c.x, az = P.lz[a] - c.z, m = ax * ax + az * az; roda(c.h);
+  const frente = c => (c.i + Math.round((5 + c.v * .2) / pista().ds)) % pista().n; /* o ponto da pista para onde se olha */
+  function piloto(c, arte, lado) {
+    const P = ideal(), n = P.n, a = frente(c), livre = lado === undefined, ax = (livre ? P.lx[a] : P.x[a] - P.tz[a] * lado) - c.x, az = (livre ? P.lz[a] : P.z[a] + P.tx[a] * lado) - c.z, m = ax * ax + az * az; roda(c.h);
     const kq = 2 * (COS * az - SEN * ax) / m, v = Math.max(4, c.v), kx = Math.min(1 / 8, 1.1 * LADO(v) * peso(P.lomba[c.i], v) / (v * v)); /* perseguição pura: a curva que leva ao ponto da frente */
     const e = P.vi[(c.i + Math.round(c.v * .05 / P.ds)) % n] * arte - c.v;
     return comando(lim(kq / kx, -1, 1), e < -.5 ? 0 : lim(e * .5 + .6, 0, 1), e < -.5 ? lim(-e * .25, 0, 1) : 0);
@@ -201,6 +203,6 @@
   const LANCA = -470;
   function lancado() { const P = ideal(), i = Math.round((P.L + LANCA) / P.ds), c = novo(LANCA, P.linha[i], P.vi[i] * .93); return c; }
 
-  LG.bolide = { DT, HZ, PI, pista, ideal, perfil, solo, novo, lancado, passo, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO };
+  LG.bolide = { DT, HZ, PI, pista, ideal, perfil, solo, novo, lancado, passo, frente, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.bolide;
 })(typeof globalThis !== "undefined" ? globalThis : this);

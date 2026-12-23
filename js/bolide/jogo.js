@@ -9,7 +9,7 @@ import { som } from "./som.js";
 
 const B = SalaLogica.bolide, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, settings, setSetting, toast, modal, ranking, stats, ui, vibrate, motion, sound } = Sala;
 const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3), RAD = Math.PI / 180;
-const ENTREGA = -170, ARTE_PARTIDA = .93; /* onde o piloto automático larga o volante e como guia até lá */
+const ENTREGA = -170, ARTE_PARTIDA = .93, LADO_PARTIDA = -3.6; /* onde o piloto automático larga o volante, como guia até lá e a que distância do meio da reta deixa o carro */
 const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id;
 /* As opções e o que cada uma aceita; a primeira é a de origem. */
 const OPCOES = { ajuda: ["normal", "facil", "manual"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
@@ -133,9 +133,13 @@ export async function abre(caixa, G) {
     let vol = kv, tr = tc.trava || z.includes("trava") ? 1 : 0, ac = tc.acel || z.includes("acel") ? 1 : 0; if (leme.id !== null) vol = leme.v; else if (opc.volante === "inclinar" && inc.ok && !quer && !kv) vol = inc.v; if (g) { if (Math.abs(g.v) > .02) vol = g.v; tr = Math.max(tr, g.tr); ac = Math.max(ac, g.ac); }
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .75 * lim((Math.abs(vol) - .84) / .16, 0, 1) * lim((c.v - 12) / 12, 0, 1);
     /* "Fácil": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da pista. */
-    if (opc.ajuda === "facil") { const p = B.piloto(c, .87); vol += (p.vol - vol) * .4; if (tr < .1) { ac = c.piso > 1 ? 1 : p.ac; tr = c.piso > 1 ? 0 : p.tr; } }
+    if (opc.ajuda === "facil") { const p = B.piloto(c, .8); vol += (p.vol - vol) * .4; if (tr < .1) { ac = c.piso > 1 ? 1 : p.ac; tr = c.piso > 1 ? 0 : p.tr; } }
+    /* Quem não está a virar quer ir a direito: o carro alinha-se com a pista, com tão pouca força que não faz as curvas por ninguém. */
+    if (opc.ajuda === "normal" && Math.abs(vol) < .2 && c.v > 8 && !c.contra) vol += lim(B.piloto(c, 1, c.d).vol, -.1, .1) * (1 - Math.abs(vol) / .2);
     const r = pedeRepor; pedeRepor = false; return B.comando(vol, ac, tr, r);
   }
+  /* A entrada lançada sai da trajetória ideal, que passa rente à relva, e acaba com o carro direito e com folga dos dois lados. */
+  function entrada(c) { const t = lim((c.dist + 420) / 160, 0, 1); return B.piloto(c, ARTE_PARTIDA, P.linha[B.frente(c)] * (1 - t) + LADO_PARTIDA * t); }
 
   /* ---------- A corrida ---------- */
   const CI = ["x", "z", "h", "vx", "vz", "v", "r", "d", "ax", "ay", "vol"], CC = CI.concat("s", "dist"), copia = (a, b) => { for (const k of CC) a[k] = b[k]; return a; };
@@ -155,7 +159,7 @@ export async function abre(caixa, G) {
   function novaVolta() { e0 = B.estado(C); log = []; ps = []; T = new Float32Array(P.n + 1); tk = 1; td = C.dist; tt = C.t; const id = rival(), r = refs[id]; fan = null; if (r) { const c = B.carro(r.e); if (c) { fan = { id, r, c, a: copia({}, c), k: 0, alfa: 0 }; fan.salto = (C.t - c.t) / DT; } } s.fantasma(0, fan && opc.fantasma ? COR[fan.id] : null); D.nome.className = "bo-nome " + (fan ? fan.id : ""); }
   function andaFantasma() { copia(fan.a, fan.c); const l = fan.r.log; B.passo(fan.c, fan.k < l.length ? B.decifra(l[fan.k++]) : B.piloto(fan.c, .8)); }
   function umPasso() {
-    copia(A, C); const m = modo === "partida" ? B.piloto(C, ARTE_PARTIDA) : auto ? B.piloto(C, auto) : comandos(C); if (log) log.push(B.codigo(m)); if (m.repor) s.salta(); const v = C.voltas; B.passo(C, m); if (m.repor) copia(A, C); if (fan) andaFantasma();
+    copia(A, C); const m = modo === "partida" ? entrada(C) : auto ? B.piloto(C, auto) : comandos(C); if (log) log.push(B.codigo(m)); if (m.repor) s.salta(); const v = C.voltas; B.passo(C, m); if (m.repor) copia(A, C); if (fan) andaFantasma();
     if (C.bate > 2.500) { if (sm) sm.pancada(C.bate); if (C.bate > 7) vibrate(40); }
     if (log) { const d = C.ms ? P.L : C.dist, t = C.ms ? C.ms / 1000 : C.t; for (; tk <= P.n && tk * P.ds <= d; tk++) T[tk] = tt + (t - tt) * lim((tk * P.ds - td) / Math.max(1e-6, d - td), 0, 1); td = d; tt = t; if (ps.length < 2 && C.dist >= PARCIAIS[ps.length] * P.L) parcial(); }
     if (C.ms) acabou(C.ms); if (C.ms || C.voltas !== v) novaVolta(); if (modo === "partida" && C.dist > ENTREGA) { poeModo("corre"); conta("Vai!"); if (sm) sm.apito(990, .35, .2); }
@@ -224,7 +228,7 @@ export async function abre(caixa, G) {
   }
   function opcoes() {
     const c = el("div", { class: "bo-opc" }), linha = (t, k, itens, sub, depois) => { const f = el("div", { class: "field col" }, '<span class="lbl">' + t + "<small></small></span>"), n = f.querySelector("small"), diz = v => { n.textContent = typeof sub === "object" ? sub[v] || "" : sub || ""; n.hidden = !n.textContent; }; f.appendChild(ui.seg(itens.map(([id, label]) => ({ id, label })), opc[k], v => { opc[k] = v; guarda(); poeOpc(); diz(v); if (depois) depois(v, f); }, t)); diz(opc[k]); c.appendChild(f); return f; };
-    linha("Ajuda a guiar", "ajuda", [["facil", "Fácil"], ["normal", "Normal"], ["manual", "Manual"]], { facil: "Só viras, e o carro dá uma mão. Acelera e trava sozinho.", normal: "Viras e travas: o carro acelera sozinho.", manual: "Viras, travas e aceleras." });
+    linha("Ajuda a guiar", "ajuda", [["facil", "Fácil"], ["normal", "Normal"], ["manual", "Manual"]], { facil: "Só viras, e o carro dá uma mão. Acelera e trava sozinho, com calma.", normal: "Viras e travas: o carro acelera sozinho.", manual: "Viras, travas e aceleras." });
     linha("Virar", "volante", [["polegar", "Polegar"], ["botoes", "Botões"], ["inclinar", "Inclinar"]], { polegar: "Pousa o polegar e desliza para os lados.", botoes: "Duas setas grandes.", inclinar: "O telemóvel é o volante." }, async (v, f) => { if (v === "inclinar" && !await pedeInclinar()) { toast("Este aparelho não deixou usar a inclinação."); opc.volante = "polegar"; guarda(); poeOpc(); modal.close(); opcoes(); } });
     linha("Resposta do volante", "resposta", [["suave", "Suave"], ["normal", "Normal"], ["direta", "Direta"]]); linha("Mão do volante", "mao", [["esquerda", "Esquerda"], ["direita", "Direita"]]);
     linha("Linha de travagem", "linha", [[true, "Mostrar"], [false, "Esconder"]], "Verde para acelerar, vermelha para travar."); linha("Carro fantasma", "fantasma", [[true, "Mostrar"], [false, "Esconder"]]);

@@ -51,8 +51,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo-bts{position:absolute;right:calc(var(--d) + 14px);top:calc(var(--c) + 10px);z-index:4;gap:8px}
 .bo-repor{position:absolute;left:50%;bottom:calc(var(--b) + 33%);z-index:4;display:none;transform:translateX(-50%)}
 .bo.parado[data-modo="corre"] .bo-repor{display:inline-flex}
-.bo-conta{position:absolute;inset:auto 0 58%;text-align:center;pointer-events:none}
-.bo-conta b{display:inline-block;font:400 7.500rem/1 var(--num);text-shadow:0 4px 0 rgba(8,15,36,.55),0 0 26px rgba(8,15,36,.45)}
+.bo-conta{position:absolute;inset:calc(var(--c) + 224px) 0 auto;text-align:center;pointer-events:none}
+.bo-conta b{display:inline-block;font:400 min(7.500rem,14vh)/1 var(--num);text-shadow:0 4px 0 rgba(8,15,36,.55),0 0 26px rgba(8,15,36,.45)}
 .bo-conta .vai{color:var(--ocre)}
 :root.anim .bo-conta b{animation:bo-salta .5s cubic-bezier(.2,.9,.3,1.200)}
 @keyframes bo-salta{from{transform:scale(1.700);opacity:0}}
@@ -171,8 +171,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 /* deitado, a placa fica à esquerda do meio, para se continuar a ver a reta */
 .bo[data-lado="largo"] .bo-placa{top:calc(var(--c) + 12px);left:max(calc(var(--e) + 282px),calc(50% - 142px))}
 .bo[data-lado="largo"] .bo-dica{top:calc(var(--c) + 66px)}
-.bo[data-lado="largo"] .bo-conta{bottom:52%}
-.bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,32vh)}
+.bo[data-lado="largo"] .bo-conta{top:calc(var(--c) + 134px)}
+.bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,23vh)}
 /* de pé num ecrã baixo, ou com as barras do navegador à mostra */
 @media (max-height:740px){
   .bo[data-lado="alto"] .bo-painel{gap:8px}
