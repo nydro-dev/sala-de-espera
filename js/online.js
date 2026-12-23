@@ -15,7 +15,8 @@
     minas: ["beginner", "easy", "medium", "hard", "extreme", "dia"],
     soli: ["d3", "dia"],
     dobra: ["s3", "s4", "s5"],
-    palavras: ["dia"]
+    palavras: ["dia"],
+    concelho: ["dia"]
   };
   const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;

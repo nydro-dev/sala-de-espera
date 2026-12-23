@@ -7,7 +7,8 @@ const POR_HORA = 120; /* resultados por conta e por hora: mais do que isto não 
 const ERROS = {
   tempo: "O tempo deste jogo não é possível.", dia: "Este desafio já não é de hoje.", "por acabar": "O jogo não está acabado.",
   semente: "Este jogo é de uma versão antiga da app.", jogo: "Este jogo não tem ranking online.",
-  palavra: "Uma das palavras não está na lista do jogo.", tentativas: "As tentativas não batem certo com a palavra do dia."
+  palavra: "Uma das palavras não está na lista do jogo.", tentativas: "As tentativas não batem certo com a palavra do dia.",
+  concelhos: "As tentativas não batem certo com o concelho do dia."
 };
 
 export async function onRequestPost({ request, env, waitUntil }) {

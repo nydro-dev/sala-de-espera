@@ -4,6 +4,7 @@ Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Fu
 
 ## Jogos
 - **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Cada quadrado completo pinta um azulejo do painel. Inclui notas a lápis, desfazer e pistas que explicam o raciocínio.
+- **Concelhos**: descobrir um dos 308 concelhos de Portugal pelo contorno, em seis tentativas. Cada tentativa diz a distância, a direção e a proximidade, e se faz fronteira. Há o concelho do dia, no desafio do dia (308 dias sem repetir), e o jogo livre. Os descobertos ficam pintados no **Passaporte**, um mapa do país com os distritos e as ilhas.
 - **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta. Também se joga com amigos, cada um no seu aparelho.
 - **Bisca** (de três cartas), a dois contra o Avelino, a quatro com a Dona Graça por parceira, ou com amigos. Não é obrigatório assistir, e a carta do trunfo é a última do monte.
 - **Minas** com tabuleiros de 8×8 a 30×20 (cinco dificuldades). Os tabuleiros largos rodam no telemóvel ao alto e têm lupa para casas do tamanho do dedo. A primeira casa nunca rebenta.
@@ -20,7 +21,7 @@ O Blackjack e a Roleta partilham uma banca de fichas virtuais (sem valor real e 
 Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata, a Sueca e a Bisca, pontuação e um top 10 (por dificuldade, tabuleiro ou modo, consoante o jogo).
 
 ## Desafio do dia, estatísticas e partilha
-- **Desafio do dia** (no topo do menu): a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto a palavra, que é uma por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
+- **Desafio do dia** (no topo do menu): o concelho do dia, a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto o concelho e a palavra, que são um por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
 - **Estatísticas** por jogo e dificuldade, na janela do ranking: jogos, vitórias, sequência, melhor sequência e tempos (ou melhor pontuação e média, nos jogos só de pontos).
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
 
@@ -107,7 +108,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v26` → `sala-v27`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v32` → `sala-v33`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 
@@ -116,6 +117,9 @@ Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou d
 
 ## Privacidade
 Sem cookies, sem publicidade e sem pedidos a serviços de terceiros (os tipos de letra e o ranking vêm do próprio site). Os jogos a meio, as definições, o ranking local e as estatísticas ficam no armazenamento local do browser. Partilhar um resultado, um duelo ou um código de progresso só envia o que tu escolheres. Sem o ranking online ligado, o único pedido próprio é uma contagem de visitas, no máximo uma por dia e por aparelho, que o servidor guarda apenas como total diário, sem IP nem identificadores. Com o ranking online ligado, o servidor guarda a alcunha, resumos da palavra-passe (PBKDF2), do código de reserva e das sessões, e os resultados (nada de email, IP ou aparelho), com prazos de apagamento. Os pormenores estão em [privacidade.html](privacidade.html).
+
+## Créditos do mapa
+Os contornos dos concelhos (`js/data/concelhos.js` e o cartaz do jogo) vêm da Carta Administrativa Oficial de Portugal (CAOP 2020), da [Direção-Geral do Território](https://www.dgterritorio.gov.pt/dados-abertos), com licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt). Foram simplificados, e os ilhéus mais afastados saíram; `scripts/preparar-concelhos.js` diz como e volta a gerar o ficheiro. Nunca reordenar a lista: o calendário e os Passaportes guardam a posição.
 
 ## Créditos e licenças das listas de palavras
 - `js/data/validas.js`, `validas-4.js`, `validas-6.js` e `validas-7.js` (palavras aceites nas Palavras) derivam do dicionário pt_PT do [Projecto Natura](https://natura.di.uminho.pt/), da Universidade do Minho (© 2006–2012 José João de Almeida, Rui Vilela e Alberto Simões), e são distribuídos sob a Mozilla Public License 1.1 (`licencas/MPL-1.1.txt`).

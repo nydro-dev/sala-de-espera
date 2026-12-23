@@ -10,6 +10,7 @@ import "../../js/logic/minas.js";
 import "../../js/logic/dobra.js";
 import "../../js/logic/solitario.js";
 import "../../js/logic/palavras.js";
+import "../../js/logic/concelho.js";
 import "../../js/data/validas.js";
 import "../../js/data/solucoes.js";
 import "../../js/data/validas-4.js";
@@ -31,7 +32,8 @@ export const JOGOS = {
   minas: ["beginner", "easy", "medium", "hard", "extreme", "dia"],
   soli: ["d3", "dia"],
   dobra: ["s3", "s4", "s5"],
-  palavras: ["dia"]
+  palavras: ["dia"],
+  concelho: ["dia"]
 };
 /* Tempos mínimos plausíveis (segundos), à volta dos recordes humanos conhecidos. */
 const MIN_T = {
@@ -124,6 +126,11 @@ export function validar(b, hoje) {
     if (r.erro) return erro(r.erro);
     /* Online contam só os pontos da tentativa, sem o bónus de sequência (que depende do histórico do aparelho). */
     return out(r.won ? L.palavras.POINTS[r.tries - 1] : 0, r.won);
+  }
+  if (jogo === "concelho") {
+    const r = L.concelho.repetir({ ds: dia, guesses: b.guesses });
+    if (r.erro) return erro(r.erro);
+    return out(r.won ? L.concelho.POINTS[r.tries - 1] : 0, r.won);
   }
   return erro("jogo");
 }

@@ -11,7 +11,7 @@ test("tirar a senha mostra o talão e fica guardada", async () => {
   await p.getByRole("button", { name: "Tirar a senha de hoje" }).click();
   await p.locator(".daily .dn").waitFor();
   const n = await p.locator(".daily .dn").textContent(); assert.match(n, /^A\d{3}$/);
-  assert.equal(await guardado(p, "senha"), HOJE); assert.equal(await p.locator(".daily .dg").count(), 4);
+  assert.equal(await guardado(p, "senha"), HOJE); assert.equal(await p.locator(".daily .dg").count(), 5);
   assert.equal(await p.locator(".sl3-f-talao").isVisible(), true);
   await p.reload(); await p.locator(".daily .dn").waitFor(); assert.equal(await p.locator(".daily .dn").textContent(), n);
   assert.deepEqual(erros, []); await c.close();

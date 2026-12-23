@@ -18,14 +18,14 @@
   }
 
   /* ---------- Desafio do dia (topo do menu) ---------- */
-  const SHORT = { palavras: "🔤", sudoku: "🔢", minas: "💣", soli: "🃏" };
+  const SHORT = { concelho: "🗺️", palavras: "🔤", sudoku: "🔢", minas: "💣", soli: "🃏" };
   function dailyState(g) {
     const r = g.dailyResult ? g.dailyResult() : daily.result(g.id);
     if (r) return { done: true, r, text: g.dailyText && r.won ? g.dailyText(r) : r.won ? fmtNum(r.score) + " pts" : (g.dailyLost || "Sem vitória") + (r.score ? " · " + fmtNum(r.score) : ""), cls: r.won ? "good" : "" };
     if (g.dailyPlaying && g.dailyPlaying()) return { done: false, text: "A meio", cls: "blue" };
     return { done: false, text: "Por jogar", cls: "yellow" };
   }
-  /* A senha: antes de a tirar, só o convite; depois, o talão com os quatro jogos. "nova" = acabou de sair da máquina. */
+  /* A senha: antes de a tirar, só o convite; depois, o talão com os cinco jogos. "nova" = acabou de sair da máquina. */
   function drawDaily(nova) {
     const box = $("m-daily"); box.innerHTML = ""; box.className = "daily" + (nova ? " sai" : "");
     const list = daily.GAMES.map(gameById).filter(g => g && g.ready && g.daily);
@@ -35,7 +35,7 @@
     if (!nova && Sala.sala) Sala.sala.mostrar();
     if (Sala.sala && !Sala.sala.tirada() && !states.some(s => s.done || s.cls === "blue")) {
       box.classList.add("por-tirar");
-      box.innerHTML = "<div><h2>Desafio do dia</h2><p>Quatro jogos, iguais para toda a gente. Cada um pinta uma parte do azulejo de hoje.</p></div>";
+      box.innerHTML = "<div><h2>Desafio do dia</h2><p>Cinco jogos, iguais para toda a gente. Cada um pinta uma parte do azulejo de hoje.</p></div>";
       const t = el("button", { class: "btn primary", type: "button" }, "Tirar senha");
       t.onclick = () => { t.disabled = true; Sala.sala.tirar(); };
       box.appendChild(t); return;
@@ -72,7 +72,7 @@
   /* ---------- Menu ----------
      Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
      para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
-  const ORDEM = ["sudoku", "sueca", "bisca", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const ORDEM = ["sudoku", "concelho", "sueca", "bisca", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
   const TEMPOS = [1, 5, 15];
   let tempo = 0;
   const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);

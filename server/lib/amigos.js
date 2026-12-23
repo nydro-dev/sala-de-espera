@@ -8,7 +8,7 @@ import { diasAtras, OCULTA } from "./comum.js";
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
 export const DUELOS_PAR = 10, DUELOS_DIA = 60; /* duelos por acabar entre duas pessoas; duelos novos por conta em 24 horas */
 export const DIAS_POR_JOGAR = 30;
-const DIARIOS = "'palavras','sudoku','minas','soli'";
+const DIARIOS = "'concelho','palavras','sudoku','minas','soli'";
 
 /* Jogos com duelo: dificuldades, forma do tabuleiro (semente, semente e primeira casa, ou a palavra) e se o tempo desempata. */
 const SEMENTE = /^[0-9a-z]{4}$/;

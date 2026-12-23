@@ -61,7 +61,7 @@
   /* Quais os lugares do mês com azulejo: null fora do mês, true assente, false só argamassa. */
   function vidrados() {
     const [a, m] = daily.today().split("-").map(Number), c1 = painel.coluna1(a, m), n = painel.diasDe(a, m);
-    return Array.from({ length: 42 }, (_, k) => { const d = k - c1 + 1; if (d < 1 || d > n) return null; const ds = painel.data(a, m, d); return ds === daily.today() && vistoSalta ? painel.PARTES.some(p => vistoSalta[p]) : painel.partes(ds) > 0; });
+    return Array.from({ length: 42 }, (_, k) => { const d = k - c1 + 1; if (d < 1 || d > n) return null; const ds = painel.data(a, m, d); return ds === daily.today() && vistoSalta ? painel.TODAS.some(p => vistoSalta[p]) : painel.partes(ds) > 0; });
   }
 
   /* Sem 3D: a fotografia traz o painel em branco, o relógio sem ponteiros e os tambores vazios.
@@ -225,7 +225,7 @@
   function assenta() {
     if (!vistoSalta || !cena || !visivel || fimTirar || cena.ocupada()) return;
     const st = hojeEstado(), [a, m, d] = daily.today().split("-").map(Number), fim = () => { vistoSalta = null; store.set("painelVisto", { ds: daily.today(), st }); cena && cena.desenhaPainel(); rotulos(); };
-    const bate = () => { sound.azulejo(); vibrate(25); if (painel.partes(daily.today()) === 4) { Sala.fx.confetti(); toast("Azulejo de hoje completo."); } };
+    const bate = () => { sound.azulejo(); vibrate(25); if (painel.completo(daily.today())) { Sala.fx.confetti(); toast("Azulejo de hoje completo."); } };
     cena.assentar(painel.coluna1(a, m) + d - 1, (c, W) => painel.azulejo(c, 0, 0, W, daily.today(), st), bate, fim);
   }
   function mostrar() {
@@ -233,7 +233,7 @@
     if (epocaMudou()) { G.natal = !G.natal; caixa.classList.toggle("natal", G.natal); botoes.presepio.hidden = !G.natal; delete caixa.dataset.fase; if (cena) parar3d(); }
     painel.recolher();
     const v = store.get("painelVisto", null), st = hojeEstado(), antes = v && v.ds === daily.today() ? v.st : {};
-    vistoSalta = painel.PARTES.some(p => (st[p] || 0) > (antes[p] || 0)) ? antes : null;
+    vistoSalta = painel.TODAS.some(p => (st[p] || 0) > (antes[p] || 0)) ? antes : null;
     if (Object.keys(st).length && !tirada()) store.set("senha", daily.today());
     if (!podeIr()) semVoo();
     atualizaLuz(); poeBotoes(); rotulos(); desenha2d(); try { document.fonts.ready.then(desenha2d); } catch (e) {}

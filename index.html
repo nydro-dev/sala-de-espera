@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sala de Espera">
-<meta name="description" content="Sudoku, Sueca, Bisca, Elétrico, Palavras, Minas, Solitário, Dobra, Pastel de Nata, Blackjack e Roleta para os intervalos, com desafio do dia, cartas e duelos com amigos, estatísticas e ranking local.">
+<meta name="description" content="Sudoku, Concelhos, Sueca, Bisca, Elétrico, Palavras, Minas, Solitário, Dobra, Pastel de Nata, Blackjack e Roleta para os intervalos, com desafio do dia, cartas e duelos com amigos, estatísticas e ranking local.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -17,6 +17,7 @@
 <link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sala.css">
+<link rel="stylesheet" href="css/concelho.css">
 <script>
 /* Aplica o tema antes de desenhar, para não piscar. */
 (function(){try{var s=JSON.parse(localStorage.getItem("sde:settings")||"{}");if(s.theme==="light"||s.theme==="dark")document.documentElement.dataset.theme=s.theme;var r=s.anim==="always"||(s.anim!=="reduced"&&!matchMedia("(prefers-reduced-motion: reduce)").matches);if(r)document.documentElement.classList.add("anim")}catch(e){}})();
@@ -90,6 +91,7 @@
 <script src="js/logic/dobra.js"></script>
 <script src="js/logic/solitario.js"></script>
 <script src="js/logic/palavras.js"></script>
+<script src="js/logic/concelho.js"></script>
 <script src="js/logic/nata.js"></script>
 <script src="js/logic/sueca.js"></script>
 <script src="js/logic/bisca.js"></script>
@@ -101,7 +103,10 @@
 <script src="js/cartazes.js"></script>
 <script src="js/mesa.js"></script>
 <script src="js/mesas.js"></script>
+<script src="js/data/concelhos.js"></script>
+<script src="js/passaporte.js"></script>
 <script src="js/games/sudoku.js"></script>
+<script src="js/games/concelho.js"></script>
 <script src="js/games/minas.js"></script>
 <script src="js/games/dobra.js"></script>
 <script src="js/data/validas.js"></script>

@@ -57,6 +57,21 @@ test("resultado: o servidor repete as jogadas e só aceita o desafio uma vez", a
   const k = await pede("GET", "ranking?jogo=palavras&modo=dia&dia=" + dia, null, d.sessao); assert.equal(k.d.lista[0].alcunha, "Teste Dois"); assert.equal(k.d.lista[0].eu, true);
 });
 
+test("concelho do dia: só aceita tentativas possíveis e calcula os pontos", async () => {
+  const L = (await logica()).concelho, dia = HOJE(), certo = L.dailyIndex(dia), maus = [...Array(6)].map((_, k) => (certo + k + 1) % L.N), s = await entra("Teste Mapa"), s2 = await entra("Teste Mapa Dois");
+  const b = { jogo: "concelho", modo: "dia", dia, tempo: 40 }, MAL = /não batem certo com o concelho do dia/;
+  await recusa("por acabar", { ...b, guesses: maus.slice(0, 3) }, s, POR_ACABAR);
+  await recusa("continuar depois de acertar", { ...b, guesses: [certo, maus[0]] }, s, MAL);
+  await recusa("repetir um concelho", { ...b, guesses: [maus[0], maus[0], certo] }, s, MAL);
+  await recusa("concelho que não existe", { ...b, guesses: [308, certo] }, s, MAL);
+  await recusa("sete tentativas", { ...b, guesses: [...maus, certo] }, s, MAL);
+  await recusa("outro dia", { ...b, dia: "2020-01-01", guesses: [certo] }, s, /já não é de hoje/);
+  await aceita({ ...b, guesses: [maus[0], maus[1], certo] }, s, 600);
+  assert.equal((await envia({ ...b, guesses: [certo] }, s)).s, 409);
+  await aceita({ ...b, guesses: maus }, s2, 0, false);
+  const k = await pede("GET", "ranking?jogo=concelho&modo=dia&dia=" + dia, null, s); assert.deepEqual(k.d.lista.map(x => [x.alcunha, x.pontos]), [["Teste Mapa", 600]]);
+});
+
 /* Os quatro jogos em que o servidor repete as jogadas. Cada pedido diz também "pontos: 999999", que o servidor
    tem de ignorar, e as recusas vêm antes do resultado certo, para provar que não deixam nada gravado. */
 const HOJE = () => new Date().toISOString().slice(0, 10);
