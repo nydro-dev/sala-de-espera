@@ -60,6 +60,6 @@ test("as estatísticas mostram a Sueca, que não tem ranking", async () => {
   const { p, c, erros } = await pagina(A.b, A.url, { guardado: { stats: { sueca: { partida: { played: 4, won: 3, streak: 2, best: 2, tSum: 900, tN: 3, tBest: 240, sSum: 0, sBest: 0, tAll: 1300 }, "*": { played: 4, won: 3 } } } } });
   await p.getByRole("button", { name: "Ranking e estatísticas" }).click(); const jogo = p.locator("#modal .rank-filters").getByRole("button", { name: "Sueca" });
   assert.equal(await jogo.count(), 0); await p.getByRole("button", { name: "Estatísticas", exact: true }).click(); await jogo.click(); assert.match(await p.locator("#modal .st-grid").textContent(), /3 · 75 %/);
-  await p.locator("#modal .tabs").getByRole("button", { name: "Ranking" }).click(); assert.equal(await jogo.count(), 0); assert.equal(await p.locator("#modal .rank-filters button[aria-pressed=true]").first().textContent(), "Sudoku");
+  await p.locator("#modal .tabs").getByRole("button", { name: "Ranking" }).click(); assert.equal(await jogo.count(), 0); assert.equal(await p.locator("#modal .rank-filters button[aria-pressed=true]").first().textContent(), "Bólide");
   assert.deepEqual(erros, []); await c.close();
 });
