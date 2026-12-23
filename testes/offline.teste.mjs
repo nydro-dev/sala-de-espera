@@ -11,6 +11,13 @@ test("todos os ficheiros de CORE existem", () => {
   const html = fs.readFileSync("index.html", "utf8"); for (const m of html.matchAll(/(?:src|href)="((?:js|css|fonts)\/[^"]+)"/g)) assert.ok(core.includes(m[1]), m[1] + " não está em CORE");
 });
 
+test("os ícones do manifesto e das páginas existem, com o tamanho certo, e ficam guardados", () => {
+  const sw = fs.readFileSync("sw.js", "utf8"), lado = f => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const i of JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8")).icons) { assert.deepEqual(lado(i.src), i.sizes.split("x").map(Number), i.src); assert.ok(sw.includes(`"${i.src}"`), i.src); }
+  for (const f of ["index.html", "privacidade.html", "moderar.html"]) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:src|href)="([^"/]+\.png)"/g)) { assert.ok(fs.existsSync(m[1]), f + ": " + m[1]); assert.ok(sw.includes(`"${m[1]}"`), m[1]); }
+  assert.deepEqual(lado("icone-senha-apple.png"), [180, 180]);
+});
+
 const guardada = p => p.waitForFunction(async () => { await navigator.serviceWorker.ready; const k = await caches.keys(); return k.length && !!navigator.serviceWorker.controller; }, null, { timeout: 60000 });
 
 test("com a rede parada, abre a cópia guardada ao fim de poucos segundos", async () => {

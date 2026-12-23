@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v32 → sala-v33).
-const VERSION = "sala-v32";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v33 → sala-v34).
+const VERSION = "sala-v33";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "css/concelho.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
@@ -12,7 +12,7 @@ const CORE = [
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
   "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
-  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
+  "icone-senha-192.png", "icone-senha-512.png", "icone-senha-maskable-512.png", "icone-senha-apple.png"
 ];
 
 // O alojamento encaminha index.html para "/" e privacidade.html para "privacidade", e o browser recusa abrir uma página
