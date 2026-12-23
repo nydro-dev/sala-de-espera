@@ -90,7 +90,7 @@ export function terreno(P) {
   const verde = new Uint8Array(D.vnx * D.vnz); { let q = 0; D.verde.replace(/([tmen])(\d*)/g, (_, c, k) => { for (let r = +k || 1; r--;) verde[q++] = "ntme".indexOf(c); }); }
   const verdeEm = (x, z) => { const i = Math.floor((x - D.vx0) / D.vcel), j = Math.floor((z - D.vz0) / D.vcel); return i < 0 || j < 0 || i >= D.vnx || j >= D.vnz ? 3 : verde[j * D.vnx + i]; };
   const recinto = solta(D.recinto), dentro = (x, z) => { let r = false; for (let i = 0, j = recinto.length - 1; i < recinto.length; j = i++) { const a = recinto[i], b = recinto[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
-  const TOM = [[128, 118, 72], [62, 76, 34], [92, 98, 46], [138, 140, 70]]; /* nada, árvores, mato, erva */
+  const TOM = [[150, 128, 88], [58, 72, 34], [84, 92, 46], [118, 120, 62]]; /* nada, árvores, mato, erva */
   function tom(x, z, o, q, longe) {
     let r = 0, g = 0, b = 0, k = 0; const p = longe ? 0 : 7;
     for (const [a, c] of [[0, 0], [p, p], [-p, p], [p, -p], [-p, -p]]) { const t = longe ? [104, 112, 54] : dentro(x + a, z + c) ? relva : TOM[verdeEm(x + a, z + c)]; r += t[0]; g += t[1]; b += t[2]; k++; if (!p) break; }
@@ -115,7 +115,8 @@ export function terreno(P) {
   }
   function fora(k) { const o = new Float32Array(k * 4); for (let i = 0; i < k; i++) o[i * 4] = 999; return o; }
   mat.uniforms.uMapa.value = mapaDoChao();
-  return { grupo, mat, altura, berma, pistaY, aneis, verde, verdeEm, dentro, chega };
+  const longeDe = (x, z) => { const i = Math.round((x - X0) / CEL), j = Math.round((z - Z0) / CEL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 1e9 : Math.sqrt(perto[j * NX + i]); }; /* metros até ao eixo da pista (até uns 80) */
+  return { grupo, mat, altura, berma, pistaY, aneis, verde, dentro, chega, perto: longeDe };
 }
 
 /* ---------- O mapa do chão, visto de cima: vermelho gravilha, verde asfalto, azul relva ---------- */
@@ -139,19 +140,19 @@ function material() {
       attribute vec4 aPista, aCor; attribute vec2 aMais; varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       void main() { vP = position; vN = normal; vC = aCor.rgb; vS = aPista; vM = aMais; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: LUZ + SOMBRA + /* glsl */`
-      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform float uLonga;
+      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform float uLonga, uVel;
       varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       float faixa(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) - clamp((x - b) / w + .5, 0., 1.); } /* 1 entre a e b, com a beira do tamanho de um píxel */
       void main() {
         vec3 p = vP; vec2 u = p.xz; float longe = length(cameraPosition - p);
         vec4 n1 = texture2D(uRuido, u * .31), n2 = texture2D(uRuido, u * .043), n3 = texture2D(uRuido, u * .0071);
         float d = vS.x, ad = abs(d), e = ad - vS.w, s = vS.y, wd = fwidth(d) + 1e-4, ws = fwidth(s) + 1e-4, brilho = 0.; vec3 cor;
-        float grao = mix(n1.r, .5, smoothstep(30., 160., longe));
+        float grao = mix(n1.r, .5, smoothstep(30., 160., longe)); if (ad < 900.) grao = mix(grao, texture2D(uRuido, vec2(d * 1.7, s * .035)).r, uVel); /* depressa, o grão do chão estica-se em riscos */
         if (e > -.02) { /* fora da pista */
           vec4 m = vec4(0.); vec2 q = (u - uMapaT.xy) * uMapaT.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) m = texture2D(uMapa, q);
           float k = .5 + (n1.g - .5) * .5 + (n1.r - .5) * .16, br = smoothstep(k - .13, k + .13, m.r), as = smoothstep(.4, .6, m.g), re = smoothstep(k * .5 - .1, k * .5 + .16, m.b);
-          vec3 terra = clara(vC) * (.62 + .76 * n2.g) * (.8 + .4 * n3.b) * (.84 + .32 * grao); terra = mix(terra, terra * vec3(1.5, 1.22, .9), smoothstep(.56, .74, n2.b) * .5);
-          vec3 relva = mix(vec3(.075, .135, .022), vec3(.17, .225, .05), n2.g * .75 + n3.g * .25) * (.7 + .6 * grao); relva = mix(relva, vec3(.3, .25, .12), smoothstep(.62, .8, n3.b * .55 + n2.b * .45) * .55);
+          vec3 terra = clara(vC) * (.62 + .76 * n2.g) * (.8 + .4 * n3.b) * (.84 + .32 * grao); terra = mix(terra, vec3(.42, .31, .19), smoothstep(.55, .72, n3.b * .6 + n2.g * .4) * .45); terra *= .8 + .4 * smoothstep(.35, .65, texture2D(uRuido, u * .021).g);
+          float tufo = texture2D(uRuido, u * .13).g; vec3 relva = mix(vec3(.05, .1, .02), vec3(.135, .19, .046), n2.g * .5 + n3.g * .2 + tufo * .3) * (.62 + .76 * mix(n1.r, .5, smoothstep(12., 90., longe))) * (.78 + .44 * smoothstep(.3, .7, tufo)); relva = mix(relva, vec3(.235, .2, .095), smoothstep(.5, .66, n3.b * .5 + n2.b * .3 + tufo * .2) * .5);
           vec3 brita = vec3(.66, .585, .47) * (.8 + .4 * grao) * (.9 + .2 * n2.g) * (.93 + .14 * n3.g), pav = vec3(.285, .28, .272) * (.84 + .32 * grao) * (.82 + .36 * n2.g);
           if (ad < 900.) brita *= .95 + .1 * sin(e * 9. + n2.g * 5.) * (1. - smoothstep(20., 60., longe)); /* a gravilha é penteada ao longo da pista */
           cor = mix(terra, relva, re); cor = mix(cor, pav, as); cor = mix(cor, brita, br);
@@ -166,8 +167,8 @@ function material() {
         } else { /* a pista */
           vec4 r1 = texture2D(uRuido, vec2(d * .21, s * .0052)), r2 = texture2D(uRuido, vec2(d * .75, s * .021));
           cor = vec3(.098, .097, .1) * (.76 + .48 * grao) * (.84 + .32 * n2.g) * (.9 + .2 * r1.g);
-          float g = d - vS.z, freia = smoothstep(6., 34., (uGuia.w > 0. ? 0. : 0.) + abs(vM.x - 60.) * 0.); /* borracha ao longo da trajetória */
-          float bor = exp(-g * g / 3.4) * (.34 + .3 * r2.g) + (exp(-pow(abs(g - .8), 2.) * 9.) + exp(-pow(abs(g + .8), 2.) * 9.)) * .2 * smoothstep(.35, .75, r2.r + freia * .2); cor *= 1. - bor * .72;
+          float g = d - vS.z; /* borracha ao longo da trajetória */
+          float bor = exp(-g * g / 3.4) * (.34 + .3 * r2.g) + (exp(-pow(abs(g - .8), 2.) * 9.) + exp(-pow(abs(g + .8), 2.) * 9.)) * .2 * smoothstep(.35, .75, r2.r); cor *= 1. - bor * .72;
           cor = mix(cor, cor * 1.35, smoothstep(.93, .99, texture2D(uRuido, vec2(d * .035 + .3, s * .0011)).b) * .5);
           float junta = faixa(abs(mod(d + 3.6, 3.6) - 1.8), -.02, .02, wd); cor *= 1. - junta * .25;
           float br = faixa(ad, vS.w - .3, vS.w - .08, wd);
@@ -180,12 +181,11 @@ function material() {
           if (uGuia.w > 0.) { /* a linha de ajuda: verde a fundo, amarela a aliviar, vermelha a travar */
             float f = s - uGuia.x; if (f < -uLonga * .5) f += uLonga; float v = uGuia.y, al = faixa(abs(g), -1., .42, wd) * smoothstep(3., 12., f) * (1. - smoothstep(150., 230., f));
             if (al > 0.) { float q = (v * v - vM.x * vM.x) / (2. * max(f, 6.)); vec3 c = mix(vec3(.02, .62, .16), vec3(.95, .62, .02), smoothstep(5., 17., q)); c = mix(c, vec3(.95, .05, .02), smoothstep(19., 32., q));
-              float ch = fract((s - abs(g) * 1.7) / 4.4), cv = mix(faixa(ch, .12, .6, ws / 4.4 + wd * .4), .48, smoothstep(.35, .9, ws / 4.4)); cor = mix(cor, c * (1. + uNoite * .4), al * cv * uGuia.w); }
+              float ch = fract((s - abs(g) * 1.7) / 4.4), cv = mix(faixa(ch, .12, .6, ws / 4.4 + wd * .4), .48, smoothstep(.35, .9, ws / 4.4)); cor = mix(cor, c, al * cv * uGuia.w); }
           }
         }
         vec3 N = normalize(vN); float so = (1. - sombraGrande(u)) * (1. - sombraCarro(p)), dif = max(dot(N, uSol), 0.), amb = 1. - .55 * sombraCarro(p);
         vec3 luz = uCorSol * dif * so + mix(uSolo, uCeu, N.y * .5 + .5) * amb;
-        if (uNoite > .5) luz *= mix(.16, 1., smoothstep(70., 14., e)); /* à noite só a pista está iluminada */
         vec3 c = cor * luz;
         if (brilho > 0.) { vec3 V = normalize(p - cameraPosition), R = reflect(V, N); float f = pow(1. - max(dot(-V, N), 0.), 5.); c += ceu(R) * f * brilho * 3. * amb + uCorSol * pow(max(dot(R, uSol), 0.), 24.) * brilho * .5 * so; }
         gl_FragColor = vec4(fim(neblina(c, p)), 1.);

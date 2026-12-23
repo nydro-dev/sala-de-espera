@@ -5,23 +5,22 @@ import * as T from "../vendor/three.js";
 const cor = (r, g, b) => new T.Vector3(r, g, b);
 /* sol: altura e direção em graus (0 = este, 90 = sul). Cores em luz linear. */
 export const HORAS = {
-  dia: { sol: [47, 62], corSol: cor(3.05, 2.8, 2.4), ceu: cor(.52, .74, 1.12), solo: cor(.36, .32, .24), zenite: cor(.075, .235, .66), meio: cor(.22, .47, .92), horizonte: cor(.66, .82, .98), halo: cor(1, .86, .62), nuvem: .55, neblina: 1, noite: 0 },
-  fim: { sol: [15, 118], corSol: cor(3.5, 2.05, .98), ceu: cor(.44, .5, .78), solo: cor(.32, .24, .19), zenite: cor(.075, .16, .45), meio: cor(.36, .42, .66), horizonte: cor(1.12, .68, .4), halo: cor(1.7, .82, .34), nuvem: .8, neblina: 1.25, noite: 0 },
-  noite: { sol: [64, 40], corSol: cor(1.7, 1.78, 1.95), ceu: cor(.17, .21, .33), solo: cor(.12, .12, .14), zenite: cor(.004, .008, .026), meio: cor(.009, .018, .05), horizonte: cor(.05, .066, .115), halo: cor(.05, .06, .09), nuvem: .1, neblina: 1.1, noite: 1 }
+  dia: { sol: [41, 158], corSol: cor(2.5, 2.3, 1.95), ceu: cor(.42, .6, .92), solo: cor(.3, .265, .2), zenite: cor(.06, .2, .58), meio: cor(.2, .43, .86), horizonte: cor(.66, .8, .95), halo: cor(1, .86, .62), nuvem: .6, neblina: 1 },
+  fim: { sol: [13, 196], corSol: cor(2.9, 1.62, .74), ceu: cor(.38, .43, .68), solo: cor(.27, .2, .155), zenite: cor(.06, .135, .4), meio: cor(.33, .39, .62), horizonte: cor(1.05, .64, .38), halo: cor(1.7, .82, .34), nuvem: .85, neblina: 1.2 }
 };
-export const horaDe = h => h >= 21 || h < 6 ? "noite" : h >= 18 || h < 8 ? "fim" : "dia";
+export const horaDe = h => h >= 8 && h < 18 ? "dia" : "fim";
 
 export const U = { /* os mesmos objetos em todos os materiais: muda-se aqui, muda em todos */
   uSol: { value: cor(0, 1, 0) }, uCorSol: { value: cor(1, 1, 1) }, uCeu: { value: cor(1, 1, 1) }, uSolo: { value: cor(1, 1, 1) }, uZenite: { value: cor(0, 0, 1) }, uMeio: { value: cor(0, 0, 1) }, uHorizonte: { value: cor(1, 1, 1) }, uHalo: { value: cor(1, 1, 1) },
-  uNuvem: { value: 0 }, uNeblina: { value: 1 }, uNoite: { value: 0 }, uTempo: { value: 0 }, uExpo: { value: 1 },
+  uNuvem: { value: 0 }, uNeblina: { value: 1 }, uTempo: { value: 0 },
   uRuido: { value: null }, uSombra: { value: null }, uSombraT: { value: new T.Vector4(0, 0, 1, 1) },
-  uCarro: { value: new T.Vector4(0, 0, 1, 0) }, uCarroY: { value: 0 }
+  uCarro: { value: new T.Vector4(0, 0, 1, 0) }, uCarroY: { value: 0 }, uVel: { value: 0 }
 };
 export function poeHora(id) {
   const h = HORAS[id] || HORAS.dia, a = h.sol[0] * Math.PI / 180, b = h.sol[1] * Math.PI / 180;
   U.uSol.value.set(Math.cos(a) * Math.cos(b), Math.sin(a), Math.cos(a) * Math.sin(b));
   for (const [u, k] of [["uCorSol", "corSol"], ["uCeu", "ceu"], ["uSolo", "solo"], ["uZenite", "zenite"], ["uMeio", "meio"], ["uHorizonte", "horizonte"], ["uHalo", "halo"]]) U[u].value.copy(h[k]);
-  U.uNuvem.value = h.nuvem; U.uNeblina.value = h.neblina; U.uNoite.value = h.noite; U.uExpo.value = h.noite ? 1.15 : 1; return h;
+  U.uNuvem.value = h.nuvem; U.uNeblina.value = h.neblina; return h;
 }
 
 /* Ruído que se repete sem costuras: r grão fino, g manchas médias, b manchas grandes, a riscos. */
@@ -38,19 +37,19 @@ export function ruido(rnd) {
 /* ---------- Contas partilhadas pelos shaders ---------- */
 export const LUZ = /* glsl */`
 uniform vec3 uSol, uCorSol, uCeu, uSolo, uZenite, uMeio, uHorizonte, uHalo;
-uniform float uNuvem, uNeblina, uNoite, uTempo, uExpo;
+uniform float uNuvem, uNeblina, uTempo;
 uniform sampler2D uRuido;
 vec3 ceu(vec3 d) { /* a cor do céu numa direção: serve à abóbada, aos reflexos e à neblina */
   float y = max(d.y, 0.), a = max(dot(d, uSol), 0.);
   vec3 c = mix(uHorizonte, uMeio, 1. - exp(-y * 5.5)); c = mix(c, uZenite, smoothstep(.12, .95, y));
-  return c + uHalo * (pow(a, 5.) * .16 + pow(a, 48.) * .35) * (1. - uNoite);
+  return c + uHalo * (pow(a, 5.) * .16 + pow(a, 48.) * .35);
 }
 vec3 neblina(vec3 c, vec3 p) {
   vec3 v = p - cameraPosition; float l = length(v); v /= l; float f = 1. - exp(-pow(l * .000165 * uNeblina, 1.12));
-  vec3 h = normalize(vec3(v.x, .035, v.z)); return mix(c, ceu(h) * mix(.9, .8, uNoite), f);
+  vec3 h = normalize(vec3(v.x, .035, v.z)); return mix(c, ceu(h) * .92, f);
 }
 vec3 fim(vec3 c) { /* curva suave nas luzes altas e passagem para sRGB */
-  c *= uExpo; c = c * (1. + c * .1) / (1. + c * .62) * 1.04; c = max(c, 0.);
+  c = c * (1. + c * .1) / (1. + c * .62) * 1.04; c = max(c, 0.);
   float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12);
   return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
@@ -81,11 +80,10 @@ export function abobada() {
       void main() {
         vec3 d = normalize(vD); vec3 c = ceu(d); float a = dot(d, uSol);
         if (d.y > .01) { /* nuvens finas e altas, a andar devagar */
-          vec2 q = d.xz / (d.y + .16); float n = texture2D(uRuido, q * .035 + uTempo * .00025).b * .6 + texture2D(uRuido, q * vec2(.11, .19) + uTempo * .0004).g * .3 + texture2D(uRuido, q * vec2(.33, .62)).g * .12;
-          float v = smoothstep(.5, .78, n) * smoothstep(.01, .16, d.y) * uNuvem; c = mix(c, uCorSol * (.3 + .22 * pow(max(a, 0.), 3.)) + uCeu * .28, v * .8);
+          vec2 q = d.xz / (d.y + .16); float n = texture2D(uRuido, q * .03 + uTempo * .00025).b * .56 + texture2D(uRuido, q * vec2(.1, .16) + uTempo * .0004).g * .3 + texture2D(uRuido, q * vec2(.31, .55)).g * .14;
+          float v = smoothstep(.49, .67, n) * smoothstep(.015, .14, d.y) * uNuvem; c = mix(c, uCorSol * (.3 + .22 * pow(max(a, 0.), 3.)) + uCeu * .28, v * .8);
         }
-        c += uCorSol * smoothstep(.99962, .99988, a) * 14. * (1. - uNoite);
-        if (uNoite > .5) { vec2 q = floor(d.xz / (d.y + 1.) * 260.); float e = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); c += step(.9965, e) * smoothstep(.05, .3, d.y) * (.2 + .8 * fract(e * 971.)) * vec3(.7, .75, .9); }
+        c += uCorSol * smoothstep(.99962, .99988, a) * 14.;
         gl_FragColor = vec4(fim(c), 1.);
       }`
   });
