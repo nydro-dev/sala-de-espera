@@ -69,11 +69,14 @@ const abre = async o => {
   return { p, c, erros };
 }, guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:" + k)), k), avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); return { modo: J().modo, ms: J().M.melhor && J().M.melhor.ms, dist: J().C.dist }; }, [n, arte]);
 
+/* Onde está a câmara de longe, a contar do carro: metros para trás e para o lado. Vale para qualquer curva e qualquer volta. */
+const camara = p => p.evaluate(() => { const { s, C } = J(), co = Math.cos(C.h), si = Math.sin(C.h); s.salta(); s.desenha(C, .6, [], null); const x = C.x - s.cam.position.x, z = C.z - s.cam.position.z; return [x * co + z * si, z * co - x * si]; });
+
 test("de pé: menu, partida, uma volta guardada, medalha, ranking, estatísticas e saída limpa", async () => {
   const { p, c, erros } = await abre({}); assert.equal(await p.locator(".bo").getAttribute("data-lado"), "alto");
   assert.deepEqual(await p.locator(".bo-linha b").allTextContents(), ["Valter Botas", "Luís Hamiltão", "Carlos do Clero", "Jorge Russo", "Tu"]); assert.equal(await p.locator('.bo-linha[aria-checked="true"] b').textContent(), "Jorge Russo");
   await p.getByRole("button", { name: /^Amigos/ }).click({ force: true }); await p.getByText("Corridas com amigos na mesma pista. Em breve.").waitFor(); assert.equal(await p.locator(".bo").getAttribute("data-modo"), "menu");
-  await p.getByRole("button", { name: "Arrancar" }).click(); let r = await avanca(p, 6200, .84); assert.ok(r.modo === "corre" && r.ms > 85782 && r.ms < 95150, JSON.stringify(r));
+  await p.getByRole("button", { name: "Arrancar" }).click(); let r; for (let k = 0; k < 14; k++) { r = await avanca(p, 450, .84); const [atras, lado] = await camara(p); assert.ok(atras > 5 && atras < 11 && Math.abs(lado) < 2.5, "câmara fora do sítio aos " + JSON.stringify({ r, atras, lado })); } assert.ok(r.modo === "corre" && r.ms > 85782 && r.ms < 95150, JSON.stringify(r));
   const M = await guardado(p, "bolide"), v = await guardado(p, "bolide:volta"); assert.equal(M.medalha, "Bronze"); assert.equal(B.repetir(v).ms, M.melhor.ms, "a volta guardada repete-se fora do browser"); assert.deepEqual(B.repetir(v).parciais, M.melhor.parciais);
   assert.match(await p.locator(".bo-placa").textContent(), /Medalha de bronze/); assert.equal((await guardado(p, "rank"))["bolide:barlavento"][0].score, 600000 - M.melhor.ms); assert.equal((await guardado(p, "stats")).bolide.barlavento.played, 1);
   await p.locator('[data-a="pausa"]').click(); assert.equal(await p.locator(".bo-capa h3").textContent(), "Em pausa"); await p.getByRole("button", { name: "Terminar" }).click();

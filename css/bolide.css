@@ -168,7 +168,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
 .bo[data-lado="largo"] .bo-capa{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--c) + 58px) 0 calc(var(--b) + 16px) calc(var(--e) + 20px)}
 .bo[data-lado="largo"] .bo-lado{flex:none;align-content:center;width:calc(min(390px,46vw) + var(--d));max-width:none;gap:clamp(5px,1.600vh,14px);padding:calc(var(--c) + 58px) calc(var(--d) + 18px) calc(var(--b) + 12px) 18px;background:rgba(8,15,36,.86);overflow-y:auto;touch-action:pan-y}
 .bo[data-lado="largo"] .bo-linha{min-height:clamp(31px,8.400vh,46px)}
-.bo[data-lado="largo"] .bo-dica,.bo[data-lado="largo"] .bo-placa{top:calc(var(--c) + 12px)}
+/* deitado, a placa fica à esquerda do meio, para se continuar a ver a reta */
+.bo[data-lado="largo"] .bo-placa{top:calc(var(--c) + 12px);left:max(calc(var(--e) + 282px),calc(50% - 142px))}
 .bo[data-lado="largo"] .bo-dica{top:calc(var(--c) + 66px)}
 .bo[data-lado="largo"] .bo-conta{bottom:52%}
 .bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,32vh)}
@@ -196,7 +197,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
   .bo[data-lado="largo"] .bo-acoes .btn svg{width:17px;height:17px}
   .bo[data-lado="largo"] .bo-acoes .btn.primary{min-height:46px;font-size:1.080rem}
   .bo[data-lado="largo"] .bo-placa b{font-size:2.500rem}
-  .bo[data-lado="largo"] .bo-placa{padding:8px 10px}
+  .bo[data-lado="largo"] .bo-placa{left:max(calc(var(--e) + 266px),calc(50% - 124px));width:216px;padding:8px 9px}
+  .bo[data-lado="largo"] .bo-placa small{font-size:.92rem}
   .bo[data-lado="largo"] .bo-pedal{height:108px}
   .bo[data-lado="largo"] .bo-dados{display:none}
 }

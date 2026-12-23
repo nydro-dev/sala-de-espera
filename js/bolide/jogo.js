@@ -174,7 +174,7 @@ export async function abre(caixa, G) {
     D.fala.textContent = "Volta em " + tempo(ms) + ". " + (melhor ? "É a tua melhor." : ""); poe(D.ult, "Última " + tempo(ms)); tFixa = 0; poe(D.dif, "");
     if (tFora > 14 && opc.ajuda === "normal" && !M.sugeriu) { M.sugeriu = true; guarda(); setTimeout(() => toast("Muita relva? Na pausa, em Opções, a ajuda Fácil trava por ti.", 5000), 5200); } tFora = 0;
   }
-  function placa(ms, l2, bom, l3, medalha) { const [a, b, m, c] = D.placa.children; a.textContent = tempo(ms); b.textContent = l2; b.className = bom ? "bom" : "mau"; m.textContent = medalha ? "Medalha de " + medalha.medalha.toLowerCase() : ""; c.textContent = l3; D.placa.className = "bo-placa on" + (medalha ? " " + medalha.id : ""); tPlaca = medalha ? 6.500 : 4.800; R.classList.add("placa"); }
+  function placa(ms, l2, bom, l3, medalha) { const [a, b, m, c] = D.placa.children; a.textContent = tempo(ms); b.textContent = l2; b.className = bom ? "bom" : "mau"; m.textContent = medalha ? "Medalha de " + medalha.medalha.toLowerCase() : ""; c.textContent = l3; D.placa.className = "bo-placa on" + (medalha ? " " + medalha.id : ""); tPlaca = medalha ? 5.200 : 4.200; /* sai antes da travagem da primeira curva */ R.classList.add("placa"); }
   function escondePlaca() { D.placa.className = "bo-placa"; tPlaca = 0; R.classList.remove("placa"); }
   function conta(t) { D.conta.innerHTML = ""; if (t) D.conta.appendChild(el("b", { class: t.length > 1 ? "vai" : "" }, t)); }
 
