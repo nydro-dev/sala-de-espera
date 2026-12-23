@@ -1,5 +1,5 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v37 → sala-v38).
-const VERSION = "sala-v37";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v38 → sala-v39).
+const VERSION = "sala-v38";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
   "css/base.css", "css/sala.css", "css/concelho.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",

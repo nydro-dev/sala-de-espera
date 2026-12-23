@@ -26,20 +26,18 @@ export function caixa() {
 /* O motor corre à parte da página, e só se carrega uma vez: a app usa sempre a mesma saída de som, e há browsers que não deixam repetir. */
 const carregados = new WeakMap(), carrega = ac => { if (!carregados.has(ac)) carregados.set(ac, ac.audioWorklet.addModule(new URL("./motor.js", import.meta.url)).catch(e => { carregados.delete(ac); throw e; })); return carregados.get(ac); };
 
-/* tipo: qual dos motores de motor.js. */
-export function som(ac, tipo) {
+export function som(ac) {
   const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(); saida.gain.value = 0; mesa.threshold.value = -9; mesa.knee.value = 9; mesa.ratio.value = 6; mesa.attack.value = .004; mesa.release.value = .18; saida.connect(mesa).connect(ac.destination);
   const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0;
   const pronto = (ac.audioWorklet ? carrega(ac) : Promise.reject()).then(() => {
-    if (fim) return; no = new AudioWorkletNode(ac, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(tipo); no.port.postMessage(ligado); no.connect(saida);
+    if (fim) return; no = new AudioWorkletNode(ac, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(saida);
   }).catch(() => 0); /* sem isto fica só o resto */
   const liga = on => { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .8 : 0, on ? .12 : .06); if (no) no.port.postMessage(on); };
   const b = ac.createBuffer(1, Math.round(ac.sampleRate * .7), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const api = {
-    get vivo() { return !!no; }, get aProvar() { return !!prova; }, get tipo() { return tipo; },
+    get vivo() { return !!no; }, get aProvar() { return !!prova; },
     volume(on) { clearInterval(prova); prova = 0; vez++; liga(on); },
-    escolhe(t) { tipo = t; if (no) no.port.postMessage(t); },
-    /* Dá a ouvir o motor escolhido, sem pista: um carro a subir três mudanças e a levantar o pé. */
+    /* Dá a ouvir o motor, sem pista: um carro a subir três mudanças e a levantar o pé. */
     prova(dentro, motor) {
       api.volume(false); const eu = vez; pronto.then(() => {
         if (!no || !motor || eu !== vez) return; const c = caixa(), e = { v: 46, ac: 1, tr: 0, desliza: 0, piso: 0 }, t0 = performance.now(); let antes = 0; c.poe(e.v); liga(true);
