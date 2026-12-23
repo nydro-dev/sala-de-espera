@@ -101,13 +101,13 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/amigos.js`, `functions/api/amigos.js`, `convite.js`, `duelos.js` e `server/lib/amigos.js`: amigos e duelos na lista.
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
 - `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
-- `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare.
+- `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare. `_headers`: regras de segurança das páginas; ao mudar um `<script>` escrito numa página, atualizar o resumo dele (`testes/seguranca.teste.mjs` diz qual falta).
 - `scripts/simular-nata.js`: simulador que joga o Pastel de Nata sozinho durante semanas, para afinar os custos e as produções (`node scripts/simular-nata.js 30`).
 
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v26` → `sala-v27`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v26` → `sala-v27`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 

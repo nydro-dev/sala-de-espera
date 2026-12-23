@@ -226,9 +226,9 @@
     });
     const res = document.getElementById("rl-res");
     if (spinning) res.innerHTML = '<span class="rl-ball">…</span><span>A girar</span>';
-    else if (S.last != null) res.innerHTML = '<span class="rl-ball ' + colorOf(S.last) + '">' + S.last + "</span><span>" + ({ red: "Vermelho", black: "Preto", green: "Zero" })[colorOf(S.last)] + (S.last ? " · " + (S.last % 2 ? "Ímpar" : "Par") : "") + "</span>";
+    else if (S.last != null) res.innerHTML = '<span class="rl-ball ' + colorOf(S.last) + '">' + Sala.esc(S.last) + "</span><span>" + ({ red: "Vermelho", black: "Preto", green: "Zero" })[colorOf(S.last)] + (S.last ? " · " + (S.last % 2 ? "Ímpar" : "Par") : "") + "</span>";
     else res.innerHTML = "<span>Faz as tuas apostas</span>";
-    document.getElementById("rl-hist").innerHTML = S.history.map(n => '<span class="' + colorOf(n) + '">' + n + "</span>").join("");
+    document.getElementById("rl-hist").innerHTML = S.history.map(n => '<span class="' + colorOf(n) + '">' + Sala.esc(n) + "</span>").join("");
     document.getElementById("rl-note").textContent = spinning ? "" : (t ? "" : S.note || "");
     const sp = document.getElementById("rl-spin"); sp.disabled = spinning || t < C.MIN_BET; sp.textContent = t ? "Girar · " + fmtNum(t) : "Girar";
     document.getElementById("rl-undo").disabled = spinning || !S.stack.length;

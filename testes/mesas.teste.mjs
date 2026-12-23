@@ -15,7 +15,7 @@ const PORTA = 8801, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSy
 const W = path.resolve("node_modules/wrangler/bin/wrangler.js"), env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 let proc, A;
 before(async () => {
-  fs.mkdirSync(site); for (const f of ["index.html", "privacidade.html", "sw.js", "manifest.webmanifest", "css", "js", "img", "fonts", "icon-192.png"]) fs.cpSync(f, path.join(site, f), { recursive: true });
+  fs.mkdirSync(site); for (const f of ["_headers", "index.html", "privacidade.html", "sw.js", "manifest.webmanifest", "css", "js", "img", "fonts", "icon-192.png"]) fs.cpSync(f, path.join(site, f), { recursive: true });
   for (const f of ["wrangler.toml", "functions", "server", "js"]) fs.cpSync(f, path.join(dir, f), { recursive: true });
   for (const f of ["server/visitas.sql", "server/online.sql", "server/moderacao.sql"]) execFileSync(process.execPath, [W, "d1", "execute", "sala-de-espera", "--local", "--persist-to", estado, "--file", f, "--yes"], { env, cwd: dir, stdio: "pipe" });
   proc = spawn(process.execPath, [W, "pages", "dev", site, "--port", String(PORTA), "--ip", "127.0.0.1", "--inspector-port", String(PORTA + 1000), "--persist-to", estado], { env, cwd: dir, stdio: "pipe" }); let log = ""; proc.stdout.on("data", d => log += d); proc.stderr.on("data", d => log += d); 
@@ -54,6 +54,13 @@ test("a partida anda sozinha quando é preciso, e para quando não está ningué
   assert.ok(d.fim && t); assert.equal(d.d.saidas.length, 40); assert.ok(d.placar[0] + d.placar[1] <= 4);
   M.prazoPassou(R, d, 0, r); assert.equal(d.mao, 2); const a = M.vezDe(R, d); M.prazoPassou(R, d, 0, r); assert.equal(d.l[a].a, 1); assert.equal(M.presentes(d).length, 1);
   const n = d.d.saidas.length; t = M.prazoPassou(R, d, 0, r); assert.equal(M.presentes(d).length, 0); assert.equal(t, 0); assert.ok(d.d.saidas.length <= n + 4, "sem ninguém presente, a mesa espera");
+});
+
+test("servidor: repetir um pedido que já não muda nada não dá erro", async () => {
+  const a = await conta("Rita M"), z = await conta("Olga M"), m = await a.me({ acao: "criar", jogo: "sueca", n: 4, para: [] });
+  const um = await a.me({ acao: "comecar", id: m.id }), dois = await a.me({ acao: "comecar", id: m.id }); assert.equal(dois.mao, 1); assert.equal(dois.v, um.v);
+  await a.me({ acao: "voltar", id: m.id }); await a.me({ acao: "frase", id: m.id, f: 1 }); await a.me({ acao: "frase", id: m.id, f: 2 });
+  await z.me({ acao: "sair", id: m.id }); assert.equal((await a.mesa(m.id)).s, 200);
 });
 
 test("servidor: convites, lugares, jogadas a sério e recusas", async () => {

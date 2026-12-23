@@ -106,14 +106,27 @@ export function validaSenha(senha, alcunha) {
   return null;
 }
 
-/* ---------- Limite de tentativas falhadas (palavra-passe e código de reserva) ---------- */
-const TENTATIVAS_HORA = 10;
+/* ---------- Limite de tentativas (palavra-passe e código de reserva) ----------
+   Por alcunha e origem, para os erros de uma pessoa não fecharem a conta a outra, com um teto por alcunha para o total.
+   A origem não é o endereço IP: é só um de 4096 grupos, tirado do resumo do endereço, e não dá para voltar atrás.
+   A tentativa fica registada antes de se conferir seja o que for, num só comando, e sai se estiver certa. */
+const POR_ORIGEM = 10, POR_ALCUNHA = 50;
 const umaHoraAtras = () => new Date(Date.now() - 36e5).toISOString().slice(0, 19).replace("T", " ");
-export async function bloqueado(env, nome) {
-  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM tentativas WHERE nome = ?1 AND quando > ?2").bind(nome, umaHoraAtras()).first("n");
-  return n >= TENTATIVAS_HORA;
+async function origem(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "";
+  /* Em IPv6 conta a rede (os primeiros 64 bits): cada casa tem milhões de endereços. */
+  let rede = ip;
+  if (ip.includes(":")) { const [a, b = ""] = ip.split("::"), x = a.split(":").filter(Boolean), y = b.split(":").filter(Boolean); rede = (ip.includes("::") ? [...x, ...Array(Math.max(0, 8 - x.length - y.length)).fill("0"), ...y] : x).slice(0, 4).map(h => parseInt(h, 16).toString(16)).join(":"); }
+  return (await resumo("origem", rede)).slice(0, 3);
 }
-export const falhou = (env, nome) => env.DB.prepare("INSERT INTO tentativas (nome, quando) VALUES (?1, ?2)").bind(nome, agora()).run();
+/* Devolve o número da tentativa, para a apagar se estiver certa, ou null se já houve demasiadas. */
+export async function tentativa(request, env, nome) {
+  const r = await env.DB.prepare("INSERT INTO tentativas (nome, quando) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM tentativas WHERE nome = ?1 AND quando > ?3) < " + POR_ORIGEM +
+    " AND (SELECT COUNT(*) FROM tentativas WHERE nome >= ?4 AND nome < ?5 AND quando > ?3) < " + POR_ALCUNHA)
+    .bind(nome + "|" + await origem(request), agora(), umaHoraAtras(), nome + "|", nome + "}").run();
+  return r.meta.changes ? r.meta.last_row_id : null;
+}
+export const acertou = (env, n) => env.DB.prepare("DELETE FROM tentativas WHERE rowid = ?1").bind(n).run();
 export const BLOQUEADO = "Demasiadas tentativas falhadas para esta alcunha. Espera uma hora e tenta outra vez.";
 
 /* ---------- Sessões ----------
@@ -211,10 +224,11 @@ export const apagarConta = async (env, id) => { await tabelasAmigos(env); return
 
 /* Confere a palavra-passe de uma conta ({ id, nome, senha }) com o limite de tentativas; atualiza um resumo fraco.
    Devolve null se está certa, ou uma resposta de erro pronta a enviar. */
-export async function conferirComLimite(env, c, senha) {
-  if (await bloqueado(env, c.nome)) return falha(429, BLOQUEADO);
+export async function conferirComLimite(request, env, c, senha) {
+  const n = await tentativa(request, env, c.nome); if (n == null) return falha(429, BLOQUEADO);
   const it = iteracoes(env), r = await confereSenha(String(senha || ""), c.senha, it);
-  if (!r.ok) { await falhou(env, c.nome); return falha(401, "Palavra-passe errada."); }
+  if (!r.ok) return falha(401, "Palavra-passe errada.");
+  await acertou(env, n);
   if (r.fraco) await env.DB.prepare("UPDATE contas SET senha = ?1 WHERE id = ?2").bind(await resumoSenha(String(senha), it), c.id).run();
   return null;
 }

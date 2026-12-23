@@ -873,7 +873,7 @@
       if (!list.length) { table.innerHTML = '<p class="empty">Ainda não tens rivais.<br>No fim de um jogo, toca em <b>Desafiar</b> e manda o link a alguém.<br>Os duelos com amigos da app ficam em <b>Amigos</b>, no menu.</p>'; return; }
       const res = r => r > 0 ? '<span class="dr win">Ganhaste</span>' : r < 0 ? '<span class="dr">Perdeste</span>' : '<span class="dr">Empate</span>';
       table.innerHTML = '<table class="rank rivals"><thead><tr><th>Rival</th><th class="pts">V</th><th class="pts">D</th><th class="pts">E</th></tr></thead><tbody>' +
-        list.slice(0, 20).map(x => "<tr><td>" + esc(x.name) + '</td><td class="pts">' + x.w + '</td><td class="pts">' + x.l + '</td><td class="pts">' + x.e + "</td></tr>").join("") + "</tbody></table>" +
+        list.slice(0, 20).map(x => "<tr><td>" + esc(x.name) + '</td><td class="pts">' + esc(x.w) + '</td><td class="pts">' + esc(x.l) + '</td><td class="pts">' + esc(x.e) + "</td></tr>").join("") + "</tbody></table>" +
         '<h4 class="duel-recent-h">Últimos duelos</h4><ul class="duel-recent">' + all.recent.slice(0, 10).map(x => {
           const gg = gameById(x.g);
           return "<li><span><b>" + esc(gg ? gg.name : x.g) + "</b> com " + esc(x.n) + "<small>" + fmtNum(x.me) + " vs " + fmtNum(x.opp) + " pts · " + esc(daily.label(ymd(new Date(x.at)))) + "</small></span>" + res(x.r) + "</li>";
