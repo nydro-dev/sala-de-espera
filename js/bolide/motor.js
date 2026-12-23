@@ -19,7 +19,7 @@ export class Motor {
     this.sr = sr; this.p = new Float32Array(CAMPOS.length); this.q = new Float32Array(CAMPOS.length); this.p[0] = this.q[0] = 5000; this.sem = 88172645;
     this.fase = this.vez = this.quando = 0; this.ciclo = 1; /* em que ponto do ciclo vai, que cilindro se segue e quando */
     this.corte = this.sopro = this.sobra = this.forte = this.estalo = 0; this.fundo = false; /* mudanças de caixa e gasolina por queimar */
-    this.turbo = .3; this.hesita = this.vagar = 0; this.ft = this.fk = this.fr = this.rola = this.bate = 0; this.dentro = -1; this.corta = 0; this.vv = -1;
+    this.turbo = .3; this.hesita = this.vagar = this.raja = this.rajada = 0; this.ft = this.fk = this.fr = this.rola = this.bate = 0; this.dentro = -1; this.corta = 0; this.vv = -1;
     this.a = new Float64Array(8); this.f = new Float64Array(24); this.n = 0; this.lado = new Float32Array(256); this.tubo = new Float32Array(1024); this.eco = new Float32Array(8192);
   }
   acaso() { let s = this.sem; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; this.sem = s; return s / 2147483648; } /* de -1 a 1 */
@@ -37,24 +37,26 @@ export class Motor {
   enche(E, D, n) {
     const sr = this.sr, p = this.p, q = this.q, a = this.a, f = this.f, B = n / sr, polo = hz => 1 - exp(-PI2 * hz / sr);
     p[0] += (q[0] - p[0]) * (1 - exp(-B / .014)); p[1] += (q[1] - p[1]) * (1 - exp(-B / (q[1] > p[1] ? .018 : .03))); for (let j = 2; j < 10; j++) p[j] += (q[j] - p[j]) * (1 - exp(-B / .05));
-    const [, , trava, vel, desliza, rolo, relva, brita, dentro, vol] = p;
-    /* nenhum motor roda certinho: a transmissão e os pneus fazem-no hesitar, e mais ainda nos corretores e fora da pista */
-    this.hesita += (this.acaso() - this.hesita) * .25; this.vagar += (this.acaso() - this.vagar) * .03; const rpm = p[0] * (1 + this.hesita * (.03 + .02 * rolo + .015 * relva + .03 * brita) + this.vagar * .024);
+    const [, , trava, vel, desliza, rolo, relva, brita, dentro, vol] = p, v = vel / 90;
+    /* nenhum motor roda certinho: a transmissão e os pneus fazem-no hesitar, tanto mais quanto mais depressa se vai, e mais ainda nos corretores e fora da
+       pista. E o ar não passa sempre igual: vem em rajadas, que levam e trazem o som. Sem isto, uma reta comprida parecia uma máquina de furar. */
+    this.hesita += (this.acaso() - this.hesita) * .25; this.vagar += (this.acaso() - this.vagar) * .03; const rpm = p[0] * (1 + this.hesita * (.03 + .05 * v + .02 * rolo + .015 * relva + .03 * brita) + this.vagar * .024);
+    this.raja += (this.acaso() - this.raja) * .045; this.rajada += (this.acaso() - this.rajada) * .008; const sopra = this.raja * 4, vaga = this.rajada * 9;
     this.corte -= B; this.sopro -= B; this.sobra -= B; const corta = this.corte > 0, carga = corta ? .05 : this.sopro > 0 ? Math.max(p[1], .72) : p[1], queima = carga > .06 && !corta;
     if (p[1] > .5) this.fundo = true; else if (this.fundo && p[1] < .3) { this.fundo = false; this.sobra = Math.max(this.sobra, .5); }
     this.estalo *= exp(-B / .014); const vivo = Math.max(carga, Math.min(1, this.estalo * .9)); this.turbo += (carga * lim((rpm - 4000) / 6000, .2, 1) - this.turbo) * (1 - exp(-B / (carga > this.turbo ? .28 : .45)));
 
     /* cada sopro é a diferença de duas quebras: quanto mais carga, mais seca a entrada; um segundo, mais comprido, faz o corpo */
     const ka = exp(-1 / sr / mist(.00026, .0000446, vivo)), kb = exp(-1 / sr / (.00024 + 1.9 / rpm)), kc = exp(-1 / sr / .0006), kd = exp(-1 / sr / (.0009 + 6 / rpm)), anda = rpm / 120 / sr, forca = queima ? .3 + .7 * carga : .1;
-    const at = .000406 * sr, ai = Math.floor(at), af = at - ai, nt = Math.round(.002217 * sr), k1 = polo(mist(1700, 6200, vivo)), k2 = polo(1500), k3 = polo(240), rasga = 1.6 * mist(.12, 2.33, carga), aperta = 3.05 + .95 * carga;
+    const at = .000406 * sr, ai = Math.floor(at), af = at - ai, nt = Math.round(.002217 * sr), k1 = polo(mist(1700, 6200, vivo)), k2 = polo(1500), k3 = polo(240), rasga = 1.6 * mist(.12, 2.33, carga), aperta = (3.05 + .95 * carga) * Math.max(.4, 1 + .22 * sopra * v);
     if (Math.abs(dentro - this.dentro) > .02) { this.dentro = dentro; this.F1 = this.pico(mist(520, 442, dentro), 1.23, 2.8); this.F2 = this.pico(mist(882, 750, dentro), .76, 5.2); this.F3 = this.pico(2425, 1.2, mist(8, 4, dentro)); this.corta = 0; }
     const fc = mist(mist(2300, 4706, vivo), mist(1300, 3765, vivo), dentro); if (Math.abs(fc - this.corta) > this.corta * .02) { this.corta = fc; this.F4 = this.baixo(fc, .7); }
     /* assobios, sempre baixinhos: o turbo e o motor elétrico, que se ouve mais a travar, quando carrega a bateria */
     const wt = PI2 * (900 + 1250 * this.turbo) / sr, wk = PI2 * rpm / 60 * 17.4 / sr, gt = (.002 + .012 * this.turbo) * mist(.8, 1.4, dentro), gk = (.002 + .011 * trava) * lim(vel / 30, 0, 1) * mist(.7, .9, dentro);
     /* o resto do carro */
-    const v = vel / 90, gv = .44 * v * v, gd = .9 * desliza * lim(vel / 14, 0, 1), gb = lim(vel / 24, 0, 1) * (brita * 1.05 + relva * .5), gr = rolo * lim(vel / 20, 0, 1), dr = Math.max(12, vel / .95) / sr, chao = gb > .001 || gr > .001, kr = exp(-1 / sr / .0083), kq = polo(390), ks = polo(31), kg = exp(-1 / sr / .0007), cai = 1 - 115 / sr;
+    const gv = .44 * v * v * Math.max(.15, 1 + .5 * sopra + .4 * vaga), gd = .9 * desliza * lim(vel / 14, 0, 1), gb = lim(vel / 24, 0, 1) * (brita * 1.05 + relva * .5), gr = rolo * lim(vel / 20, 0, 1), dr = Math.max(12, vel / .95) / sr, chao = gb > .001 || gr > .001, kr = exp(-1 / sr / .0083), kq = polo(390), ks = polo(31), kg = exp(-1 / sr / .0007), cai = 1 - 115 / sr;
     if (Math.abs(v - this.vv) > .02) { this.vv = v; this.V1 = this.banda(380 + 620 * v, .5); this.V2 = this.banda(560 + 4 * vel, 1.1); this.V3 = this.V3 || this.baixo(620, .7); this.V4 = this.V4 || this.banda(1900, .9); }
-    const { F1, F2, F3, F4, V1, V2, V3, V4, eco, lado, tubo } = this, e1 = Math.round(.019 * sr), e2 = Math.round(.027 * sr), e3 = Math.round(.043 * sr), ge = mist(.256, .05, dentro), S = .45;
+    const { F1, F2, F3, F4, V1, V2, V3, V4, eco, lado, tubo } = this, e1 = Math.round(.019 * sr), e2 = Math.round(.027 * sr), e3 = Math.round(.043 * sr), ge = mist(.256, .05, dentro) * Math.max(0, 1 + .9 * vaga), S = .45;
 
     for (let i = 0; i < n; i++) {
       this.fase += anda;
@@ -62,7 +64,7 @@ export class Motor {
         const k = this.vez, o = (k & 1) * 4, r = Math.min(1, (this.fase - this.quando) / anda); if (!k) this.ciclo = 1 + .047 * this.acaso(); let A = FORCA[k] * (1 + .078 * this.acaso()) * this.ciclo * forca;
         if (queima) { if (this.forte > 0) { A *= 1.3; this.forte--; } } else if (!corta && this.sobra > 0 && rpm > 5800 && this.acaso() > (this.sobra > .16 ? .55 : .8)) { this.estalo = .5 + .5 * Math.abs(this.acaso()); A = .5 + this.estalo; } else if (!corta && rpm > 7000 && this.acaso() > .975) { A = .7; this.estalo = .5; }
         a[o] += A * Math.pow(ka, r); a[o + 1] += A * Math.pow(kb, r); a[o + 2] += A * 1.372 * Math.pow(kc, r); a[o + 3] += A * 1.372 * Math.pow(kd, r);
-        if (++this.vez > 5) { this.vez = 0; this.fase -= 1; } this.quando = Math.max(this.vez ? 0 : 0, VEZ[this.vez] + .01 * this.acaso());
+        if (++this.vez > 5) { this.vez = 0; this.fase -= 1; } this.quando = Math.max(0, VEZ[this.vez] + .01 * this.acaso());
       }
       a[0] *= ka; a[1] *= kb; a[2] *= kc; a[3] *= kd; a[4] *= ka; a[5] *= kb; a[6] *= kc; a[7] *= kd; const m = this.n = (this.n + 1) & 8191, br = this.acaso();
       /* o escape de um dos lados é um pouco mais comprido; depois o turbo amacia e o tubo devolve parte do que lá entra */

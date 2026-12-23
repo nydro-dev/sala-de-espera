@@ -191,7 +191,7 @@ function material() {
               float ch = fract((s + abs(g) * 1.7) / 4.4), cv = mix(faixa(ch, .12, .6, ws / 4.4 + wd * .4), .48, smoothstep(.35, .9, ws / 4.4)); cor = mix(cor, c, al * cv * uGuia.w); }
           }
         }
-        vec3 N = normalize(vN); float so = (1. - sombraGrande(u)) * (1. - sombraCarro(p)), dif = max(dot(N, uSol), 0.), amb = 1. - .55 * sombraCarro(p);
+        vec3 N = normalize(vN); vec2 sc = sombraCarro(p); float so = (1. - sombraGrande(u)) * (1. - sc.x), dif = max(dot(N, uSol), 0.), amb = 1. - max(.45 * sc.x, .8 * sc.y);
         vec3 luz = uCorSol * dif * so + mix(uSolo, uCeu, N.y * .5 + .5) * amb;
         vec3 c = cor * luz;
         if (brilho > 0.) { vec3 V = normalize(p - cameraPosition), R = reflect(V, N); float f = pow(1. - max(dot(-V, N), 0.), 5.); c += ceu(R) * f * brilho * 3. * amb + uCorSol * pow(max(dot(R, uSol), 0.), 24.) * brilho * .5 * so; }

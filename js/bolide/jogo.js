@@ -22,8 +22,8 @@ const ICO = {
   carro: '<svg viewBox="0 0 40 16" aria-hidden="true"><path d="M2 3h7v3.500h5l5-3h4l3 3.200 9 1.300 3 3H2z"/><circle cx="8.500" cy="11.500" r="3.700"/><circle cx="30" cy="11.500" r="3.700"/></svg>'
 };
 
-/* Um ecrã de jogo dentro de caixa. G: { ID, MODO, LOTE, tempo(ms) }, do js/games/bolide.js. Devolve { fecha, pausa }. */
-export async function abre(caixa, G) {
+/* Um ecrã de jogo dentro de sitio. G: { ID, MODO, LOTE, tempo(ms) }, do js/games/bolide.js. Devolve { fecha, pausa }. */
+export async function abre(sitio, G) {
   const { ID, MODO, LOTE, tempo, vivo } = G, M = Object.assign({ melhor: null, medalha: "", vezes: 0, escala: 1, opc: {} }, store.get(ID, {})), opc = {}, guarda = () => { M.opc = opc; store.set(ID, M); };
   /* O que está guardado pode vir de uma importação: só se aproveita o que faz sentido. */
   for (const k in OPCOES) opc[k] = M.opc && OPCOES[k].includes(M.opc[k]) ? M.opc[k] : OPCOES[k][0]; if (!(M.melhor && M.melhor.ms > 0 && Array.isArray(M.melhor.parciais))) M.melhor = null; if (!PILOTOS.some(p => p.medalha === M.medalha)) M.medalha = ""; if (!(M.escala > .5 && M.escala <= 1)) M.escala = 1; M.vezes = +M.vezes || 0;
@@ -44,7 +44,7 @@ export async function abre(caixa, G) {
   for (const [k, s] of Object.entries({ tela: ".bo-tela", toque: ".bo-toque", leme: ".bo-leme", setaE: ".bo-setas .e", setaD: ".bo-setas .d", pTrava: ".bo-pedal.trava", pAcel: ".bo-pedal.acel", mTrava: ".bo-metade.trava", mAcel: ".bo-metade.acel", nivel: ".bo-nivel i", rel: ".bo-rel b", ult: ".bo-rel small", dif: ".bo-dif", mapa: ".bo-mapa canvas", mE: ".bo-mapa .e", mF: ".bo-mapa .f", vel: ".bo-vel b", mud: ".bo-vel em", rpm: ".bo-vel span i", dica: ".bo-dica", nome: ".bo-nome", aviso: ".bo-aviso", conta: ".bo-conta", placa: ".bo-placa", capa: ".bo-capa h3", sub: ".bo-sub", fita: ".bo-fita canvas", fE: ".bo-fita i", dados: ".bo-dados", tabela: ".bo-tabela", acoes: ".bo-acoes", carrega: ".bo-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }; /* só mexe na página quando o texto muda */
   const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, P = null, luzAtiva = null, vigia = null;
-  caixa.appendChild(R); raiz.classList.add("bo-cheio");
+  sitio.appendChild(R); raiz.classList.add("bo-cheio");
   const aCorrer = () => modo === "corre" || modo === "partida";
   function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma"); acorda(aCorrer()); }
   function poeOpc() { R.dataset.ajuda = opc.ajuda; R.dataset.volante = opc.volante; R.dataset.mao = opc.mao; R.dataset.camara = opc.camara; }

@@ -36,7 +36,7 @@ export async function cena(tela, P, o = {}) {
      Nas duas zonas do circuito a sério as asas abrem sozinhas, para o carro furar melhor o ar, e fecham mal se trava.
      É só para ver: não mexem com a velocidade nem com o tempo da volta. */
   const ZONAS = [[1372, 1675], [4584, P.L + 640]], naZona = s => ZONAS.some(([a, b]) => s > a && s < b || s + P.L < b);
-  function asas(k, e, dt) { const abre = naZona(e.s) && e.v > 40 && e.tr < .1 && e.piso < 2; k.asa = lim((k.asa || 0) + (abre ? dt / .22 : -dt / .14), 0, 1); if (k.asa !== k.asaV) { k.asaV = k.asa; k.asas(k.asa * k.asa * (3 - 2 * k.asa)); } return abre; }
+  function asas(k, e, dt) { const zona = naZona(e.s); if (!zona) k.travou = false; else if (e.tr > .1 && k.asa > .5) k.travou = true; const abre = zona && !k.travou && e.v > 40 && e.tr < .1 && e.piso < 2; k.asa = lim((k.asa || 0) + (abre ? dt / .22 : -dt / .14), 0, 1); if (k.asa !== k.asaV) { k.asaV = k.asa; k.asas(k.asa * k.asa * (3 - 2 * k.asa)); } return abre; }
   /* ---------- Câmaras ---------- */
   const vis = { h: 0, hv: 0, i: 0, iv: 0, r: 0, rv: 0, y: 0, fov: 60, ok: false, olha: 0 }, alvo = new T.Vector3();
   /* Uma mola sem ressalto: chega a x sem saltos na velocidade nem oscilar. Tudo o que roda uma câmara passa por aqui. */

@@ -6,7 +6,7 @@ const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 /* ---------- Caixa ----------
    Oito mudanças. Sobe quando o motor chega ao fim das rotações e, a travar, desce uma a uma mal a de baixo já caiba.
    Não é só do som: o mostrador da velocidade e as luzes do volante leem daqui. */
-const TOPO = 11000, FIM = [24, 34, 44, 54, 64, 73.5, 82, 92]; /* m/s de cada mudança, no fim das rotações */
+const TOPO = 11000, FIM = [21, 30, 39, 48, 56.5, 65, 73.5, 90]; /* m/s de cada mudança, no fim das rotações */
 export function caixa() {
   let m = 1, rpm = 6000, desde = 1; const em = (g, v) => v / FIM[g - 1] * TOPO, conta = v => { rpm = lim(em(m, v), 4000, TOPO + 300); };
   return {
@@ -32,7 +32,7 @@ export function som(ac) {
   const b = ac.createBuffer(1, Math.round(ac.sampleRate * .7), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return {
     get vivo() { return !!no; },
-    volume(on) { if (on === ligado) return; ligado = on; vai(saida.gain, on ? 1 : 0, on ? .12 : .06); if (no) no.port.postMessage(on); },
+    volume(on) { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .8 : 0, on ? .12 : .06); if (no) no.port.postMessage(on); },
     /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido */
     anda(e, cx, troca, dentro, motor) { if (!no) return; dados.set([cx.rpm, e.ac, e.tr, e.v, lim(e.desliza - .1, 0, 1), +(e.piso === 1), +(e.piso === 2), +(e.piso === 3), +dentro, motor, troca]); no.port.postMessage(dados); },
     pancada(f) { const g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(), t = ac.currentTime; a.type = "lowpass"; a.frequency.value = 420; s.buffer = b; g.gain.setValueAtTime(Math.min(1.4, f * .12), t); g.gain.exponentialRampToValueAtTime(.001, t + .32); s.connect(a).connect(g).connect(saida); s.start(t, Math.random() * .3); s.stop(t + .35); },
