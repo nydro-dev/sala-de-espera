@@ -54,6 +54,14 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo[data-lado="largo"][data-volante="inclinar"] .bo-vel{bottom:var(--ch)}
 .bo[data-lado="largo"][data-via="teclas"] .bo-vel{left:auto;right:calc(var(--d) + 24px);bottom:24px;grid-template-columns:auto;justify-items:center;padding:8px 12px 11px}
 .bo[data-lado="largo"][data-via="teclas"] .bo-vel em{margin:0 0 5px;font-size:1.500rem}
+/* a luz das asas abertas, ao lado da velocidade; no computador, por cima */
+.bo-vel strong{position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%) scale(.7);opacity:0;padding:6px 9px 7px;border-radius:9px;background:var(--bom);color:#06210F;font-size:1rem;font-weight:800;line-height:1;letter-spacing:.02em}
+.bo[data-lado="largo"] .bo-vel strong{left:auto;right:calc(100% + 7px)}
+.bo[data-lado="largo"][data-mao="direita"]:not([data-volante="inclinar"]):not([data-via="teclas"]) .bo-vel strong{right:auto;left:calc(100% + 7px)}
+.bo[data-lado="largo"][data-via="teclas"] .bo-vel strong{inset:auto 0 calc(100% + 8px);text-align:center;transform:scale(.8)}
+.bo.drs .bo-vel strong{opacity:1;transform:translateY(-50%)}
+.bo.drs[data-lado="largo"][data-via="teclas"] .bo-vel strong{transform:none}
+:root.anim .bo-vel strong{transition:opacity .12s,transform .18s cubic-bezier(.2,.9,.3,1.200)}
 .bo[data-camara="cabina"] .bo-vel{display:none}
 .bo-dica{position:absolute;left:50%;top:calc(var(--c) + 128px);width:max-content;max-width:min(88vw,430px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(8,15,36,.80);font-size:1rem;font-weight:500;line-height:1.350;text-align:center;text-wrap:balance}
 .bo-nome{position:absolute;left:0;top:0;opacity:0;padding:2px 8px 3px;border-radius:7px;background:var(--m,var(--papel));color:#0A1228;font-size:.8rem;font-weight:700;line-height:1.150;white-space:nowrap}

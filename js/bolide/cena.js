@@ -18,19 +18,25 @@ export async function cena(tela, P, o = {}) {
   W.grupo.traverse(q => { q.matrixAutoUpdate = false; }); M.grupo.traverse(q => { q.matrixAutoUpdate = false; });
 
   const CAM = { D: [5.2, 6.4], A: [1.62, 2.35], O: [.62, .2], F: [54, 78] }; /* câmara de longe, deitado e de pé: distância, altura, para que altura olha e abertura */
-  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, dvx = 0, dvy = 0; const uG = W.mat.uniforms.uGuia.value;
+  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, asa = false, dvx = 0, dvy = 0; const uG = W.mat.uniforms.uGuia.value;
   /* ---------- Onde assenta um carro ----------
      Em cima da pista chega a inclinação dela; à beira e fora dela conta o chão debaixo de cada roda, senão o carro ficava meio enterrado na relva.
-     O ecrã nunca treme: a berma só mexe um pouco com o carro, e nada com as câmaras. */
+     O carro não vibra nem salta, nem na relva: num ecrã de telemóvel isso lê-se como a imagem a tremer. */
   const chaoEm = (s, d) => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n; return mist(W.chao(a, d), W.chao((a + 1) % P.n, d), q - i); };
   function assenta(k, e, dt, abana) {
     const n = P.n, q = e.s / P.ds, i = Math.floor(q), t = q - i, a = ((i % n) + n) % n, b = (a + 1) % n, y = mist(W.pistaY(a, e.d), W.pistaY(b, e.d), t), sobe = mist(P.sobe[a], P.sobe[b], t), incl = mist(P.cam[a], P.cam[b], t), dh = e.h - Math.atan2(P.tz[a], P.tx[a]), co = Math.cos(dh), si = Math.sin(dh);
     const v = e.v, rola = Math.atan(incl * co - sobe * si), merg = Math.atan(sobe * co + incl * si), w = lim(Math.abs(e.d) + 2.2 - P.meia[a], 0, 1); let py = 0, pr = 0, pm = 0;
     if (w > 0) { const h = (x, z) => chaoEm(e.s + x * co - z * si, e.d + x * si + z * co), fe = h(1.72, -.8), fd = h(1.72, .8), te = h(-1.72, -.8), td = h(-1.72, .8); py = w * ((fe + fd + te + td) / 4 - y); pr = w * (Math.atan((fd + td - fe - te) / 3.2) - rola); pm = w * (Math.atan((fe + fd - te - td) / 6.88) - merg); }
     const g = chega(dt, abana ? 16 : 8); k.py = mist(k.py || 0, py, g); k.pr = mist(k.pr || 0, pr, g); k.pm = mist(k.pm || 0, pm, g); k.pc = mist(k.pc || 0, py, chega(dt, 3)); k.y = y + k.py;
-    const rug = (e.piso === 2 ? 1 : e.piso === 3 ? 1.3 : 0) * Math.min(1, v / 25) * abana; k.g.position.set(e.x, k.y + rug * .012 * Math.sin(e.dist * 1.9), e.z); k.g.rotation.set(rola + k.pr + rug * .005 * Math.sin(e.dist * 1.3), -e.h, merg + k.pm);
-    k.rola = mist(k.rola || 0, lim(e.ay * -.00085, -.03, .03), chega(dt, 9)); k.merg = mist(k.merg || 0, lim(e.ax * .00075, -.026, .014), chega(dt, 9)); k.rdA = mist(k.rdA || 0, e.vol * mist(.3, .055, lim(v / 70, 0, 1)), chega(dt, 22)); k.move(v * dt, k.rdA, k.rola, k.merg, v, e.tr); return y + k.pc;
+    k.g.position.set(e.x, k.y, e.z); k.g.rotation.set(rola + k.pr, -e.h, merg + k.pm);
+    /* um carro destes quase não se inclina: vê-se só um nada de fora, e nada na cabina, onde parecia que era a imagem a mergulhar nas travagens */
+    k.rola = mist(k.rola || 0, lim(e.ay * -.0004, -.013, .013) * abana, chega(dt, 7)); k.merg = mist(k.merg || 0, lim(e.ax * .0003, -.010, .006) * abana, chega(dt, 7)); k.rdA = mist(k.rdA || 0, e.vol * mist(.3, .055, lim(v / 70, 0, 1)), chega(dt, 22)); k.move(v * dt, k.rdA, k.rola, k.merg, v, e.tr); return y + k.pc;
   }
+  /* ---------- Asas móveis ----------
+     Nas duas zonas do circuito a sério as asas abrem sozinhas, para o carro furar melhor o ar, e fecham mal se trava.
+     É só para ver: não mexem com a velocidade nem com o tempo da volta. */
+  const ZONAS = [[1372, 1675], [4584, P.L + 640]], naZona = s => ZONAS.some(([a, b]) => s > a && s < b || s + P.L < b);
+  function asas(k, e, dt) { const abre = naZona(e.s) && e.v > 40 && e.tr < .1 && e.piso < 2; k.asa = lim((k.asa || 0) + (abre ? dt / .22 : -dt / .14), 0, 1); if (k.asa !== k.asaV) { k.asaV = k.asa; k.asas(k.asa * k.asa * (3 - 2 * k.asa)); } return abre; }
   /* ---------- Câmaras ---------- */
   const vis = { h: 0, hv: 0, i: 0, iv: 0, r: 0, rv: 0, y: 0, fov: 60, ok: false, olha: 0 }, alvo = new T.Vector3();
   /* Uma mola sem ressalto: chega a x sem saltos na velocidade nem oscilar. Tudo o que roda uma câmara passa por aqui. */
@@ -66,13 +72,13 @@ export async function cena(tela, P, o = {}) {
   /* ---------- Painel do volante ---------- */
   let tPainel = 0;
   function desenhaPainel(p) {
-    const x = px; x.fillStyle = "#07090d"; x.fillRect(0, 0, 256, 160); const n = Math.round(p.rpm * 15); for (let j = 0; j < 15; j++) { x.fillStyle = j < n ? (p.rpm > .97 ? "#5aa2ff" : j < 5 ? "#2ee66b" : j < 10 ? "#ff4038" : "#4a8dff") : "#1b2130"; x.beginPath(); x.arc(16 + j * 16, 13, 6, 0, 7); x.fill(); }
+    const x = px; x.fillStyle = "#07090d"; x.fillRect(0, 0, 256, 160); const n = Math.round(p.luzes * 15); for (let j = 0; j < 15; j++) { x.fillStyle = j < n ? (p.luzes > .97 ? "#5aa2ff" : j < 5 ? "#2ee66b" : j < 10 ? "#ff4038" : "#4a8dff") : "#1b2130"; x.beginPath(); x.arc(16 + j * 16, 13, 6, 0, 7); x.fill(); }
     x.textBaseline = "middle"; x.textAlign = "center"; x.fillStyle = "#fff"; x.font = "800 88px Jost, sans-serif"; x.fillText(p.mud, 128, 82); x.font = "700 34px Jost, sans-serif"; x.fillText(p.kmh, 45, 62); x.font = "600 15px Jost, sans-serif"; x.fillStyle = "#8b97ad"; x.fillText("km/h", 45, 86); x.fillText(p.nome, 211, 86); x.fillStyle = p.dif === null ? "#cfd6e4" : p.dif <= 0 ? "#38e07b" : "#ff5a4d"; x.font = "700 30px Jost, sans-serif"; x.fillText(p.dif === null ? "--" : p.difT, 211, 62);
-    x.fillStyle = "#131927"; x.fillRect(12, 124, 232, 28); x.fillStyle = "#fff"; x.font = "700 24px Jost, sans-serif"; x.fillText(p.tempo, 128, 139); tp.needsUpdate = true;
+    x.fillStyle = "#131927"; x.fillRect(12, 124, 232, 28); x.fillStyle = "#fff"; x.font = "700 24px Jost, sans-serif"; x.fillText(p.tempo, asa ? 178 : 128, 139); if (asa) { x.fillStyle = "#2ee66b"; x.fillRect(12, 124, 88, 28); x.fillStyle = "#04140a"; x.font = "800 25px Jost, sans-serif"; x.fillText("DRS", 56, 139); } tp.needsUpdate = true;
   }
 
   const api = {
-    r, cam, CAM, W, M, P, eu, fx, get modo() { return modo; },
+    r, cam, CAM, W, M, P, eu, fx, get modo() { return modo; }, get asa() { return asa; }, /* asa: as asas do carro estão abertas */
     muda(m) { modo = m; vis.ok = false; tvA = -1; const d = m === "cabina"; if (d !== dentro) { dentro = d; (d ? c2 : c).add(eu.g); eu.cabina(d); } },
     salta() { vis.ok = false; fx.limpa(); },
     hora(h) { poeHora(h); M.hora(); },
@@ -83,7 +89,7 @@ export async function cena(tela, P, o = {}) {
     fantasma(j, cor) { let f = fant[j]; if (!cor) { if (f) f.g.visible = false; return; } if (!f || f.cor !== cor) { if (f) c.remove(f.g); f = fant[j] = carro({ fantasma: cor }); f.cor = cor; f.g.rotation.order = "YZX"; c.add(f.g); } f.g.visible = true; return f; },
     /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante */
     desenha(e, dt, gs, p, soTV) {
-      tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); fant[j].mat.uniforms.uForca.value = g.forca; } }
+      tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); asa = asas(eu, e, dt); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); asas(fant[j], g.e, dt); fant[j].mat.uniforms.uForca.value = g.forca; } }
       fx.anda(e, eu, dt, cam); if (soTV) televisao(e, y, dt); else if (modo === "cabina") daCabina(e, dt); else deLonge(e, y, dt); if (dentro) { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
       r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
     },

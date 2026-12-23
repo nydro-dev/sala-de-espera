@@ -5,15 +5,15 @@ import "../logic/bolide.js";
 import { cena } from "./cena.js";
 import { horaDe } from "./luz.js";
 import { fita } from "./fita.js";
-import { som } from "./som.js";
+import { som, caixa } from "./som.js";
 
 const B = SalaLogica.bolide, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, settings, setSetting, toast, modal, ranking, stats, ui, vibrate, motion, sound } = Sala;
 const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3), RAD = Math.PI / 180;
 const ENTREGA = -170, ARTE_PARTIDA = .93, LADO_PARTIDA = -3.6; /* onde o piloto automático larga o volante, como guia até lá e a que distância do meio da reta deixa o carro */
-const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id;
+const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, MOTOR = { normal: 1, baixo: .4, sem: 0 };
 /* As opções e o que cada uma aceita; a primeira é a de origem. No computador, com rato e teclado, o carro acelera sozinho de origem; no telemóvel há os dois pedais. */
 const RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
-const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
+const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], motor: ["normal", "baixo", "sem"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
 const ICO = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
   camara: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
@@ -32,7 +32,7 @@ export async function abre(caixa, G) {
   const raiz = document.documentElement, R = el("div", { class: "bo" }, `
     <canvas class="bo-tela" role="img" aria-label="O circuito, visto do carro"></canvas><div class="bo-chao"></div>
     <div class="bo-toque" aria-hidden="true"><div class="bo-metade trava"><span>Travão</span></div><div class="bo-metade acel"><span>Acelerador</span></div><div class="bo-nivel"><i></i></div><div class="bo-leme"><i></i></div><div class="bo-setas"><b class="e"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></b><b class="d"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></b></div><div class="bo-pedal trava"><span>Travão</span></div><div class="bo-pedal acel"><span>Acelerador</span></div></div>
-    <div class="bo-hud" aria-hidden="true"><div class="bo-rel"><b>0:00.0</b><small></small></div><b class="bo-dif"></b><div class="bo-mapa"><canvas></canvas><i class="f"></i><i class="e"></i></div><div class="bo-vel"><b>0</b><small>km/h</small><em>1</em><span><i></i></span></div><p class="bo-dica"></p><b class="bo-nome"></b></div>
+    <div class="bo-hud" aria-hidden="true"><div class="bo-rel"><b>0:00.0</b><small></small></div><b class="bo-dif"></b><div class="bo-mapa"><canvas></canvas><i class="f"></i><i class="e"></i></div><div class="bo-vel"><b>0</b><small>km/h</small><em>1</em><span><i></i></span><strong>DRS</strong></div><p class="bo-dica"></p><b class="bo-nome"></b></div>
     <div class="bo-bts"><button class="icon-btn" type="button" data-a="camara" aria-label="Mudar de câmara">${ICO.camara}</button><button class="icon-btn" type="button" data-a="pausa" aria-label="Pausa">${ICO.pausa}</button></div>
     <p class="bo-aviso" role="status"></p><button class="btn primary bo-repor" type="button" data-a="repor">Voltar à pista</button>
     <div class="bo-conta" aria-hidden="true"></div><div class="bo-placa" aria-hidden="true"><b></b><span></span><em></em><small></small></div>
@@ -43,7 +43,7 @@ export async function abre(caixa, G) {
     <p class="sr" role="status" data-v="fala"></p>`), q = s => R.querySelector(s), D = {};
   for (const [k, s] of Object.entries({ tela: ".bo-tela", toque: ".bo-toque", leme: ".bo-leme", setaE: ".bo-setas .e", setaD: ".bo-setas .d", pTrava: ".bo-pedal.trava", pAcel: ".bo-pedal.acel", mTrava: ".bo-metade.trava", mAcel: ".bo-metade.acel", nivel: ".bo-nivel i", rel: ".bo-rel b", ult: ".bo-rel small", dif: ".bo-dif", mapa: ".bo-mapa canvas", mE: ".bo-mapa .e", mF: ".bo-mapa .f", vel: ".bo-vel b", mud: ".bo-vel em", rpm: ".bo-vel span i", dica: ".bo-dica", nome: ".bo-nome", aviso: ".bo-aviso", conta: ".bo-conta", placa: ".bo-placa", capa: ".bo-capa h3", sub: ".bo-sub", fita: ".bo-fita canvas", fE: ".bo-fita i", dados: ".bo-dados", tabela: ".bo-tabela", acoes: ".bo-acoes", carrega: ".bo-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }; /* só mexe na página quando o texto muda */
-  let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, P = null, luzAtiva = null, vigia = null;
+  const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, P = null, luzAtiva = null, vigia = null;
   caixa.appendChild(R); raiz.classList.add("bo-cheio");
   const aCorrer = () => modo === "corre" || modo === "partida";
   function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma"); acorda(aCorrer()); }
@@ -166,11 +166,11 @@ export async function abre(caixa, G) {
   /* ---------- A corrida ---------- */
   const CI = ["x", "z", "h", "vx", "vz", "v", "r", "d", "ax", "ay", "vol"], CC = CI.concat("s", "dist"), copia = (a, b) => { for (const k of CC) a[k] = b[k]; return a; };
   function entre(o, a, c, f) { for (const k of CI) o[k] = a[k] + (c[k] - a[k]) * f; let ds = c.s - a.s; if (ds > P.L / 2) ds -= P.L; else if (ds < -P.L / 2) ds += P.L; o.s = ((a.s + ds * f) % P.L + P.L) % P.L; o.dist = c.dist - (1 - f) * ds; o.ac = c.ac; o.tr = c.tr; o.desliza = c.desliza; o.piso = c.piso; return o; }
-  let auto = 0, C = B.lancado(), log = null, e0 = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, sessao = [], gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tPlaca = 0, tFora = 0, mudou = false, difH = null, antesDaPausa = "corre"; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
+  let auto = 0, C = B.lancado(), log = null, e0 = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, sessao = [], gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tPlaca = 0, tFora = 0, mudou = false, drs = false, difH = null, antesDaPausa = "corre"; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
   function ligaSom() { const a = Sala.audio && Sala.audio(); if (!a) { if (sm) sm.volume(false); return; } if (!sm) { try { sm = som(a); } catch (e) { sm = null; } } if (sm) sm.volume(true); }
   function parte() {
     if (opc.volante === "inclinar") pedeInclinar().then(ok => { if (!ok) { toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); } });
-    if (modo === "menu") sessao = []; solta(); ligaSom(); C = B.lancado(); copia(A, C); log = e0 = null; fan = null; ps = []; sobra = tPart = contou = tParado = 0; difH = null; tFixa = 0; s.fantasma(0, null); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); s.guia(0, 0, 0); escondePlaca(); poe(D.dif, ""); D.dif.className = "bo-dif"; poe(D.aviso, ""); R.classList.remove("parado");
+    if (modo === "menu") sessao = []; solta(); ligaSom(); C = B.lancado(); copia(A, C); cx.poe(C.v); log = e0 = null; fan = null; ps = []; sobra = tPart = contou = tParado = 0; difH = null; tFixa = 0; s.fantasma(0, null); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); s.guia(0, 0, 0); escondePlaca(); poe(D.dif, ""); D.dif.className = "bo-dif"; poe(D.aviso, ""); R.classList.remove("parado");
     const te = matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window); if (!R.dataset.via) R.dataset.via = te ? "teclas" : "toque"; tDica = M.vezes < 4 || mudou ? 11 : 0; mudou = false; dica(); M.vezes++; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
   }
   function dica() {
@@ -183,7 +183,7 @@ export async function abre(caixa, G) {
   function novaVolta() { e0 = B.estado(C); log = []; ps = []; T = new Float32Array(P.n + 1); tk = 1; td = C.dist; tt = C.t; const id = rival(), r = refs[id]; fan = null; if (r) { const c = B.carro(r.e); if (c) { fan = { id, r, c, a: copia({}, c), k: 0, alfa: 0 }; fan.salto = (C.t - c.t) / DT; } } s.fantasma(0, fan && opc.fantasma ? COR[fan.id] : null); D.nome.className = "bo-nome " + (fan ? fan.id : ""); }
   function andaFantasma() { copia(fan.a, fan.c); const l = fan.r.log; B.passo(fan.c, fan.k < l.length ? B.decifra(l[fan.k++]) : B.piloto(fan.c, .8)); }
   function umPasso() {
-    copia(A, C); const m = modo === "partida" ? entrada(C) : auto ? B.piloto(C, auto) : comandos(C); if (log) log.push(B.codigo(m)); if (m.repor) s.salta(); const v = C.voltas; B.passo(C, m); if (m.repor) copia(A, C); if (fan) andaFantasma();
+    copia(A, C); const m = modo === "partida" ? entrada(C) : auto ? B.piloto(C, auto) : comandos(C); if (log) log.push(B.codigo(m)); if (m.repor) s.salta(); const v = C.voltas; B.passo(C, m); if (m.repor) { copia(A, C); cx.poe(C.v); } if (fan) andaFantasma();
     if (C.bate > 2.500) { if (sm) sm.pancada(C.bate); if (C.bate > 7) vibrate(40); }
     if (log) { const d = C.ms ? P.L : C.dist, t = C.ms ? C.ms / 1000 : C.t; for (; tk <= P.n && tk * P.ds <= d; tk++) T[tk] = tt + (t - tt) * lim((tk * P.ds - td) / Math.max(1e-6, d - td), 0, 1); td = d; tt = t; if (ps.length < 2 && C.dist >= PARCIAIS[ps.length] * P.L) parcial(); }
     if (C.ms) acabou(C.ms); if (C.ms || C.voltas !== v) novaVolta(); if (modo === "partida" && C.dist > ENTREGA) { poeModo("corre"); conta("Vai!"); if (sm) sm.apito(990, .35, .2); }
@@ -220,15 +220,14 @@ export async function abre(caixa, G) {
 
   function desenha(dt, f) {
     entre(E, A, C, f); let gs = null; if (fan && opc.fantasma && log) { entre(F, fan.a, fan.c, f + fan.salto); const dd = Math.hypot(F.x - E.x, F.z - E.z), acabado = fan.k >= fan.r.log.length ? .4 : 1; fan.alfa = lim((dd - 2.500) / 7, .12, 1) * acabado; gs = [{ e: F, forca: fan.alfa }]; }
-    const rpm = sm ? sm.rpm(E.v) : rpmSem(E.v), mud = sm ? sm.mud : mudSem; s.guia(E.s, E.v, opc.linha && modo !== "partida" ? 1 : opc.linha ? .6 : 0);
-    s.desenha(E, dt, gs, { rpm, mud, kmh: Math.round(E.v * 3.600), nome: fan ? (fan.id === "eu" ? "Tu" : nomeDe(fan.id).split(" ").pop()) : "", dif: difH, difT: difH === null ? "" : (difH < 0 ? "−" : "+") + Math.abs(difH).toFixed(2), tempo: relogio() }, false);
+    s.guia(E.s, E.v, opc.linha && modo !== "partida" ? 1 : opc.linha ? .6 : 0);
+    s.desenha(E, dt, gs, { luzes: cx.luzes, mud: cx.mud, kmh: Math.round(E.v * 3.600), nome: fan ? (fan.id === "eu" ? "Tu" : nomeDe(fan.id).split(" ").pop()) : "", dif: difH, difT: difH === null ? "" : (difH < 0 ? "−" : "+") + Math.abs(difH).toFixed(2), tempo: relogio() }, false);
     const et = gs && s.sitio(0), ve = et ? lim((et[2] - 9) / 6, 0, 1) * lim((190 - et[2]) / 40, 0, 1) * fan.alfa : 0; D.nome.style.opacity = ve.toFixed(2); if (ve > 0) { D.nome.style.transform = "translate(" + et[0].toFixed(1) + "px," + et[1].toFixed(1) + "px) translate(-50%,-100%)"; poe(D.nome, fan.id === "eu" ? "Tu" : nomeDe(fan.id).split(" ").pop()); }
-    D.rpm.style.transform = "scaleX(" + rpm.toFixed(2) + ")"; if (opc.volante === "inclinar") D.nivel.style.transform = "translateX(" + (E.vol * 54).toFixed(1) + "px)"; if (fm) { poePonto(D.mE, fm, E.s); D.mF.hidden = !gs; if (gs) poePonto(D.mF, fm, F.s); }
-    tHud -= dt; if (tHud > 0 && dt) return; tHud = .1; poe(D.rel, relogio()); poe(D.vel, String(Math.round(E.v * 3.600))); poe(D.mud, String(mud)); difH = fan && log && C.dist > 30 && C.dist < P.L - 5 ? C.t - tempoEm(fan.r, C.dist) : null; if (tFixa <= 0) { if (difH === null) { poe(D.dif, ""); D.dif.className = "bo-dif"; } else mostraDif(difH); }
+    if (drs !== s.asa) R.classList.toggle("drs", drs = s.asa); D.rpm.style.transform = "scaleX(" + cx.cheio.toFixed(2) + ")"; if (opc.volante === "inclinar") D.nivel.style.transform = "translateX(" + (E.vol * 54).toFixed(1) + "px)"; if (fm) { poePonto(D.mE, fm, E.s); D.mF.hidden = !gs; if (gs) poePonto(D.mF, fm, F.s); }
+    tHud -= dt; if (tHud > 0 && dt) return; tHud = .1; poe(D.rel, relogio()); poe(D.vel, String(Math.round(E.v * 3.600))); poe(D.mud, String(cx.mud)); difH = fan && log && C.dist > 30 && C.dist < P.L - 5 ? C.t - tempoEm(fan.r, C.dist) : null; if (tFixa <= 0) { if (difH === null) { poe(D.dif, ""); D.dif.className = "bo-dif"; } else mostraDif(difH); }
     poe(D.aviso, C.contra ? "Sentido contrário" : "");
   }
   const relogio = () => { if (!log) return "0:00.0"; const t = Math.max(0, C.t), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); };
-  let mudSem = 1; const VM = [21, 30, 39, 48, 58, 69, 81, 96], rpmSem = v => { if (v > VM[mudSem - 1] * .985 && mudSem < 8) mudSem++; else if (mudSem > 1 && v < VM[mudSem - 2] * .86) mudSem--; return lim(v / VM[mudSem - 1], .28, 1); };
 
   /* As imagens aparecem no ecrã a intervalos certos, mas a hora que o navegador dá a cada uma anda uns milésimos para trás e para a frente, e a pista parecia
      andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença acerta-se aos poucos. */
@@ -246,7 +245,7 @@ export async function abre(caixa, G) {
     if (modo === "partida") { tPart += dt; const n = tPart < .8 ? 0 : 4 - Math.floor((tPart - .8) / 1 + 1); if (n !== contou && n > 0) { contou = n; conta(String(n)); if (sm) sm.apito(495, .14, .16); } }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return;
     if (tPlaca > 0 && (tPlaca -= dt) <= 0) escondePlaca(); if (tFixa > 0) tFixa -= dt; if (tDica > 0 && modo === "corre" && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && modo === "corre" && C.dist > ENTREGA + 60) conta("");
-    if (modo === "corre") { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); if (sm) sm.anda(E, dt);
+    if (modo === "corre") { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara === "cabina", MOTOR[opc.motor]);
   }
 
   /* ---------- Menu e pausa: o mesmo painel ---------- */
@@ -264,6 +263,7 @@ export async function abre(caixa, G) {
     linha("Virar", "volante", [["polegar", "Polegar"], ["botoes", "Botões"], ["inclinar", "Inclinar"]], { polegar: "Pousa o polegar e desliza para os lados.", botoes: "Duas setas grandes.", inclinar: "O telemóvel é o volante. Não há botões: a metade esquerda do ecrã trava e a direita acelera." }, async (v, f) => { mudou = true; if (v === "inclinar" && !await pedeInclinar()) { toast("Este aparelho não deixou usar a inclinação."); opc.volante = "polegar"; guarda(); poeOpc(); modal.close(); opcoes(); } });
     linha("Resposta do volante", "resposta", [["suave", "Suave"], ["normal", "Normal"], ["direta", "Direta"]]); linha("Lado do volante", "mao", [["esquerda", "Esquerdo"], ["direita", "Direito"]], "Os pedais ficam do outro lado.", () => { mudou = true; });
     linha("Linha de travagem", "linha", [[true, "Mostrar"], [false, "Esconder"]], "Verde para acelerar, vermelha para travar."); linha("Carro fantasma", "fantasma", [[true, "Mostrar"], [false, "Esconder"]]);
+    linha("Som do motor", "motor", [["normal", "Normal"], ["baixo", "Baixo"], ["sem", "Sem"]]);
     linha("Luz", "luz", [["auto", "Automática"], ["dia", "Dia"], ["fim", "Fim de tarde"]], "", () => { s.hora(luz()); pintado = false; if (modo === "pausa") desenha(0, 1); });
     const f = el("div", { class: "field" }, '<span class="lbl" id="bo-som">Sons</span>'), b = el("button", { class: "switch", role: "switch", "aria-checked": String(!!settings.sound), "aria-labelledby": "bo-som" }); b.onclick = () => { const v = !settings.sound; setSetting("sound", v); b.setAttribute("aria-checked", String(v)); if (v) sound.place(); }; f.appendChild(b); c.appendChild(f);
     modal.open({ title: "Opções", body: c, actions: [{ label: "Pronto", primary: true }], onClose: painel });
@@ -284,7 +284,7 @@ export async function abre(caixa, G) {
     refs.eu = minha(); tamanho(); s.muda("longe"); await s.prepara(); await carrega("Pronto", 1);
   } catch (e) {
     if (s) try { s.fecha(); } catch (x) {}
-    const arruma = () => { fim = true; R.remove(); raiz.classList.remove("bo-cheio", "bo-corre"); }; if (fim) { arruma(); return null; } /* saiu-se antes de acabar de carregar */
+    const arruma = () => { fim = true; R.remove(); if (!document.querySelector(".bo")) raiz.classList.remove("bo-cheio", "bo-corre"); }; if (fim) { arruma(); return null; } /* saiu-se antes de acabar de carregar */
     fim = true; console.error(e); D.carrega.querySelector("div").innerHTML = "<h3>Bólide</h3><p>Este aparelho não conseguiu abrir o jogo em 3D. Fecha outras aplicações e tenta outra vez.</p>"; return { fecha: arruma, pausa() {} };
   }
 
@@ -302,6 +302,6 @@ export async function abre(caixa, G) {
       poeModo("fora"); if (sm) sm.fecha(); s.fecha(); R.remove(); raiz.classList.remove("bo-cheio", "bo-corre");
     },
     /* para os testes: o estado e um piloto automático que anda n passos de uma vez e fica ao volante */
-    _: { get C() { return C; }, get modo() { return modo; }, M, refs, opc, s, P, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); if (aCorrer()) desenha(0, 0); } }
+    _: { get C() { return C; }, get modo() { return modo; }, get som() { return sm; }, cx, M, refs, opc, s, P, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); cx.poe(C.v); if (aCorrer()) desenha(0, 0); } }
   };
 }

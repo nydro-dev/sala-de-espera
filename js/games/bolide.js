@@ -12,10 +12,11 @@
     const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir o circuito…"); board.appendChild(espera);
     try {
       const [mod] = await Promise.all([import("../bolide/jogo.js"), estilo()]); if (eu !== vez) return;
-      const j = await mod.abre(board, { ID, MODO, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (j && eu !== vez) j.fecha(); else jogo = j;
+      const j = await mod.abre(board, { ID, MODO, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
     } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Bólide pela primeira vez." : "Não foi possível abrir o Bólide. Volta ao menu e tenta outra vez."; }
   }
-  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; }
+  /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */
+  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; document.documentElement.classList.remove("bo-cheio", "bo-corre"); }
 
   Sala.registerGame({
     id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: [{ id: MODO, label: "Circuito do Barlavento" }], lastDiff: () => MODO,
