@@ -72,7 +72,7 @@ export async function abre(caixa, G) {
   const nomeDe = id => id === "eu" ? "a tua melhor volta" : (PILOTOS.find(p => p.id === id) || {}).nome || "";
 
   /* ---------- Tamanho, resolução e ecrã ---------- */
-  let larg = 1, alto = 1, fm = null, fp = null; const re = { soma: 0, n: 0, antes: 0, mexeu: false, falhas: 0, fixa: false, espera: 2 };
+  let larg = 1, alto = 1, fm = null, fp = null; const re = { soma: 0, n: 0, lentas: 0, antes: 0, mexeu: false, falhas: 0, fixa: false, espera: 2 };
   function dpr() { const d = Math.min(devicePixelRatio || 1, 2), teto = Math.sqrt(2.7e6 / (larg * alto)); return Math.max(.6, Math.min(d, teto) * M.escala); }
   function tamanho() {
     larg = R.clientWidth || innerWidth; alto = R.clientHeight || innerHeight; const pe = alto > larg; R.dataset.lado = pe ? "alto" : "largo"; s.tamanho(larg, alto, dpr());
@@ -86,6 +86,8 @@ export async function abre(caixa, G) {
   };
   /* Se o aparelho não aguenta, desenha com menos pontos; se isso não ajudar, o limite é outro (poupança de bateria) e volta atrás. */
   function adapta(dt) {
+    /* uma imagem demorada é um soluço e não conta; muitas seguidas são um aparelho muito fraco, que vai logo para o mínimo */
+    if (dt >= .1) { if (++re.lentas > 12 && M.escala > .56) { re.lentas = 0; M.escala = .55; s.tamanho(larg, alto, dpr()); guarda(); } return; } re.lentas = 0;
     re.soma += dt; if (++re.n < 50) return; const m = re.soma / re.n * 1000; re.soma = re.n = 0; if (re.espera > 0) { re.espera--; return; } if (re.fixa || m < 18.900) { re.mexeu = false; return; }
     if (re.mexeu && m > re.antes * .94 && ++re.falhas > 1) { re.fixa = true; M.escala = Math.min(1, M.escala / .72); s.tamanho(larg, alto, dpr()); guarda(); return; }
     if (M.escala > .56) { re.antes = m; re.mexeu = true; re.espera = 1; M.escala = Math.max(.55, M.escala * .85); s.tamanho(larg, alto, dpr()); guarda(); }
@@ -210,7 +212,7 @@ export async function abre(caixa, G) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = Math.min(cru, .1); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
-    if (!aCorrer()) return; if (cru < .1) adapta(cru);
+    if (!aCorrer()) return; adapta(cru);
     if (modo === "partida") { tPart += dt; const n = tPart < .8 ? 0 : 4 - Math.floor((tPart - .8) / 1 + 1); if (n !== contou && n > 0) { contou = n; conta(String(n)); if (sm) sm.apito(495, .14, .16); } }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return;
     if (tPlaca > 0 && (tPlaca -= dt) <= 0) escondePlaca(); if (tFixa > 0) tFixa -= dt; if (tDica > 0 && modo === "corre" && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && modo === "corre" && C.dist > ENTREGA + 60) conta("");
