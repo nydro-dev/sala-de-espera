@@ -4,7 +4,8 @@ Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Fu
 
 ## Jogos
 - **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Cada quadrado completo pinta um azulejo do painel. Inclui notas a lápis, desfazer e pistas que explicam o raciocínio.
-- **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta.
+- **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta. Também se joga com amigos, cada um no seu aparelho.
+- **Bisca** (de três cartas), a dois contra o Avelino, a quatro com a Dona Graça por parceira, ou com amigos. Não é obrigatório assistir, e a carta do trunfo é a última do monte.
 - **Minas** com tabuleiros de 8×8 a 30×20 (cinco dificuldades). Os tabuleiros largos rodam no telemóvel ao alto e têm lupa para casas do tamanho do dedo. A primeira casa nunca rebenta.
 - **Palavras**: descobrir uma palavra portuguesa de 4 a 7 letras em seis tentativas, em jogo livre (o cartaz do menu, com o tamanho à escolha) ou com a palavra do dia, no desafio do dia (com sequência de dias seguidos; 4 letras à terça, 5 à segunda, quarta e sexta, 6 à quinta e ao sábado, 7 ao domingo). Os acentos e o ç aparecem sozinhos.
 - **Blackjack** com seis baralhos: a banca fica com qualquer 17, o blackjack paga 3 para 2, e dá para dobrar e dividir.
@@ -16,12 +17,17 @@ Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Fu
 
 O Blackjack e a Roleta partilham uma banca de fichas virtuais (sem valor real e sem compras), que começa com 1000 fichas. Cada banca, quando fecha, entra no ranking do casino com o maior saldo que atingiu. Sempre que se entra no Blackjack ou na Roleta aparece um aviso: as fichas não valem dinheiro, os jogos de casino podem criar hábito e são recomendados a maiores de 18 anos, com a Linha 1414 do ICAD para quem tenha problemas com o jogo a dinheiro.
 
-Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata e a Sueca, pontuação e um top 10 (por dificuldade, tabuleiro ou modo, consoante o jogo).
+Cada jogo tem uma janela "Como jogar" e, exceto o Pastel de Nata, a Sueca e a Bisca, pontuação e um top 10 (por dificuldade, tabuleiro ou modo, consoante o jogo).
 
 ## Desafio do dia, estatísticas e partilha
 - **Desafio do dia** (no topo do menu): a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto a palavra, que é uma por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
 - **Estatísticas** por jogo e dificuldade, na janela do ranking: jogos, vitórias, sequência, melhor sequência e tempos (ou melhor pontuação e média, nos jogos só de pontos).
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
+
+## Cartas com amigos
+Quem tem conta pode pôr uma mesa de Sueca ou de Bisca (a dois ou a quatro) e chamar amigos da lista ou mandar um link (`#/mesa/<código>`). Os lugares livres ficam para as personagens. Cada pessoa tem 45 segundos para jogar; quem se ausentar fica com o computador a jogar por si até voltar, e quem chegar tarde senta-se no lugar de uma personagem. Para conversar há oito frases feitas.
+
+O servidor (`functions/api/mesas.js`, `server/lib/mesas.js`) baralha, confirma cada carta com as mesmas regras da app (`js/logic/`) e manda a cada lugar só as cartas que pode ver. Não usa WebSockets: cada aparelho faz um pedido que fica até cerca de 9 segundos à espera de novidades, o que chega para as jogadas aparecerem em menos de um segundo e cabe no plano gratuito.
 
 ## Duelos por link
 No fim de um jogo de Sudoku, Minas, Palavras (jogo livre), Solitário, Dobra ou Elétrico, o botão **Desafiar** cria um link com o mesmo tabuleiro e o teu resultado. Quem o abrir joga esse tabuleiro e vê no fim "Tu vs" quem desafiou; com **Devolver desafio**, manda-te o resultado dele, e ao abrires esse link vês logo a comparação, sem jogar outra vez. As vitórias, derrotas e empates contra cada rival ficam no separador **Rivais** da janela do ranking. Os duelos não contam para o top 10 nem para as estatísticas.

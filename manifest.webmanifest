@@ -1,7 +1,7 @@
 {
   "name": "Sala de Espera",
   "short_name": "Sala de Espera",
-  "description": "Jogos curtos para os intervalos: Sudoku, Sueca, Elétrico, Palavras, Minas, Solitário, Dobra e casino, com desafio do dia e duelos por link.",
+  "description": "Jogos curtos para os intervalos: Sudoku, Sueca, Bisca, Elétrico, Palavras, Minas, Solitário, Dobra e casino, com desafio do dia e duelos por link.",
   "lang": "pt-PT",
   "start_url": "./",
   "scope": "./",

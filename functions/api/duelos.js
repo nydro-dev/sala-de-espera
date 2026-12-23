@@ -4,7 +4,7 @@
      jogar { id, res }  - o meu resultado (só o primeiro conta)
      anular { id }      - recusa ou desiste de um duelo por acabar
      visto {}           - já vi os resultados novos
-   O casino e a Sueca não têm duelo. Os resultados são declarados pelo aparelho e não contam para o ranking. */
+   O casino, a Sueca e a Bisca não têm duelo. Os resultados são declarados pelo aparelho e não contam para o ranking. */
 import { json, falha, hoje, agora, corpo, contaDoPedido, diasAtras, tabelasAmigos, SEM_SESSAO } from "../../server/lib/comum.js";
 import { estado, jogar, lerResultado, saoAmigos, DUELOS, DUELOS_PAR, DUELOS_DIA, DIAS_POR_JOGAR } from "../../server/lib/amigos.js";
 

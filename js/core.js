@@ -829,7 +829,7 @@
     const DIA = { id: "dia", label: "Do dia" }, ALL = { id: "*", label: "Todas" };
     const OL = Sala.online, olOk = x => !!(OL && OL.supports(x.id));
     /* No separador Online, só os modos que o servidor sabe confirmar (js/online.js). */
-    /* A Sueca não tem ranking: só aparece nas estatísticas. */
+    /* A Sueca e a Bisca não têm ranking: só aparecem nas estatísticas. */
     const lista = () => ready.filter(x => mode === "stats" || (!x.soStats && (mode !== "online" || olOk(x))));
     const olDiffs = () => { const m = OL ? OL.modes(g.id) : []; return g.diffs.filter(x => m.includes(x.id)).concat(m.includes("dia") && !g.diffs.some(x => x.id === "dia") ? [DIA] : []); };
     const diffsOf = () => mode === "online" ? olDiffs() : (mode === "stats" && g.diffs.length > 1 ? [ALL] : []).concat(g.diffs, g.daily && !g.diffs.some(x => x.id === "dia") ? [DIA] : []);

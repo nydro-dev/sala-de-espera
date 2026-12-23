@@ -35,13 +35,14 @@ export const saoAmigos = async (env, a, b) => !!await env.DB.prepare("SELECT 1 A
 export async function estado(env, c, dia) {
   const DB = env.DB, nome = "CASE WHEN m.nome IS NULL THEN c.alcunha ELSE '" + OCULTA + "' END AS alcunha, m.nome IS NOT NULL AS oculta";
   const gente = lado => " FROM amigos a JOIN contas c ON c.id = a." + lado + " LEFT JOIN moderacao m ON m.nome = c.nome ";
-  const [am, di, pe, en, du] = await DB.batch([
+  const [am, di, pe, en, du, me] = await DB.batch([
     DB.prepare("SELECT c.id, " + nome + ", a.v, a.d, a.e" + gente("para") + "WHERE a.de = ?1 AND a.estado = 'amigo' ORDER BY c.nome").bind(c.id),
     DB.prepare("SELECT conta, jogo, pontos, tempo, ganhou FROM diarios WHERE dia = ?2 AND jogo IN (" + DIARIOS + ") AND conta IN (SELECT para FROM amigos WHERE de = ?1 AND estado = 'amigo' UNION ALL SELECT ?1)").bind(c.id, dia),
     DB.prepare("SELECT c.id, " + nome + gente("de") + "WHERE a.para = ?1 AND a.estado = 'pedido' ORDER BY a.quando DESC LIMIT 50").bind(c.id),
     /* Um pedido recusado continua a parecer "à espera" a quem o fez. */
     DB.prepare("SELECT c.id, " + nome + gente("para") + "WHERE a.de = ?1 AND a.estado IN ('pedido','recusado') ORDER BY a.quando DESC LIMIT 50").bind(c.id),
-    DB.prepare("SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NULL AND quando > ?2 ORDER BY id DESC LIMIT 100) UNION ALL SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NOT NULL ORDER BY acabou DESC, id DESC LIMIT 30)").bind(c.id, diasAtras(DIAS_POR_JOGAR))
+    DB.prepare("SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NULL AND quando > ?2 ORDER BY id DESC LIMIT 100) UNION ALL SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NOT NULL ORDER BY acabou DESC, id DESC LIMIT 30)").bind(c.id, diasAtras(DIAS_POR_JOGAR)),
+    DB.prepare("SELECT t.id, t.jogo, t.n, t.fase, t.codigo, g.estado, t.dono, " + nome + " FROM mesa_gente g JOIN mesas t ON t.id = g.mesa JOIN contas c ON c.id = t.dono LEFT JOIN moderacao m ON m.nome = c.nome WHERE g.conta = ?1 AND t.mexida > ?2 ORDER BY t.id DESC LIMIT 12").bind(c.id, Date.now() - 12 * 36e5)
   ]);
   const hoje = {};
   for (const r of di.results) (hoje[r.conta] || (hoje[r.conta] = {}))[r.jogo] = { pontos: r.pontos, tempo: r.tempo, ganhou: !!r.ganhou };
@@ -50,7 +51,9 @@ export async function estado(env, c, dia) {
     eu: { id: c.id, alcunha: c.alcunha, hoje: hoje[c.id] || {} }, dia,
     amigos: am.results.map(r => ({ ...pessoa(r), v: r.v, d: r.d, e: r.e, hoje: hoje[r.id] || {} })),
     pedidos: pe.results.map(pessoa), enviados: en.results.map(pessoa),
-    duelos: du.results.map(r => doMeuLado(r, c.id))
+    duelos: du.results.map(r => doMeuLado(r, c.id)),
+    /* Mesas de cartas onde estou sentado, ou para onde me chamaram. */
+    mesas: me.results.map(r => ({ id: r.id, jogo: r.jogo, n: r.n, aJogar: !!r.fase, codigo: "MESA-" + r.codigo, sentado: r.estado === "lugar", minha: r.dono === c.id, de: r.alcunha }))
   };
 }
 /* Um duelo visto por uma das duas contas: "eu" e "outro" em vez de "de" e "para". */

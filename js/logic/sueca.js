@@ -22,9 +22,11 @@
   function legais(mao, vaza) { if (!vaza.length) return mao.slice(); const s = mao.filter(c => c[0] === vaza[0][0]); return s.length ? s : mao.slice(); }
   /* Posição, dentro da vaza, da carta que está a ganhar. */
   function ganha(vaza, tr) { let m = 0; for (let i = 1; i < vaza.length; i++) { const a = vaza[m], b = vaza[i]; if (b[0] === a[0] ? forca(b) > forca(a) : b[0] === tr) m = i; } return m; }
+  /* Tira a carta da mão. Numa mesa com amigos, as cartas dos outros são "?" até serem jogadas. */
+  function tira(mao, c) { const i = mao.indexOf(c); mao.splice(i < 0 ? mao.indexOf("?") : i, 1); }
   /* Joga a carta de quem tem a vez. Se fechar a vaza, devolve quem a levou e quantos pontos tinha. */
   function joga(j, c) {
-    const p = vez(j); j.maos[p].splice(j.maos[p].indexOf(c), 1);
+    const p = vez(j); tira(j.maos[p], c);
     if (j.vaza.length && c[0] !== j.vaza[0][0] && !j.falta[p].includes(j.vaza[0][0])) j.falta[p] += j.vaza[0][0];
     j.vaza.push(c); j.saidas.push(c);
     if (j.vaza.length < 4) return null;
@@ -87,5 +89,5 @@
     if (!j || !Array.isArray(j.maos) || j.maos.length !== 4 || !Array.isArray(j.saidas) || !Array.isArray(j.vaza) || !Array.isArray(j.falta) || !NAIPES.includes(j.trunfo)) return false;
     const t = new Set([...j.maos.flat(), ...j.saidas]); return t.size === 40 && baralho().every(c => t.has(c)) && j.pontos[0] + j.pontos[1] + soma(j.vaza) === soma(j.saidas);
   }
-  L.sueca = { NAIPES, ORDEM, pts, forca, equipa, baralho, dar, vez, legais, ganha, joga, valor, simples, pensa, valida };
+  L.sueca = { tira, baralha, soma, NAIPES, ORDEM, pts, forca, equipa, baralho, dar, vez, legais, ganha, joga, valor, simples, pensa, valida };
 })(typeof globalThis !== "undefined" ? globalThis : self);

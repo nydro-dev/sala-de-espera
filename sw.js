@@ -1,13 +1,13 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v29 → sala-v30).
-const VERSION = "sala-v29";
+// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v30 → sala-v31).
+const VERSION = "sala-v30";
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
-  "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js", "js/logic/sueca.js",
-  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/app.js", "js/natal.js", "js/painel.js", "js/sala.js", "js/games/sudoku.js", "js/games/minas.js",
+  "css/base.css", "css/sala.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
+  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/mesa.js", "js/mesas.js", "js/app.js", "js/natal.js", "js/painel.js", "js/sala.js", "js/games/sudoku.js", "js/games/minas.js",
   "js/games/dobra.js", "js/games/palavras.js", "js/data/validas.js", "js/data/solucoes.js",
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
   "js/games/casino.js", "js/games/blackjack.js", "js/games/roleta.js",
-  "js/games/solitario.js", "js/games/cobra.js", "js/games/nata.js", "js/games/sueca.js", "js/amigos.js",
+  "js/games/solitario.js", "js/games/cobra.js", "js/games/nata.js", "js/games/sueca.js", "js/games/bisca.js", "js/amigos.js",
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
