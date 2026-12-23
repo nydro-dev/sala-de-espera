@@ -8,7 +8,7 @@ import "../js/data/circuito.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
-import { Motor, MOTORES } from "../js/bolide/motor.js";
+import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 
@@ -80,33 +80,27 @@ test("a caixa passa por todas as mudanças, uma de cada vez, e mantém o motor n
   assert.ok(trocas > 30 && trocas < 80, trocas + " trocas"); assert.ok(mud.size > 5 && Math.max(...mud) === 8, [...mud].join()); assert.ok(altas > n * .85, `a fundo, ${Math.round(100 * altas / n)}% do tempo acima das 9000`);
 });
 
-/* Põe um motor a trabalhar e devolve um segundo de som, já assente. */
-function trabalha(tipo, rpm, carga, v, o = {}) {
-  const sr = 48000, m = new Motor(sr, tipo), x = new Float64Array(sr), e = new Float32Array(128), d = new Float32Array(128); let pico = 0; if (o.certo) { m.acaso = () => 0; m.T = { ...m.T, turbo: 0 }; } /* sem acasos e sem o assobio do turbo, que tem nota própria */
-  m.recebe([rpm / MOTORES[tipo].fim * 12000, carga, o.trava || 0, v, 0, o.rolo || 0, 0, o.brita || 0, o.dentro || 0, o.motor ?? 1, 0]);
+/* Põe o motor a trabalhar e devolve um segundo de som, já assente. */
+function trabalha(rpm, carga, v, o = {}) {
+  const sr = 48000, m = new Motor(sr), x = new Float64Array(sr), e = new Float32Array(128), d = new Float32Array(128); let pico = 0; if (o.certo) { m.acaso = () => 0; Object.defineProperty(m, "ft", { get: () => 0, set() {} }); } /* sem acasos e sem o assobio do turbo, que tem nota própria */
+  m.recebe([rpm, carga, o.trava || 0, v, 0, o.rolo || 0, 0, o.brita || 0, o.dentro || 0, o.motor ?? 1, 0]);
   for (let i = -sr / 2 & ~127; i < sr; i += 128) { m.enche(e, d, 128); for (let j = 0; j < 128; j++) { pico = Math.max(pico, Math.abs(e[j]), Math.abs(d[j])); if (!(pico <= 1)) throw new Error("o som rebentou: " + e[j]); if (i + j >= 0 && i + j < sr) x[i + j] = (e[j] + d[j]) / 2; } }
   const meio = x.reduce((s, q) => s + q, 0) / sr; return { x, sr, pico, forca: x.reduce((s, q) => s + (q - meio) ** 2, 0) / sr };
 }
 const dB = (a, b) => 10 * Math.log10(a / b);
 
-test("cada motor tem as riscas da sua conta de explosões, limpas e sem ficarem abafadas", () => {
+test("o motor tem as riscas de um V6 turbo, limpas e sem ficarem abafadas", () => {
   /* Assim o som repete-se a cada duas voltas do motor, f vezes por segundo: o que não for múltiplo de f é serrilha. */
-  for (const [tipo, f] of [["v10", 149], ["v8", 139], ["v6", 97]]) {
-    const { x, sr, forca } = trabalha(tipo, f * 120, 1, 0, { certo: true }), g = [0]; let toda = 0, alta = 0;
-    for (let k = 1; k * f < sr / 2; k++) { const w = 2 * Math.PI * k * f / sr; let r = 0, q = 0; for (let i = 0; i < sr; i++) { r += x[i] * Math.cos(w * i); q += x[i] * Math.sin(w * i); } g[k] = 2 * (r * r + q * q) / sr / sr; toda += g[k]; if (k * f > 3200) alta += g[k]; }
-    const maior = Math.max(...g), n = MOTORES[tipo].vez.length, diz = tipo + ": " + g.slice(0, 31).map(a => Math.round(dB(a, maior))).join(" ");
-    if (tipo !== "v6") { assert.ok(dB(g[n], maior) > -6 && dB(g[n / 2], maior) > -14, diz); assert.ok(g.reduce((s, a, k) => k % (n / 2) ? s : s + a, 0) > .97 * toda, "cilindros iguais, " + diz); } /* a nota inteira e a metade */
-    else { assert.ok([3, 6, 9].every(k => dB(g[k], maior) > -9), diz); assert.ok(dB(g[12], maior) < -16, "no V6 falta sempre a quarta risca, " + diz); }
-    assert.ok(dB(Math.abs(forca - toda) + 1e-15, forca) < -50, `${tipo}: serrilha a ${dB(Math.abs(forca - toda), forca).toFixed(1)} dB`); assert.ok(dB(alta, toda) > -17, `${tipo}: agudos a ${dB(alta, toda).toFixed(1)} dB`);
-  }
+  const f = 97, { x, sr, forca } = trabalha(f * 120, 1, 0, { certo: true }), g = [0]; let toda = 0, alta = 0;
+  for (let k = 1; k * f < sr / 2; k++) { const w = 2 * Math.PI * k * f / sr; let r = 0, q = 0; for (let i = 0; i < sr; i++) { r += x[i] * Math.cos(w * i); q += x[i] * Math.sin(w * i); } g[k] = 2 * (r * r + q * q) / sr / sr; toda += g[k]; if (k * f > 3200) alta += g[k]; }
+  const maior = Math.max(...g), diz = g.slice(0, 31).map(a => Math.round(dB(a, maior))).join(" "); assert.ok([3, 6, 9].every(k => dB(g[k], maior) > -9), diz); assert.ok(dB(g[12], maior) < -16, "falta-lhe sempre a quarta risca, " + diz);
+  assert.ok(dB(Math.abs(forca - toda) + 1e-15, forca) < -50, `serrilha a ${dB(Math.abs(forca - toda), forca).toFixed(1)} dB`); assert.ok(dB(alta, toda) > -17, `agudos a ${dB(alta, toda).toFixed(1)} dB`);
 });
 
 test("o motor baixa quando se levanta o pé, cala-se nas opções, e nada estala as colunas", () => {
-  for (const tipo in MOTORES) {
-    const T = MOTORES[tipo], fundo = trabalha(tipo, T.fim * .9, 1, 80), solto = trabalha(tipo, T.fim * .9, 0, 80), d = dB(fundo.forca, solto.forca); assert.ok(d > 4 && d < 16, `${tipo}: com o pé em baixo mais ${d.toFixed(1)} dB`);
-    assert.ok(dB(trabalha(tipo, T.fim * .9, 1, 80, { motor: 0 }).forca, fundo.forca) < -10, "sem motor fica só o vento"); for (const o of [{ dentro: 1 }, { rolo: 1 }, { brita: 1, dentro: 1 }, { trava: 1 }]) assert.ok(trabalha(tipo, T.fim * .75, 1, 60, o).pico <= .9, tipo + JSON.stringify(o));
-  }
-  const m = new Motor(48000, "nenhum"), e = new Float32Array(128); assert.equal(m.T, MOTORES.v10); m.recebe([NaN, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite), "um número estragado não o cala para sempre");
+  const fundo = trabalha(10800, 1, 80), solto = trabalha(10800, 0, 80), d = dB(fundo.forca, solto.forca); assert.ok(d > 4 && d < 16, `com o pé em baixo mais ${d.toFixed(1)} dB`); assert.ok(dB(trabalha(10800, 1, 80, { motor: 0 }).forca, fundo.forca) < -10, "sem motor fica só o vento");
+  for (const o of [{ dentro: 1 }, { rolo: 1 }, { brita: 1, dentro: 1 }, { trava: 1 }]) assert.ok(trabalha(9000, 1, 60, o).pico <= .9, JSON.stringify(o));
+  const m = new Motor(48000), e = new Float32Array(128); m.recebe([NaN, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite), "um número estragado não o cala para sempre");
 });
 
 /* O browser dos testes não tem placa gráfica, e o relógio a fingir pede imagens mais depressa do que ele as faz: ficavam centenas em fila.
@@ -215,10 +209,11 @@ test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e 
   await avanca(p, 330, .93); await p.waitForFunction(() => !document.querySelector(".bo.drs")); assert.deepEqual(erros, []);
 });
 
-test("o som do carro liga-se com as regras de segurança da página, e nas opções escolhe-se o motor de ouvido", async () => {
-  const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); await avanca(p, 400, .93);
-  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); assert.equal(await p.evaluate(() => J().som.tipo), "v10"); await p.getByRole("group", { name: "Motor", exact: true }).getByRole("button", { name: "V6 turbo" }).click(); await p.waitForFunction(() => J().som.aProvar && J().som.tipo === "v6"); await p.waitForFunction(() => !J().som.aProvar); /* ouve-se um bocado e cala-se */
-  await p.getByRole("group", { name: "Volume do motor" }).getByRole("button", { name: "Baixo" }).click(); await p.waitForFunction(() => J().som.aProvar); const { opc } = await guardado(p, "bolide"); assert.deepEqual([opc.cilindros, opc.motor], ["v6", "baixo"]); await p.getByRole("button", { name: "Pronto" }).click();
+test("o som do carro liga-se com as regras de segurança da página, e nas opções escolhe-se o volume de ouvido", async () => {
+  /* quem tinha escolhido outro motor, quando os havia, fica com o de agora e sem restos da escolha */
+  const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true }, bolide: { pedais: 2, vezes: 4, opc: { cilindros: "v10", luz: "dia" } } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); await avanca(p, 400, .93);
+  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("group", { name: "Volume do motor" }).getByRole("button", { name: "Baixo" }).click(); await p.waitForFunction(() => J().som.aProvar); await p.waitForFunction(() => !J().som.aProvar); /* ouve-se um bocado e cala-se */
+  const { opc } = await guardado(p, "bolide"); assert.deepEqual([opc.motor, opc.luz, "cilindros" in opc], ["baixo", "dia", false]); assert.equal(await p.getByRole("group", { name: "Motor", exact: true }).count(), 0); await p.getByRole("button", { name: "Pronto" }).click();
   await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); assert.equal(await p.evaluate(() => J().som.aProvar), false); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300);
   await p.evaluate(() => { location.hash = "#/bolide"; }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); assert.deepEqual(erros, []); /* e outra vez, ao voltar ao jogo */
 });

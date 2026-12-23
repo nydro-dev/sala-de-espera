@@ -3,7 +3,7 @@
 Jogos curtos numa app web instalável (PWA), feita para jogar nos intervalos. Funciona no telemóvel e no computador, com tema claro, escuro ou automático.
 
 ## Jogos
-- **Bólide**: um carro de fórmula contra o relógio, em 3D, num circuito português com as curvas e as subidas de um a sério (4,6 km, 15 curvas), visto de longe ou da cabina, com o telemóvel de pé ou deitado. Quatro pilotos da casa para perseguir, com carro fantasma e medalhas, três motores para ouvir (V10, V8 e V6 turbo), três níveis de ajuda e comandos por polegar, botões, inclinação, teclado ou comando de jogos. As corridas contra o computador e com amigos vêm a seguir.
+- **Bólide**: um carro de fórmula contra o relógio, em 3D, num circuito português com as curvas e as subidas de um a sério (4,6 km, 15 curvas), visto de longe ou da cabina, com o telemóvel de pé ou deitado. Quatro pilotos da casa para perseguir, com carro fantasma e medalhas, três níveis de ajuda e comandos por polegar, botões, inclinação, teclado ou comando de jogos. As corridas contra o computador e com amigos vêm a seguir.
 - **Sudoku** com cinco dificuldades, do Iniciante ao Diabólico, sempre com solução única. Cada puzzle é avaliado por um resolvedor lógico, para que a dificuldade corresponda às técnicas que pede. Cada quadrado completo pinta um azulejo do painel. Inclui notas a lápis, desfazer e pistas que explicam o raciocínio.
 - **Concelhos**: descobrir um dos 308 concelhos de Portugal pelo contorno, em seis tentativas. Cada tentativa diz a distância, a direção e a proximidade, e se faz fronteira. Há o concelho do dia, no desafio do dia (308 dias sem repetir), e o jogo livre. Os descobertos ficam pintados no **Passaporte**, um mapa do país com os distritos e as ilhas.
 - **Sueca**: a pares, com a Dona Graça contra o Zé Manel e o Avelino, até aos quatro jogos. Os três jogam só com o que veem (a mão deles e as cartas que já saíram) e a mesa fica guardada carta a carta. Também se joga com amigos, cada um no seu aparelho.
@@ -84,7 +84,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/core.js`: base comum (definições, som, janelas, efeitos, pontuação, ranking, estatísticas, desafio do dia, duelos e partilha).
 - `js/logic/`: a parte dos jogos sem ecrã (geradores, regras, pontos e repetição das jogadas), usada pela app e pelo servidor.
 - `js/games/`: um ficheiro por jogo.
-- `js/bolide/` e `css/bolide.css`: o Bólide, que só se carrega ao abrir. `jogo.js` (menu, corrida, comandos e gravação), `cena.js` (câmaras e efeitos), `terreno.js` e `mundo.js` (chão, bancadas, muros e vegetação), `carro.js`, `luz.js`, `fita.js` (o mapa em azulejo), `som.js` (caixa de velocidades e som) e `motor.js` (os motores, sintetizados à parte da página). O circuito está em `js/data/circuito.js` e `circuito-mapa.js`; a física em `js/logic/bolide.js`.
+- `js/bolide/` e `css/bolide.css`: o Bólide, que só se carrega ao abrir. `jogo.js` (menu, corrida, comandos e gravação), `cena.js` (câmaras e efeitos), `terreno.js` e `mundo.js` (chão, bancadas, muros e vegetação), `carro.js`, `luz.js`, `fita.js` (o mapa em azulejo), `som.js` (caixa de velocidades e som) e `motor.js` (o motor, um V6 turbo sintetizado à parte da página). O circuito está em `js/data/circuito.js` e `circuito-mapa.js`; a física em `js/logic/bolide.js`.
 - `js/online.js`: ranking online (conta, envio dos resultados e separador Online).
 - `js/backup.js`: exportar e importar o progresso.
 - `js/mudanca.js`: ecrã "Mudámo-nos" no endereço antigo.
