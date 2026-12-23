@@ -16,8 +16,11 @@
     soli: ["d3", "dia"],
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"],
-    concelho: ["dia"]
+    concelho: ["dia"],
+    bolide: ["barlavento"]
   };
+  /* No Bólide os pontos são o tempo da volta: o jogo diz como se escrevem (g.pts). */
+  const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };
   const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;
 
@@ -60,7 +63,8 @@
     const modo = o.daily ? "dia" : o.diff;
     if (!MODOS[o.game].includes(modo)) return;
     const item = Object.assign({ jogo: o.game, modo, tempo: Math.max(0, Math.round(o.time || 0)) }, o.daily ? { dia: o.daily } : {}, o.online, { em: Date.now() });
-    const f = fila();
+    /* so: só interessa o último (no Bólide só se envia a volta que bate a anterior, e cada uma ocupa uns 10 KB). */
+    const f = o.so ? fila().filter(x => x.jogo !== item.jogo || x.modo !== item.modo) : fila();
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);
     if (ligado()) flush(true);
@@ -83,7 +87,7 @@
         f.shift(); store.set("online:fila", f);
         if (r.ok) {
           store.del("online:erro");
-          if (show && !f.length) toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + fmtNum(r.data.pontos) + " pts" : "") : "Resultado enviado para o ranking online.", 3500);
+          if (show && !f.length) toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500);
         } else {
           /* Recusado (409 repetido, 422 não confirmado): não volta a tentar, mas fica escrito no separador Online. */
           const msg = r.data.erro || "O servidor recusou o resultado.";
@@ -390,11 +394,11 @@
     const { lista, eu, total } = r.data;
     let html = "";
     if (!lista.length) html = '<p class="empty">' + (deAmigos ? "Nem tu nem os teus amigos têm resultados aqui." : isDay ? (dia === hoje ? "Ainda ninguém fez o desafio de hoje." : "Ninguém fez o desafio deste dia.") : "Ainda não há resultados online aqui.") + (ligado() && (!isDay || dia === hoje) ? "<br>O primeiro pode ser o teu." : "") + (isDay && dia === hoje ? "<br>Usa a seta ‹ para ver os dias anteriores." : "") + "</p>";
-    else html = '<table class="rank"><thead><tr><th>#</th><th>Alcunha</th><th>Tempo</th><th class="pts">Pontos</th>' + (ligado() ? '<th><span class="ol-sr">Denunciar</span></th>' : "") + "</tr></thead><tbody>" +
-      lista.map(e => '<tr' + (e.eu ? ' class="me"' : "") + '><td class="pos">' + e.pos + "</td><td" + (e.oculta ? ' class="ol-nome ol-oculta"' : ' class="ol-nome"') + ">" + esc(e.alcunha) + "</td><td>" + fmtTime(e.tempo) + '</td><td class="pts">' + fmtNum(e.pontos) + "</td>" + (!ligado() ? "" : e.eu || e.oculta ? "<td></td>" : '<td class="ol-den"><button type="button" data-den="' + esc(e.alcunha) + '" title="Denunciar" aria-label="Denunciar a alcunha ' + esc(e.alcunha) + '">' + BANDEIRA + "</button></td>") + "</tr>").join("") + "</tbody></table>";
+    else html = '<table class="rank"><thead><tr><th>#</th><th>Alcunha</th>' + (g.pts ? "" : "<th>Tempo</th>") + '<th class="pts">' + esc(g.pts ? g.unitLabel : "Pontos") + "</th>" + (ligado() ? '<th><span class="ol-sr">Denunciar</span></th>' : "") + "</tr></thead><tbody>" +
+      lista.map(e => '<tr' + (e.eu ? ' class="me"' : "") + '><td class="pos">' + e.pos + "</td><td" + (e.oculta ? ' class="ol-nome ol-oculta"' : ' class="ol-nome"') + ">" + esc(e.alcunha) + "</td>" + (g.pts ? "" : "<td>" + fmtTime(e.tempo) + "</td>") + '<td class="pts">' + (g.pts || fmtNum)(e.pontos) + "</td>" + (!ligado() ? "" : e.eu || e.oculta ? "<td></td>" : '<td class="ol-den"><button type="button" data-den="' + esc(e.alcunha) + '" title="Denunciar" aria-label="Denunciar a alcunha ' + esc(e.alcunha) + '">' + BANDEIRA + "</button></td>") + "</tr>").join("") + "</tbody></table>";
     const notes = [];
     if (r.data.oculta) notes.push('<span class="ol-bad">A tua alcunha foi ocultada por ser considerada ofensiva. Escolhe outra em Definições, "Mudar alcunha", para voltar a aparecer.</span>');
-    if (eu && eu.pos && !lista.some(e => e.eu)) notes.push("O teu lugar: <b>" + eu.pos + ".º</b> · " + fmtNum(eu.pontos) + " pts em " + fmtTime(eu.tempo));
+    if (eu && eu.pos && !lista.some(e => e.eu)) notes.push("O teu lugar: <b>" + eu.pos + ".º</b> · " + pts(g.id, eu.pontos) + (g.pts ? "" : " em " + fmtTime(eu.tempo)));
     if (eu && eu.perdeu) notes.push(isDay ? "Neste dia não correu bem: a tentativa que conta não chegou ao fim." : "");
     if (total) notes.push(fmtNum(total) + (total === 1 ? " jogador" : " jogadores") + (deAmigos ? " entre amigos" : "") + (isDay ? " no desafio de " + esc(daily.label(dia)) : ", o melhor resultado de cada um"));
     if (g.id === "palavras") notes.push("Online contam só os pontos da tentativa, sem o bónus de sequência.");
