@@ -1,0 +1,82 @@
+/* Amigos e duelos na lista (Fase 9): o que as funções amigos.js, convite.js e duelos.js têm em comum.
+   Tabelas: "amigos", "convites" e "duelos" (em comum.js, que as cria sozinho e as limpa).
+   A amizade é por conta (id) e não por alcunha, para aguentar mudanças de alcunha; os jogos online com
+   amigos que vierem a seguir (Sueca, Bisca) assentam em saoAmigos(). */
+import "../../js/logic/base.js";
+import { diasAtras, OCULTA } from "./comum.js";
+
+export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
+export const DUELOS_PAR = 10, DUELOS_DIA = 60; /* duelos por acabar entre duas pessoas; duelos novos por conta em 24 horas */
+export const DIAS_POR_JOGAR = 30;
+const DIARIOS = "'palavras','sudoku','minas','soli'";
+
+/* Jogos com duelo: dificuldades, forma do tabuleiro (semente, semente e primeira casa, ou a palavra) e se o tempo desempata. */
+const SEMENTE = /^[0-9a-z]{4}$/;
+export const DUELOS = {
+  sudoku: { modos: ["beginner", "easy", "medium", "hard", "evil"], tab: SEMENTE, tempo: true },
+  minas: { modos: ["beginner", "easy", "medium", "hard", "extreme"], tab: /^[0-9a-z]{4}\.\d{1,4}$/, tempo: true },
+  soli: { modos: ["d3"], tab: SEMENTE, tempo: true },
+  dobra: { modos: ["s3", "s4", "s5"], tab: SEMENTE, tempo: false },
+  cobra: { modos: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"], tab: SEMENTE, tempo: false },
+  palavras: { modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true }
+};
+
+/* Resultado de um duelo: { s: pontos, t: segundos, p: progresso, w: ganhou }. É o aparelho que o diz, como nos
+   duelos por link: os duelos não contam para o ranking. Aqui só se recusa o que não é um resultado. */
+export function lerResultado(r) {
+  if (!r || typeof r !== "object") return null;
+  const n = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  return n(r.s, 1e7) && n(r.t, 86400) && n(r.p, 1e6) ? { s: r.s, t: r.t, p: r.p, w: r.w ? 1 : 0 } : null;
+}
+
+export const saoAmigos = async (env, a, b) => !!await env.DB.prepare("SELECT 1 AS x FROM amigos WHERE de = ?1 AND para = ?2 AND estado = 'amigo'").bind(a, b).first();
+
+/* Tudo o que a janela "Amigos" mostra, num só pedido. */
+export async function estado(env, c, dia) {
+  const DB = env.DB, nome = "CASE WHEN m.nome IS NULL THEN c.alcunha ELSE '" + OCULTA + "' END AS alcunha, m.nome IS NOT NULL AS oculta";
+  const gente = lado => " FROM amigos a JOIN contas c ON c.id = a." + lado + " LEFT JOIN moderacao m ON m.nome = c.nome ";
+  const [am, di, pe, en, du] = await DB.batch([
+    DB.prepare("SELECT c.id, " + nome + ", a.v, a.d, a.e" + gente("para") + "WHERE a.de = ?1 AND a.estado = 'amigo' ORDER BY c.nome").bind(c.id),
+    DB.prepare("SELECT conta, jogo, pontos, tempo, ganhou FROM diarios WHERE dia = ?2 AND jogo IN (" + DIARIOS + ") AND conta IN (SELECT para FROM amigos WHERE de = ?1 AND estado = 'amigo' UNION ALL SELECT ?1)").bind(c.id, dia),
+    DB.prepare("SELECT c.id, " + nome + gente("de") + "WHERE a.para = ?1 AND a.estado = 'pedido' ORDER BY a.quando DESC LIMIT 50").bind(c.id),
+    /* Um pedido recusado continua a parecer "à espera" a quem o fez. */
+    DB.prepare("SELECT c.id, " + nome + gente("para") + "WHERE a.de = ?1 AND a.estado IN ('pedido','recusado') ORDER BY a.quando DESC LIMIT 50").bind(c.id),
+    DB.prepare("SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NULL AND quando > ?2 ORDER BY id DESC LIMIT 100) UNION ALL SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NOT NULL ORDER BY acabou DESC, id DESC LIMIT 30)").bind(c.id, diasAtras(DIAS_POR_JOGAR))
+  ]);
+  const hoje = {};
+  for (const r of di.results) (hoje[r.conta] || (hoje[r.conta] = {}))[r.jogo] = { pontos: r.pontos, tempo: r.tempo, ganhou: !!r.ganhou };
+  const pessoa = r => ({ id: r.id, alcunha: r.alcunha, oculta: !!r.oculta });
+  return {
+    eu: { id: c.id, alcunha: c.alcunha, hoje: hoje[c.id] || {} }, dia,
+    amigos: am.results.map(r => ({ ...pessoa(r), v: r.v, d: r.d, e: r.e, hoje: hoje[r.id] || {} })),
+    pedidos: pe.results.map(pessoa), enviados: en.results.map(pessoa),
+    duelos: du.results.map(r => doMeuLado(r, c.id))
+  };
+}
+/* Um duelo visto por uma das duas contas: "eu" e "outro" em vez de "de" e "para". */
+function doMeuLado(r, id) {
+  const meu = r.de === id, res = l => r[l + "_s"] == null ? null : { s: r[l + "_s"], t: r[l + "_t"], p: r[l + "_p"], w: r[l + "_w"] };
+  return {
+    id: r.id, amigo: meu ? r.para : r.de, meu, jogo: r.jogo, modo: r.modo, tab: r.tab, quando: r.quando, acabou: r.acabou,
+    eu: res(meu ? "de" : "para"), outro: res(meu ? "para" : "de"),
+    r: r.venceu == null ? null : meu ? r.venceu : -r.venceu || 0, visto: !!r[meu ? "visto_de" : "visto_para"]
+  };
+}
+
+/* Guarda o resultado de uma das partes (só o primeiro conta) e, com os dois lados jogados, fecha o duelo e soma-o
+   às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez). */
+export async function jogar(env, id, conta, res) {
+  const DB = env.DB;
+  const d = await DB.prepare("SELECT de, para FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
+  if (!d) return false;
+  const l = d.de === conta ? "de" : "para";
+  await DB.prepare("UPDATE duelos SET " + l + "_s = ?1, " + l + "_t = ?2, " + l + "_p = ?3, " + l + "_w = ?4 WHERE id = ?5 AND " + l + "_s IS NULL").bind(res.s, res.t, res.p, res.w, id).run();
+  const r = await DB.prepare("SELECT * FROM duelos WHERE id = ?1").bind(id).first();
+  if (!r || r.venceu != null || r.de_s == null || r.para_s == null) return !!r;
+  const v = globalThis.SalaLogica.compara({ s: r.de_s, t: r.de_t, p: r.de_p }, { s: r.para_s, t: r.para_t, p: r.para_p }, DUELOS[r.jogo].tempo);
+  const soma = (a, b, x) => DB.prepare("UPDATE amigos SET v = v + ?3, d = d + ?4, e = e + ?5 WHERE de = ?1 AND para = ?2 AND EXISTS (SELECT 1 FROM duelos WHERE id = ?6 AND venceu IS NULL)").bind(a, b, x > 0 ? 1 : 0, x < 0 ? 1 : 0, x ? 0 : 1, id);
+  /* Quem acaba em segundo vê logo o resultado; ao outro aparece como novidade. */
+  await DB.batch([soma(r.de, r.para, v), soma(r.para, r.de, -v),
+    DB.prepare("UPDATE duelos SET venceu = ?1, acabou = ?2, visto_" + l + " = 1 WHERE id = ?3 AND venceu IS NULL").bind(v, new Date().toISOString().slice(0, 19).replace("T", " "), id)]);
+  return true;
+}

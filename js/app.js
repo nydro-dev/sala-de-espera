@@ -103,7 +103,7 @@
     t.ready.catch(() => {}); t.finished.then(fim, fim);
   }
   function drawMenu() {
-    drawDaily();
+    drawDaily(); if (Sala.amigos) { Sala.amigos.menu(); Sala.amigos.atualiza(); }
     const box = $("m-cards"); box.innerHTML = "";
     games.filter(g => g.ready).sort((a, b) => lugar(a) - lugar(b)).forEach(g => box.appendChild(tile(g)));
     arruma();
@@ -166,6 +166,13 @@
       }
       passOk = false;
     }
+    /* Amigos (js/amigos.js): #/amigos abre a janela, #/amigos/<número> joga um duelo da lista, #/amigo/<código> é um convite. */
+    const am = /^#\/amigos?(?:\/(.+))?$/.exec(location.hash);
+    if (am && Sala.amigos) {
+      const conv = /^#\/amigo\//.test(location.hash);
+      if (!conv && am[1]) duelData = Sala.amigos.abrir(+am[1]);
+      if (!duelData) { history.replaceState(null, "", location.pathname + location.search); fromMenu = false; if (conv) setTimeout(() => Sala.amigos.convite(am[1]), 0); else if (!am[1]) setTimeout(Sala.amigos.mostrar, 0); }
+    }
     const mm = duelData ? [null, duelData.g] : location.hash.match(/^#\/(\w+)(?:\/(\w+))?/) || [];
     const id = mm[1], g = id && gameById(id);
     const isDaily = mm[2] === "dia" && g && g.daily;
@@ -187,6 +194,7 @@
       $("g-rank").hidden = !!g.noRank; /* jogos sem ranking (Pastel de Nata) */
       $("v-game").dataset.g = g.id; /* cada jogo tem o seu material (css) */
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
+      if (duelData) Sala.duel.meio.troca(g.id, duelData.bid);
       active = g; g.mount(body, { daily: !!isDaily, duel: duelData });
       if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
     } else {
@@ -200,9 +208,10 @@
   /* Voltar: se viemos do menu, recua no histórico (o botão de recuar do Android fica coerente). */
   $("g-back").onclick = () => { sound.tap(); if (fromMenu) { fromMenu = false; history.back(); } else go(""); };
   $("g-help").onclick = () => active && Sala.showHelp(active.id);
-  $("g-rank").onclick = () => active && (/^#\/(?:d|duelo)\//.test(location.hash) ? Sala.showRanking(active.id, null, null, "rivals") : Sala.showRanking(active.id, /\/dia$/.test(location.hash) ? "dia" : active.lastDiff && active.lastDiff()));
+  $("g-rank").onclick = () => active && (/^#\/amigos\//.test(location.hash) ? Sala.amigos.mostrar() : /^#\/(?:d|duelo)\//.test(location.hash) ? Sala.showRanking(active.id, null, null, "rivals") : Sala.showRanking(active.id, /\/dia$/.test(location.hash) ? "dia" : active.lastDiff && active.lastDiff()));
   $("m-rank").onclick = () => Sala.showRanking();
   $("m-duel-in").onclick = () => { sound.tap(); Sala.duelInbox(h => { fromMenu = true; passOk = true; location.hash = h; }); };
+  $("m-amigos").onclick = () => { sound.tap(); Sala.amigos.mostrar(); };
   $("m-settings").onclick = () => Sala.showSettings();
 
   /* ---------- Teclado: vai para o jogo ativo ---------- */

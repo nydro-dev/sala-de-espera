@@ -41,11 +41,14 @@
     <div class="mn-parede">
       <div class="mn-hoje">
         <section class="daily" id="m-daily" aria-label="Desafio do dia" hidden></section>
-        <button class="duel-in-btn" id="m-duel-in" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span><span class="txt"><b>Duelo recebido</b><small>Escreve o código que te mandaram</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div class="mn-duelos">
+        <button class="duel-in-btn am-btn" id="m-amigos" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c.4-4 3-6.2 6.500-6.200s6.100 2.200 6.500 6.200"/><path d="M15.500 4.800a3.400 3.400 0 0 1 0 6.400M17.800 14.300c2.200.8 3.500 2.800 3.700 5.700"/></svg><span class="am-n" hidden></span></span><span class="txt"><b>Amigos</b><small>Junta-os e desafia-os</small></span></button>
+        <button class="duel-in-btn" id="m-duel-in" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span><span class="txt"><b>Duelo recebido</b><small>Escreve o código que te mandaram</small></span></button>
+        </div>
       </div>
       <div class="mn-tempo"><h2 id="m-tempo-h">Quanto tempo tens?</h2></div>
       <div class="mn-cartazes" id="m-cards"></div>
-      <footer class="menu-foot">Os jogos e o ranking ficam guardados só neste aparelho. <a href="privacidade.html">Privacidade</a></footer>
+      <footer class="menu-foot">Os jogos ficam guardados só neste aparelho; o ranking online e os amigos precisam de conta. <a href="privacidade.html">Privacidade</a></footer>
     </div>
   </main>
 
@@ -113,6 +116,7 @@
 <script src="js/games/casino.js"></script>
 <script src="js/games/blackjack.js"></script>
 <script src="js/games/roleta.js"></script>
+<script src="js/amigos.js"></script>
 <script src="js/natal.js"></script>
 <script src="js/painel.js"></script>
 <script src="js/sala.js"></script>

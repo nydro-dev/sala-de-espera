@@ -388,7 +388,6 @@
      O link leva tudo o que é preciso para jogar o mesmo tabuleiro: dificuldade, semente (ou o próprio
      tabuleiro), nome e resultado de quem desafia. Fica depois do "#", por isso nunca chega ao servidor.
      Resultado: { s: pontos, t: segundos, p: progresso (desempate), w: 1 ganhou | 0 não }. */
-  const sgn = v => v > 0 ? 1 : v < 0 ? -1 : 0;
   const hash36 = s => Math.floor(rng(s)() * 4294967296).toString(36).padStart(7, "0");
   const b64u = bytes => { let s = ""; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
   const unb64u = str => { str = str.replace(/-/g, "+").replace(/_/g, "/"); while (str.length % 4) str += "="; const bin = atob(str); return Uint8Array.from(bin, c => c.charCodeAt(0)); };
@@ -529,12 +528,22 @@
     mine: bid => duel.data().mine[bid] || null,
     /* Quem ganhou: mais pontos; depois mais progresso; depois menos tempo (nos jogos em que o tempo conta). */
     cmp(game, a, b) {
-      const g = gameById(game) || {};
-      if (a.s !== b.s) return sgn(a.s - b.s);
-      if ((a.p || 0) !== (b.p || 0)) return sgn((a.p || 0) - (b.p || 0));
-      if (g.duelTime && a.s > 0 && a.t !== b.t) return sgn(b.t - a.t);
-      return 0;
+      return SalaLogica.compara(a, b, !!(gameById(game) || {}).duelTime); /* js/logic/base.js: a mesma regra no servidor */
     },
+    /* Cada jogo guarda um só duelo a meio (em "<jogo>:duelo"). Ao abrir outro, o anterior fica aqui de lado, para não
+       se perder (nem se recomeçar já a saber o tabuleiro). As Palavras fazem o mesmo no ficheiro delas. */
+    meio: {
+      tira(bid) { const m = store.get("duelos:meio", {}), x = m[bid]; if (x) { delete m[bid]; store.set("duelos:meio", m); } return x ? x.s : null; },
+      poe(s) { const m = store.get("duelos:meio", {}); m[s.bid] = { s, at: Date.now() }; Object.keys(m).sort((a, b) => m[b].at - m[a].at).slice(12).forEach(k => delete m[k]); store.set("duelos:meio", m); },
+      troca(game, bid) {
+        if (game === "palavras") return;
+        const k = game + ":duelo", a = store.get(k, null); if (a && a.bid === bid) return;
+        const s = duel.meio.tira(bid); if (a && a.bid && !duel.mine(a.bid)) duel.meio.poe(a);
+        if (s) store.set(k, s); else store.del(k);
+      }
+    },
+    aMeio(game, bid) { const a = game === "palavras" ? (store.get("palavras", {}).games || {}).duelo : store.get(game + ":duelo", null); return !!((a && a.bid === bid) || store.get("duelos:meio", {})[bid]); },
+    vs: (D, me, r) => duelVs(D, me, r),
     /* Regista o resultado contra este rival (cada tabuleiro conta uma vez por rival). */
     record(D, me) {
       const all = duel.data(), k = D.bid + "|" + nameKey(D.n);
@@ -562,7 +571,7 @@
       return r.w ? fmtTime(r.t) : (g.dailyLost || "Sem vitória") + (r.t ? " · " + fmtTime(r.t) : "");
     },
     /* Etiqueta mostrada no jogo durante o duelo. */
-    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "<span>Para bater: " + fmtNum(D.s) + " pts</span>"); },
+    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "<span>" + (D.espera ? esc(D.n) + " ainda não jogou" : "Para bater: " + fmtNum(D.s) + " pts") + "</span>"); },
     /* Pede o nome (se ainda não houver) e depois partilha o link. */
     withName(then) {
       if (settings.name) return then(settings.name);
@@ -577,6 +586,10 @@
     },
     /* Desafiar a partir de um jogo acabado: x = { d, b, s, t, p, w } */
     challenge(game, x) {
+      /* Com amigos na conta, escolhe-se primeiro a quem (js/amigos.js); o link fica para os outros. */
+      if (!(Sala.amigos && Sala.amigos.escolher(game, x, () => duel.challengeLink(game, x)))) duel.challengeLink(game, x);
+    },
+    challengeLink(game, x) {
       const g = gameById(game) || {};
       duel.withName(n => {
         const bid = duel.boardId(game, x.d, x.b), me = { s: x.s, t: x.t, p: x.p || 0, w: x.w ? 1 : 0 };
@@ -663,6 +676,7 @@
   }
   /* Fim de um jogo de duelo: não entra no ranking nem nas estatísticas, só nos Rivais. */
   function finishDuel(o) {
+    if (o.duel.oid) return Sala.amigos.fim(o); /* duelo da lista de amigos */
     const D = o.duel, g = gameById(D.g) || {};
     const me = { s: Math.round(o.score) || 0, t: o.time || 0, p: o.progress || 0, w: o.won === false ? 0 : 1 };
     duel.saveMine(D.bid, me);
@@ -856,14 +870,14 @@
     /* Rivais: vitórias, derrotas e empates por nome, e os últimos duelos (de todos os jogos). */
     const drawRivals = () => {
       const all = duel.data(), list = Object.values(all.rivals).sort((a, b) => (b.w + b.l + b.e) - (a.w + a.l + a.e) || (b.last || 0) - (a.last || 0));
-      if (!list.length) { table.innerHTML = '<p class="empty">Ainda não tens rivais.<br>No fim de um jogo, toca em <b>Desafiar</b> e manda o link a alguém.</p>'; return; }
+      if (!list.length) { table.innerHTML = '<p class="empty">Ainda não tens rivais.<br>No fim de um jogo, toca em <b>Desafiar</b> e manda o link a alguém.<br>Os duelos com amigos da app ficam em <b>Amigos</b>, no menu.</p>'; return; }
       const res = r => r > 0 ? '<span class="dr win">Ganhaste</span>' : r < 0 ? '<span class="dr">Perdeste</span>' : '<span class="dr">Empate</span>';
       table.innerHTML = '<table class="rank rivals"><thead><tr><th>Rival</th><th class="pts">V</th><th class="pts">D</th><th class="pts">E</th></tr></thead><tbody>' +
         list.slice(0, 20).map(x => "<tr><td>" + esc(x.name) + '</td><td class="pts">' + x.w + '</td><td class="pts">' + x.l + '</td><td class="pts">' + x.e + "</td></tr>").join("") + "</tbody></table>" +
         '<h4 class="duel-recent-h">Últimos duelos</h4><ul class="duel-recent">' + all.recent.slice(0, 10).map(x => {
           const gg = gameById(x.g);
           return "<li><span><b>" + esc(gg ? gg.name : x.g) + "</b> com " + esc(x.n) + "<small>" + fmtNum(x.me) + " vs " + fmtNum(x.opp) + " pts · " + esc(daily.label(ymd(new Date(x.at)))) + "</small></span>" + res(x.r) + "</li>";
-        }).join("") + "</ul>" + '<p class="hint st-note">Os duelos não contam para o ranking nem para as estatísticas.</p>';
+        }).join("") + "</ul>" + '<p class="hint st-note">Os duelos por link não contam para o ranking nem para as estatísticas. Os duelos com amigos da app ficam em Amigos, no menu.</p>';
     };
     const drawRank = () => {
       const l = ranking.list(g.id, key()), isDay = d === "dia";

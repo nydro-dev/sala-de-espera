@@ -1,0 +1,157 @@
+/* Amigos e duelos na lista: o servidor a sério (base local do wrangler) e a app em dois browsers separados. */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { arranca, pagina } from "./ajuda.mjs";
+const PORTA = 8797, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "sala-amigos-")), estado = path.join(dir, "estado"), site = path.join(dir, "site");
+const W = path.resolve("node_modules/wrangler/bin/wrangler.js"), env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
+let proc, A;
+before(async () => {
+  fs.mkdirSync(site); for (const f of ["index.html", "privacidade.html", "sw.js", "manifest.webmanifest", "css", "js", "img", "fonts", "icon-192.png"]) fs.cpSync(f, path.join(site, f), { recursive: true });
+  /* Numa cópia à parte: dois wrangler na mesma pasta (o outro é o de api.teste.mjs) estragam os temporários um do outro. */
+  for (const f of ["wrangler.toml", "functions", "server", "js"]) fs.cpSync(f, path.join(dir, f), { recursive: true });
+  /* As tabelas dos amigos não se criam aqui de propósito: o servidor tem de as criar sozinho. */
+  for (const f of ["server/visitas.sql", "server/online.sql", "server/moderacao.sql"]) execFileSync(process.execPath, [W, "d1", "execute", "sala-de-espera", "--local", "--persist-to", estado, "--file", f, "--yes"], { env, cwd: dir, stdio: "pipe" });
+  proc = spawn(process.execPath, [W, "pages", "dev", site, "--port", String(PORTA), "--ip", "127.0.0.1", "--inspector-port", String(PORTA + 1000), "--persist-to", estado], { env, cwd: dir, stdio: "pipe" }); let log = ""; proc.stdout.on("data", d => log += d); proc.stderr.on("data", d => log += d);
+  for (let i = 0; ; i++) { try { if ((await fetch(URL0 + "api/ranking?jogo=sudoku&modo=easy")).ok) break; } catch (e) {} if (i > 90) throw new Error("O servidor não arrancou:\n" + log.slice(-1500)); await new Promise(r => setTimeout(r, 1000)); }
+  A = await arranca();
+}, { timeout: 180000 });
+after(async () => { await A?.fim(); if (proc?.pid) { if (process.platform === "win32") try { execFileSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" }); } catch (e) {} else proc.kill("SIGTERM"); } await new Promise(r => setTimeout(r, 1500)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) {} });
+
+const pede = async (m, c, corpo, sessao) => { const r = await fetch(URL0 + "api/" + c, { method: m, headers: { ...(corpo ? { "Content-Type": "application/json" } : {}), ...(sessao ? { Authorization: "Bearer " + sessao } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }), t = await r.text(); return { s: r.status, d: t && r.headers.get("content-type")?.includes("json") ? JSON.parse(t) : null }; };
+const conta = async alcunha => { const senha = crypto.randomUUID(), { s, d } = await pede("POST", "conta", { alcunha, senha, idade: true }); assert.equal(s, 201, JSON.stringify(d)); return { alcunha, senha, sessao: d.sessao, am: (corpo, ok = 200) => pede("POST", "amigos", corpo, d.sessao).then(r => (assert.equal(r.s, ok, JSON.stringify(r.d)), r.d)), du: (corpo, ok = 200) => pede("POST", "duelos", corpo, d.sessao).then(r => (assert.equal(r.s, ok, JSON.stringify(r.d)), r.d)), ve: () => pede("GET", "amigos", null, d.sessao).then(r => r.d) }; };
+const junta = async (a, b) => { await a.am({ acao: "convite", codigo: (await pede("POST", "convite", {}, b.sessao)).d.codigo }); return [(await b.ve()).eu.id, (await a.ve()).eu.id]; };
+const res = (s, t = 60, p = 0) => ({ s, t, p, w: s > 0 });
+
+test("pedidos: aceitar, recusar em silêncio, cancelar e remover", async () => {
+  const a = await conta("Ana P"), b = await conta("Bento P");
+  assert.equal((await pede("GET", "amigos")).s, 401);
+  await a.am({ acao: "pedir", alcunha: "Ninguém" }, 404); await a.am({ acao: "pedir", alcunha: "ana p" }, 400);
+  assert.equal((await a.am({ acao: "pedir", alcunha: "bento.p" })).pediu, "Bento P");
+  let vb = await b.ve(); assert.deepEqual(vb.pedidos.map(p => p.alcunha), ["Ana P"]); const ida = vb.pedidos[0].id, idb = vb.eu.id;
+  await a.am({ acao: "aceitar", id: idb }, 404);
+  await b.am({ acao: "recusar", id: ida });
+  let va = await a.am({ acao: "pedir", alcunha: "Bento P" }); assert.deepEqual(va.enviados.map(p => p.alcunha), ["Bento P"], "a recusa não se nota");
+  assert.equal((await b.ve()).pedidos.length, 0, "e pedir outra vez não incomoda");
+  assert.equal((await a.am({ acao: "cancelar", id: idb })).enviados.length, 0);
+  /* Quem recusou muda de ideias. */
+  await b.am({ acao: "pedir", alcunha: "Ana P" }); va = await a.am({ acao: "aceitar", id: idb }); assert.deepEqual(va.amigos.map(x => x.alcunha), ["Bento P"]);
+  vb = await b.ve(); assert.deepEqual(vb.amigos.map(x => x.alcunha), ["Ana P"]); assert.equal(vb.enviados.length + vb.pedidos.length, 0);
+  await b.am({ acao: "remover", id: ida }); va = await a.ve(); assert.equal(va.amigos.length + va.enviados.length + va.pedidos.length, 0);
+  await a.am({ acao: "pedir", alcunha: "Bento P" }); assert.equal((await b.ve()).pedidos.length, 0, "quem foi removido não volta a pedir");
+  await a.du({ acao: "criar", para: [idb], jogo: "sudoku", modo: "easy", tab: "0001" }, 403);
+  /* Dois pedidos cruzados juntam logo. */
+  const c = await conta("Carla P"); await c.am({ acao: "pedir", alcunha: "Ana P" }); assert.equal((await a.am({ acao: "pedir", alcunha: "Carla P" })).juntou, "Carla P");
+});
+
+test("convites: servem a várias pessoas e deixam de valer quando se faz outro", async () => {
+  const a = await conta("Ana C"), b = await conta("Bento C"), c = await conta("Carla C");
+  const cod = (await pede("POST", "convite", {}, a.sessao)).d.codigo; assert.match(cod, /^AMI-[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+  assert.equal((await pede("POST", "convite", {}, a.sessao)).d.codigo, cod);
+  assert.equal((await pede("GET", "convite?codigo=" + cod.toLowerCase())).d.alcunha, "Ana C"); assert.equal((await pede("GET", "convite?codigo=AMI-00000-00000")).s, 404);
+  await a.am({ acao: "convite", codigo: cod }, 400); await b.am({ acao: "convite", codigo: cod }); assert.equal((await b.am({ acao: "convite", codigo: cod })).ja, true);
+  const novo = (await pede("POST", "convite", { novo: true }, a.sessao)).d.codigo; assert.notEqual(novo, cod);
+  await c.am({ acao: "convite", codigo: cod }, 404); await c.am({ acao: "convite", codigo: novo });
+  assert.equal((await a.ve()).amigos.length, 2);
+});
+
+test("duelos: os dois resultados, o placar certo e nada contado duas vezes", async () => {
+  const a = await conta("Ana D"), b = await conta("Bento D"), c = await conta("Carla D"), [idb, ida] = await junta(a, b);
+  const base = { acao: "criar", para: [idb], jogo: "sudoku", modo: "easy", tab: "0001" };
+  for (const mau of [{ jogo: "roleta" }, { jogo: "constructor" }, { modo: "dia" }, { tab: "<b>" }, { tab: "zzzz1" }, { para: [] }, { para: ["1"] }, { res: { s: -1, t: 0, p: 0 } }, { res: { s: 1.5, t: 0, p: 0 } }]) await a.du({ ...base, ...mau }, 400);
+  let id = (await a.du({ ...base, res: res(400, 90) })).criados[0], d = (await b.ve()).duelos[0];
+  assert.deepEqual([d.id, d.amigo, d.meu, d.eu, d.outro.s, d.r], [id, ida, false, null, 400, null]);
+  await c.du({ acao: "jogar", id, res: res(9999) }, 404);
+  d = (await b.du({ acao: "jogar", id, res: res(400, 80) })).duelos[0]; assert.deepEqual([d.r, d.visto], [1, true], "empate nos pontos: ganha o mais rápido");
+  await b.du({ acao: "jogar", id, res: res(1) }); await a.du({ acao: "jogar", id, res: res(9999) }); await a.du({ acao: "anular", id });
+  let va = await a.ve(); assert.deepEqual([va.duelos[0].r, va.duelos[0].visto, va.duelos[0].eu.s], [-1, false, 400]); assert.deepEqual([va.amigos[0].v, va.amigos[0].d, va.amigos[0].e], [0, 1, 0]);
+  assert.equal((await a.du({ acao: "visto" })).duelos[0].visto, true);
+  /* Na Dobra o tempo não desempata. E os dois a entregar ao mesmo tempo só contam uma vez. */
+  id = (await a.du({ ...base, jogo: "dobra", modo: "s4" })).criados[0];
+  await Promise.all([a.du({ acao: "jogar", id, res: res(500, 10, 64) }), b.du({ acao: "jogar", id, res: res(500, 99, 64) }), b.du({ acao: "jogar", id, res: res(500, 99, 64) })]);
+  await a.du({ acao: "jogar", id, res: res(0) });
+  va = await a.ve(); assert.equal(va.duelos[0].r, 0); assert.deepEqual([va.amigos[0].v, va.amigos[0].d, va.amigos[0].e], [0, 1, 1]);
+  const vb = await b.ve(); assert.deepEqual([vb.amigos[0].v, vb.amigos[0].d, vb.amigos[0].e], [1, 0, 1]);
+  /* Limite de duelos por acabar, anular, e apagar a conta leva tudo. */
+  for (let i = 0; i < 10; i++) await a.du({ ...base, tab: "00a" + i }); await a.du(base, 409); await b.du({ ...base, para: [ida] }, 409);
+  await b.du({ acao: "anular", id: (await b.ve()).duelos[0].id }); await a.du(base);
+  assert.equal((await pede("DELETE", "conta", { senha: a.senha }, a.sessao)).s, 204);
+  const f = await b.ve(); assert.equal(f.amigos.length + f.duelos.length, 0);
+});
+
+test("ranking: só amigos", async () => {
+  await import(new URL("../server/lib/validar.js", import.meta.url)); const L = globalThis.SalaLogica.palavras, G = globalThis;
+  const certa = L.dailyWord(new Date().toISOString().slice(0, 10), { 4: L.words(G.SALA_SOLUCOES_4), 5: L.words(G.SALA_SOLUCOES), 6: L.words(G.SALA_SOLUCOES_6), 7: L.words(G.SALA_SOLUCOES_7) });
+  const a = await conta("Ana R"), b = await conta("Bento R"), c = await conta("Carla R"), dia = new Date().toISOString().slice(0, 10); await junta(a, b);
+  for (const [k, x] of [a, b, c].entries()) assert.equal((await pede("POST", "resultado", { jogo: "palavras", modo: "dia", dia, tempo: 30 + k, guesses: [certa] }, x.sessao)).s, 201);
+  const q = "ranking?jogo=palavras&modo=dia&dia=" + dia, nomes = r => r.d.lista.map(x => x.alcunha).join();
+  assert.equal(nomes(await pede("GET", q + "&amigos=1", null, a.sessao)), "Ana R,Bento R"); assert.equal(nomes(await pede("GET", q + "&amigos=1")), "Ana R,Bento R,Carla R");
+  assert.equal((await a.ve()).amigos[0].hoje.palavras.ganhou, true);
+});
+
+const transborda = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll("#modal-body")].map(b => b.scrollWidth - b.clientWidth)));
+const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true });
+const semAjuda = Object.fromEntries(["sudoku", "dobra", "palavras", "minas", "cobra", "soli"].map(g => ["seenHelp:" + g, true]));
+/* Acaba o jogo aberto com o resultado dado, pelo mesmo caminho dos jogos. */
+const acaba = (p, s) => p.evaluate(s => { const m = location.hash.match(/\d+$/)[0], x = JSON.parse(localStorage.getItem("sde:amigos")).duelos.find(d => d.id === +m), D = Sala.amigos.abrir(x.id); Sala.finish({ game: D.g, score: s, time: 50, won: true, duel: D, breakdown: [["Base", String(s)]] }); }, s);
+
+test("na app: convite, criar conta, desafiar, jogar, resultado e desforra, entre dois aparelhos", async () => {
+  const a = await conta("Ana App"), pa = await pagina(A.b, URL0, { guardado: { ...entra(a), ...semAjuda } });
+  await pa.p.locator("#m-amigos").click(); await pa.p.getByRole("button", { name: "Convidar por link" }).click();
+  const cod = await pa.p.locator(".duel-code").textContent();
+  /* Do outro lado, alguém sem conta abre o link. */
+  const pb = await pagina(A.b, URL0, { largura: 1280, tema: "dark", guardado: { "duelPass:off": true, ...semAjuda }, caminho: "#/amigo/" + cod }), p = pb.p;
+  await p.getByText("quer juntar-te aos amigos").waitFor(); await p.getByRole("button", { name: "Criar conta" }).click();
+  await p.locator("#ol-nick").fill("Bento App"); await p.locator("#ol-pw").fill(crypto.randomUUID()); await p.locator("#ol-age").check(); await p.locator("#modal-foot").getByRole("button", { name: "Criar conta" }).click();
+  await p.getByRole("button", { name: "Já guardei" }).click(); await p.getByRole("button", { name: "Desafiar Ana App" }).waitFor();
+  /* O Bento desafia a Ana para um Sudoku e joga logo; o tabuleiro abre como duelo. */
+  await p.getByRole("button", { name: "Desafiar Ana App" }).click(); await p.locator(".am-jogos button", { hasText: "Dobra" }).click(); await p.getByRole("button", { name: "Enviar e jogar" }).click();
+  await p.locator(".duel-tag").getByText("Ana App ainda não jogou").waitFor(); await acaba(p, 300); await p.getByText("Falta Ana App jogar").waitFor();
+  /* A Ana vê-o na lista, com o que tem de bater, e ganha. */
+  await pa.p.evaluate(() => Sala.modal.close(true)); await pa.p.locator("#m-amigos").click();
+  await pa.p.getByText("Para bater: 300 pts").waitFor(); assert.ok(await transborda(pa.p) <= 0);
+  await pa.p.getByRole("button", { name: "Jogar o duelo de Dobra com Bento App" }).click(); await pa.p.locator(".duel-tag").getByText("Para bater: 300 pts").waitFor();
+  await pa.p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:amigos")).duelos[0].eu === null);
+  await acaba(pa.p, 450); await pa.p.getByText("Ganhaste o duelo").first().waitFor();
+  /* O resultado volta ao Bento como novidade; a desforra abre outro tabuleiro. */
+  await p.getByRole("button", { name: "Amigos", exact: true }).click(); await p.locator(".am-l .chip", { hasText: "Novo" }).waitFor(); await p.getByText("300 contra 450 pts").waitFor(); assert.ok(await transborda(p) <= 0);
+  await p.getByText("300 contra 450 pts").click(); await p.getByRole("button", { name: "Desforra" }).click(); await p.locator(".duel-tag").waitFor();
+  assert.deepEqual([(await a.ve()).amigos[0].v, (await a.ve()).duelos.length], [1, 2]);
+  assert.deepEqual(pa.erros, []); assert.deepEqual(pb.erros, []); await pa.c.close(); await pb.c.close();
+});
+
+test("na app: sem rede o resultado fica em fila, e o fim de um jogo escolhe a quem mandar", async () => {
+  const a = await conta("Ana Off"), b = await conta("WWWWWWWWWWWWWWWW"), [idb, ida] = await junta(a, b);
+  await b.du({ acao: "criar", para: [ida], jogo: "palavras", modo: "livre", tab: "conta" }); await b.du({ acao: "criar", para: [ida], jogo: "palavras", modo: "livre", tab: "pinga" });
+  const { p, c, erros } = await pagina(A.b, URL0, { largura: 320, guardado: { ...entra(a), ...semAjuda } });
+  await p.locator("#m-amigos small", { hasText: "2 duelos à tua espera" }).waitFor(); await p.locator("#m-amigos").click(); await p.locator(".am-l").first().waitFor(); assert.ok(await transborda(p) <= 0, "passa da largura a 320 px");
+  const ids = (await a.ve()).duelos.map(d => d.id);
+  /* Dois duelos do mesmo jogo a meio: saltar de um para o outro não perde as jogadas. */
+  const vai = async id => { await p.evaluate(i => { Sala.modal.close(true); location.hash = "#/amigos/" + i; }, id); await p.locator(".duel-tag").waitFor(); };
+  await vai(ids[0]); for (const l of "tempo") await p.keyboard.press(l); await p.keyboard.press("Enter"); await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:palavras")).games.duelo.guesses.length === 1);
+  await vai(ids[1]); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("sde:palavras")).games.duelo.guesses.length === 0 || JSON.parse(localStorage.getItem("sde:duelos:meio")) !== null), true);
+  await vai(ids[0]); await p.evaluate(() => dispatchEvent(new Event("pagehide"))); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("sde:palavras")).games.duelo.guesses.length), 1);
+  await c.setOffline(true); await acaba(p, 800); await p.getByText("fica guardado e segue quando houver rede").waitFor(); assert.equal((await a.ve()).duelos.find(d => d.id === ids[0]).eu, null);
+  await c.setOffline(false); await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:amigos:fila")).length); assert.equal((await a.ve()).duelos.find(d => d.id === ids[0]).eu.s, 800);
+  /* "Desafiar" no fim de um jogo. */
+  await p.evaluate(() => { location.hash = ""; }); await p.locator("#v-menu").waitFor(); await p.evaluate(() => { Sala.finish({ game: "dobra", diff: "s4", diffLabel: "4 × 4", score: 1200, time: 70, challenge: { d: "s4", b: "00zz", p: 128 } }); });
+  await p.getByRole("button", { name: "Desafiar" }).click(); await p.locator(".am-esc").click(); await p.getByRole("button", { name: "Enviar" }).click(); await p.getByText("Desafio enviado").waitFor();
+  const d = (await b.ve()).duelos.find(x => x.jogo === "dobra"); assert.deepEqual([d.tab, d.outro.s, d.outro.p, d.eu], ["00zz", 1200, 128, null]);
+  assert.deepEqual(erros.filter(e => !/Failed to load|ERR_INTERNET/.test(e)), []); await c.close();
+});
+
+test("todos os jogos com duelo abrem a partir da lista", async () => {
+  const a = await conta("Ana Jogos"), b = await conta("Bento Jogos"), [idb] = await junta(a, b);
+  const { p, c, erros } = await pagina(A.b, URL0, { guardado: { ...entra(a), ...semAjuda } });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:amigos") || "{}").amigos?.length === 1);
+  for (const [nome, modo] of [["Sudoku", "Médio"], ["Palavras", "7 letras"], ["Elétrico", "Rápida livre"], ["Minas", "Extremo"], ["Solitário", null], ["Dobra", null]]) {
+    await p.evaluate(() => { Sala.modal.close(true); location.hash = ""; }); await p.locator("#m-amigos").click(); await p.getByRole("button", { name: "Desafiar Bento Jogos" }).click();
+    await p.locator(".am-jogos button", { hasText: nome }).click(); if (modo) { const m = p.locator(".am-dif button", { hasText: modo }); if (await m.count()) await m.click(); }
+    assert.ok(await transborda(p) <= 0, nome); await p.getByRole("button", { name: "Enviar e jogar" }).click(); await p.locator(".duel-tag").waitFor();
+    assert.match(await p.locator("#g-title").textContent(), new RegExp("Duelo · " + nome));
+  }
+  assert.equal((await b.ve()).duelos.length, 6); assert.deepEqual(erros, []); await c.close();
+});

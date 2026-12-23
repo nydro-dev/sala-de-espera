@@ -9,12 +9,12 @@ const linha = (pos, alcunha, o) => ({ pos, alcunha, oculta: false, eu: false, po
 const lista = [linha(1, "WWWWWWWWWWWWWWWW"), linha(2, "D'Arc"), linha(3, "Alcunha oculta", { oculta: true }), linha(4, "Alcunha oculta", { oculta: true, eu: true })];
 
 test("separador Online: denunciar, e o aviso a quem tem a alcunha oculta", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { online: { alcunha: "Eu", sessao: "x".repeat(43) } } }), denuncias = [];
-  await p.route("**/api/**", r => {
+  const denuncias = [];
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { online: { alcunha: "Eu", sessao: "x".repeat(43) } }, api: r => {
     const u = r.request().url();
     if (u.includes("/denuncia")) { denuncias.push(r.request().postDataJSON()); return responde(r, 201, { ok: true }); }
     return responde(r, 200, { lista, eu: null, total: 4, oculta: true });
-  });
+  } });
   await p.evaluate(() => Sala.showRanking("sudoku", "easy", null, "online"));
   await p.locator("[data-den]").first().waitFor();
   assert.equal(await p.locator("[data-den]").count(), 2, "nem a própria nem as ocultas");

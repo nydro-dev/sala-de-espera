@@ -174,7 +174,10 @@
   function mount(c, opts) {
     if (!P) load(); else if (P.games.dia.date !== today()) load();
     duelD = (opts && opts.duel) || null;
-    if (duelD && (!P.games.duelo || P.games.duelo.bid !== duelD.bid)) P.games.duelo = freshDuel(duelD);
+    if (duelD && (!P.games.duelo || P.games.duelo.bid !== duelD.bid)) {
+      const a = P.games.duelo; if (a && a.bid && !a.done) Sala.duel.meio.poe(a);
+      P.games.duelo = Sala.duel.meio.tira(duelD.bid) || freshDuel(duelD);
+    }
     P.mode = duelD ? "duelo" : opts && opts.daily ? "dia" : P.freeMode;
     if (isFree(P.mode)) ensure(P.mode);
     save();
@@ -246,7 +249,7 @@
     const nw = document.getElementById("w-new"); if (nw) nw.hidden = !isFree(g.mode);
     const du = document.getElementById("w-duel"); if (du) du.hidden = !(isFree(g.mode) && g.done);
     const tip = document.getElementById("w-tip"), L = g.word.length;
-    if (g.mode === "duelo") tip.textContent = g.done ? "Duelo terminado." : "A mesma palavra de " + L + " letras que " + duelD.n + " teve de descobrir. Os acentos e o ç aparecem sozinhos.";
+    if (g.mode === "duelo") tip.textContent = g.done ? "Duelo terminado." : "A mesma palavra de " + L + " letras que " + duelD.n + (duelD.espera ? " vai ter" : " teve") + " de descobrir. Os acentos e o ç aparecem sozinhos.";
     else if (g.mode === "dia" && g.done) tip.textContent = "Palavra do dia nº " + g.n + " feita. A próxima chega à meia-noite, com " + sizeLabel(dailyLen(nextDay(g.date))) + "; até lá, há o jogo livre.";
     else if (g.mode === "dia") tip.textContent = "Palavra do dia nº " + g.n + ", de " + L + " letras. Os acentos e o ç aparecem sozinhos.";
     else tip.textContent = "Jogo livre: palavras de " + L + " letras ao acaso, sem contar para a sequência. Os acentos e o ç aparecem sozinhos.";
@@ -340,6 +343,7 @@
     },
     codes: [4, 6, 7].map(sizeCode),
     duelOk: D => isFree(D.d) && typeof D.b === "string" && D.b.length === lenOf(D.d) && SHOWN.has(key(D.b)),
+    duelNovo: d => { const l = SOLS[lenOf(d)]; return l[Math.random() * l.length | 0]; }, /* palavra ao acaso, para desafiar um amigo */
     duelLabel: d => "Jogo livre · " + sizeLabel(isFree(d) ? lenOf(d) : 5),
     duelText: r => r.w ? (POINTS.indexOf(r.s) + 1 || "?") + "/" + TRIES + " · " + fmtTime(r.t) : "X/" + TRIES,
     daily: true, dailyLost: "Falhou", dailyTitle: "Palavra do dia",

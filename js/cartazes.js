@@ -6,8 +6,8 @@
   const T = (x, y, s, t, c, e = "") => `<text x="${x}" y="${y}" font-family="Jost,Futura,sans-serif" font-weight="800" font-size="${s}" fill="${c}" ${e}>${t}</text>`;
   const vezes = (n, f) => [...Array(n)].map((_, k) => f(k)).join("");
   /* O azulejo que o Sudoku pinta: rosácea ao centro, quartos de círculo nos cantos. 90×90. */
-  const azulejo = (v = 0) => {
-    const A = "#1E4FA3", B = "#5d8bdc", O = "#E0A526", R = (n, f) => vezes(n, k => `<g transform="rotate(${k * 360 / n} 45 45)">${f}</g>`);
+  const azulejo = (v = 0, A = "#1E4FA3", B = "#5d8bdc", O = "#E0A526") => {
+    const R = (n, f) => vezes(n, k => `<g transform="rotate(${k * 360 / n} 45 45)">${f}</g>`);
     const meio = [
       R(4, `<path d="M45 45C34 34 36 18 45 9c9 9 11 25 0 36z" fill="${A}"/><path d="M45 38c-4-6-4-14 0-20 4 6 4 14 0 20z" fill="#fff"/>`) + R(4, `<g transform="rotate(45 45 45)"><path d="M45 41c-5-6-4-14 0-19 4 5 5 13 0 19z" fill="${B}"/></g>`),
       R(8, `<path d="M45 45c-6-9-6-22 0-31 6 9 6 22 0 31z" fill="${A}"/><circle cx="45" cy="20" r="2" fill="#fff"/>`),

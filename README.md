@@ -30,6 +30,15 @@ A mensagem do duelo leva o link e um **código curto** (por exemplo, `SUD-3HYF-V
 
 Tudo vai no próprio link ou código (no link, depois do `#`), por isso os duelos não precisam de servidor nem de conta. Em contrapartida, quem perceber o formato consegue falsificar um resultado: é um jogo entre amigos, não uma competição.
 
+## Amigos e duelos na lista (com conta)
+O botão **Amigos**, no menu, precisa da conta do ranking online. Os amigos juntam-se pela alcunha (com pedido, que o outro aceita ou recusa sem que se note) ou por convite: um link `#/amigo/<código>`, ou o código escrito em Amigos na app instalada. Cada pessoa tem um azulejo próprio, e vê-se quem já fez o desafio de hoje e com que resultado.
+- **Desafiar** um amigo: escolhe-se o jogo e a dificuldade, e jogam os dois o mesmo tabuleiro, por qualquer ordem. O duelo aparece na lista do outro e o resultado volta sozinho. No fim de um jogo, **Desafiar** manda o tabuleiro acabado de jogar a um ou mais amigos, ou por link a quem não tem conta.
+- Os resultados destes duelos são os que o aparelho diz, como nos duelos por link, e não contam para o ranking. Sem rede, joga-se na mesma e o resultado segue depois.
+- No separador **Online** do ranking, **Só amigos** mostra só a lista de cada um.
+- Limites: 100 amigos, 10 duelos por acabar entre duas pessoas, 60 duelos novos por dia. Um duelo por acabar desaparece ao fim de 30 dias.
+
+As tabelas (`amigos`, `convites` e `duelos`) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
+
 ## Ranking online (opcional)
 Vem desligado. Nas definições, **Ranking online → Criar conta** pede uma alcunha (única), uma palavra-passe e a confirmação de 13 anos ou mais; os formulários deixam o iPhone e o Chrome sugerir, guardar e preencher a palavra-passe. Noutro aparelho, **Entrar** com a alcunha e a palavra-passe. Ao criar a conta aparece, uma só vez, um **código de reserva** (16 letras e números) para quem esquecer a palavra-passe; não há email. Há também **Mudar palavra-passe**, **Terminar sessão** (aqui ou em todos os aparelhos) e **Código de reserva** (gera um novo). A partir daí, cada jogo acabado segue para o servidor (se não houver rede, espera numa fila), e a janela do ranking ganha o separador **Online**, com o top 20 de cada jogo e dificuldade e do desafio do dia. **Apagar conta** apaga a alcunha e os resultados do servidor.
 
@@ -83,6 +92,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `fonts/`: os tipos de letra Jost (tudo) e Cartaz (algarismos), servidos pelo próprio site.
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
+- `js/amigos.js`, `functions/api/amigos.js`, `convite.js`, `duelos.js` e `server/lib/amigos.js`: amigos e duelos na lista.
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
 - `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
 - `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare.

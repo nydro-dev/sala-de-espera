@@ -22,4 +22,10 @@
   L.SEED_MAX = 65536;
   L.seedNum = s => typeof s === "string" && /^[0-9a-z]{4}$/.test(s) && parseInt(s, 36) < L.SEED_MAX ? parseInt(s, 36) : -1;
   L.seedStr = n => n.toString(36).padStart(4, "0");
+  /* Quem ganha um duelo (1, -1 ou 0): mais pontos; depois mais progresso; depois menos tempo, nos jogos em que o tempo conta. */
+  L.compara = (a, b, tempoConta) => {
+    if (a.s !== b.s) return Math.sign(a.s - b.s);
+    if ((a.p || 0) !== (b.p || 0)) return Math.sign((a.p || 0) - (b.p || 0));
+    return tempoConta && a.s > 0 && a.t !== b.t ? Math.sign(b.t - a.t) : 0;
+  };
 })(typeof globalThis !== "undefined" ? globalThis : self);

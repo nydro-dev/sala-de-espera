@@ -1,10 +1,11 @@
 /* Ranking online (Fase 8): os 20 primeiros de um jogo e modo (ou do desafio de um dia) e, se o pedido
    trouxer o código da conta, o lugar de quem pergunta. Só alcunhas, pontos e tempos;
+   com ?amigos=1 (e sessão), só entram os amigos e o próprio (Fase 9);
    as alcunhas ocultadas pelo dono (Fase 10) não saem daqui. */
-import { json, falha, hoje, contaDoPedido } from "../../server/lib/comum.js";
+import { json, falha, hoje, contaDoPedido, tabelasAmigos, OCULTA } from "../../server/lib/comum.js";
 import { JOGOS } from "../../server/lib/validar.js";
 
-const TOP = 20, OCULTA = "Alcunha oculta";
+const TOP = 20;
 
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url), jogo = u.searchParams.get("jogo"), modo = u.searchParams.get("modo");
@@ -12,10 +13,13 @@ export async function onRequestGet({ request, env }) {
   const dia = modo === "dia" ? (u.searchParams.get("dia") || hoje()) : null;
   if (dia && !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return falha(400, "Dia inválido.");
   const c = request.headers.get("Authorization") ? await contaDoPedido(request, env) : null;
-  const DB = env.DB;
+  const DB = env.DB, soAmigos = !!c && u.searchParams.get("amigos") === "1";
+  if (soAmigos) await tabelasAmigos(env);
+  /* c.id vem da base de dados: é sempre um número. */
+  const perto = soAmigos ? " AND r.conta IN (SELECT para FROM amigos WHERE de = " + c.id + " AND estado = 'amigo' UNION ALL SELECT " + c.id + ")" : "";
   const [tabela, filtro, args] = dia
-    ? ["diarios", "r.jogo = ?1 AND r.dia = ?2 AND r.pontos > 0", [jogo, dia]]
-    : ["melhores", "r.jogo = ?1 AND r.modo = ?2", [jogo, modo]];
+    ? ["diarios", "r.jogo = ?1 AND r.dia = ?2 AND r.pontos > 0" + perto, [jogo, dia]]
+    : ["melhores", "r.jogo = ?1 AND r.modo = ?2" + perto, [jogo, modo]];
   const q = [
     DB.prepare("SELECT r.conta, c.alcunha, m.nome IS NOT NULL AS oculta, r.pontos, r.tempo FROM " + tabela + " r JOIN contas c ON c.id = r.conta LEFT JOIN moderacao m ON m.nome = c.nome WHERE " + filtro + " ORDER BY r.pontos DESC, r.tempo ASC, r.quando ASC LIMIT " + TOP).bind(...args),
     DB.prepare("SELECT COUNT(*) AS n FROM " + tabela + " r WHERE " + filtro).bind(...args)
