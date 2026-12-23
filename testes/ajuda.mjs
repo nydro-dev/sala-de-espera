@@ -17,6 +17,7 @@ export async function pagina(b, url, o = {}) {
   p.on("pageerror", e => erros.push(e.message)); p.on("request", r => pedidos.push(r.url()));
   p.on("console", m => { if (m.type() === "error") erros.push(m.text()); });
   if (o.api) await p.route("**/api/**", o.api); /* servidor a fingir, desde o primeiro pedido */
+  if (o.antes) await o.antes(p);
   await p.clock.install({ time: new Date((o.hora || HOJE + "T10:30:00") + "Z") });
   await p.addInitScript(o => {
     if (sessionStorage.getItem("semeado")) return; sessionStorage.setItem("semeado", "1");

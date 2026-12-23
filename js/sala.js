@@ -193,23 +193,23 @@
     caixa.classList.remove("tem3d", "espera"); const n = cv3.cloneNode(); n.removeAttribute("style"); cv3.replaceWith(n); cv3 = n; if (G.natal && luz) fotografia(); desenha2d(); if (fimTirar) fimTirar();
   }
   async function carrega3d() {
-    if (cena || aCarregar || !podeIr()) return; aCarregar = true; let c = null;
+    if (cena || aCarregar || !podeIr()) return; aCarregar = true; let c = null; const saiu = () => modo() === "nao" || $("v-menu").hidden; /* desligou-se a sala, ou saiu-se do menu: escondida não tem tamanho nem imagem, e ao voltar carrega-se outra vez */
     try {
       const [M, N] = await Promise.all(["js/sala3d.js"].concat(G.natal ? "js/natal3d.js" : []).map((f, i) => import(new URL(f, document.baseURI).href).catch(e => { if (!i) throw e; }))); try { await Promise.all([document.fonts.load("900 60px Jost"), document.fonts.load("500 60px Jost"), document.fonts.load("700 60px Jost")]); } catch (e) {}
-      cv3.style.display = "block";
+      if (saiu()) throw 0; cv3.style.display = "block";
       c = M.criar(cv3, G, { forcar: modo() === "sim", natal: N, movimento: motion, poeira: innerWidth < LARGO ? 220 : 420, desenhaSenha: (x, w, h) => senha(x, w, h), desenhaPainel: (x, s) => pintaPainel(x, s), vidrados, assentou() { vistoSalta = null; },
         hora: () => { const t = new Date(agora()); if (!motion()) t.setSeconds(0, 0); return t; },
         lento: () => { if (modo() !== "sim") store.set("sala3dLenta", G.natal ? "natal" : true); parar3d(); }, perdeu: parar3d });
       if (N) { const v = vistoNatal(agora()), e = natal.estado(agora()); c.estadoNatal(motion() && v ? { menino: e.menino && v.menino, reis: natal.estadoDe(v.n).reis } : e); }
       c.luz(luz); c.desenhaPainel(); await c.prepara();
-      if (modo() === "nao") { c.fechar(); throw 0; }
-      c.papel(tirada()); c.poeNumero(mostrada()); if (!c.prova()) { c.fechar(); throw 0; }
+      if (saiu()) throw 0;
+      c.papel(tirada()); c.poeNumero(mostrada()); if (!c.prova()) throw 0;
       cena = c; tique.m = -1;
       /* Entrada: do escuro para a sala, uma vez por visita, se a imagem parada ainda não apareceu. */
       if (motion() && !vistoSalta && caixa.classList.contains("espera")) cena.entrar(5.2);
       cena.vida(visivel && !document.hidden); tique();
       requestAnimationFrame(() => requestAnimationFrame(() => { if (cena === c) { caixa.classList.add("tem3d"); caixa.classList.remove("espera"); setTimeout(assenta, 700); setTimeout(() => cena === c && novidades(), motion() ? 5600 : 0); } })); vida();
-    } catch (e) { if (e) console.warn("Sala em 3D indisponível:", e.message); cena = null; semVoo(); parar3d(); } finally { aCarregar = false; }
+    } catch (e) { if (e) console.warn("Sala em 3D indisponível:", e.message); if (c) try { c.fechar(); } catch (x) {} cena = null; semVoo(); parar3d(); } finally { aCarregar = false; }
   }
 
   /* ---------- Senha e azulejo de hoje ---------- */
