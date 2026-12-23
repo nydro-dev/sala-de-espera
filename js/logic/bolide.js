@@ -61,11 +61,11 @@
 
   /* ---------- O carro ----------
      Acelerações em m/s². A aderência cresce com o quadrado da velocidade, como num carro com asas. */
-  const LADO = v => 16.5 + .0066 * v * v, TRAVA = v => 17 + .0046 * v * v, POT = 880, ARRASTO = .00108, TRACAO = v => 11.5 + .002 * v * v;
+  const LADO = v => 17.5 + .007 * v * v, TRAVA = v => 18 + .0049 * v * v, POT = 925, ARRASTO = .00108, TRACAO = v => 12.2 + .0021 * v * v;
   const puxa = v => Math.min(TRACAO(v), POT / Math.max(v, 5));
-  const ADERE = [1, .96, .5, .46, .94], AGARRA = [[0, 0], [0, 0], [2.5, .1], [7, .24], [4, .11]]; /* por tipo de chão: aderência e travagem do próprio chão (fixa + por velocidade) */
+  const ADERE = [1, .96, .5, .46, .94], AGARRA = [[0, 0], [0, 0], [2.5, .1], [3.2, .32], [4, .11]]; /* por tipo de chão: aderência e travagem do próprio chão (fixa + por velocidade) */
   /* Nas lombas o carro fica leve e nas covas pesado: quanto muda a aderência. */
-  const peso = (lomba, v) => lim(1 + lomba * v * v / ((16.5 + .0066 * v * v) / 1.7), .62, 1.3);
+  const peso = (lomba, v) => lim(1 + lomba * v * v / ((17.5 + .007 * v * v) / 1.7), .62, 1.3);
 
   /* Um carro parado ou lançado: s (metros desde a meta, pode ser negativo), d (ao lado do eixo), v (velocidade). */
   function novo(s, d, v) {
@@ -80,10 +80,10 @@
     const antes = c.v, rv = 9 * DT / (1 + antes / 70); let e = m.vol - c.vol, vol = c.vol, ac = c.ac, tr = c.tr;
     vol += e > rv ? rv : e < -rv ? -rv : e; e = m.ac - ac; ac += e > 6 * DT ? 6 * DT : e < -9 * DT ? -9 * DT : e; e = m.tr - tr; tr += e > 9 * DT ? 9 * DT : e < -12 * DT ? -12 * DT : e; c.vol = vol; c.ac = ac; c.tr = tr;
     roda(h); const fx = COS, fz = SEN; let vx = c.vx, vz = c.vz, vl = vx * fx + vz * fz, vt = vz * fx - vx * fz, tx = P.tx[i], tz = P.tz[i]; const v2 = vl * vl + vt * vt, v = Math.sqrt(v2), sentido = tx * fx + tz * fz;
-    const g0 = ADERE[c.piso], ld = 16.5 + .0066 * v2; let g = 1 + P.lomba[i] * v2 * 1.7 / ld; g = g0 * (g < .62 ? .62 : g > 1.3 ? 1.3 : g);
+    const g0 = ADERE[c.piso], ld = 17.5 + .007 * v2; let g = 1 + P.lomba[i] * v2 * 1.7 / ld; g = g0 * (g < .62 ? .62 : g > 1.3 ? 1.3 : g);
     /* Ao comprido: motor, travões, ar, chão e inclinação. O que se gasta a travar ou a acelerar falta para virar. */
-    const gl = ld * g, gt = (17 + .0046 * v2) * g, vm = vl > 5 ? vl : 5; let motor = 0;
-    if (tr <= .1) { const pega = (11.5 + .002 * vl * vl) * g, pot = POT / vm; motor = ac * (pega < pot ? pega : pot); }
+    const gl = ld * g, gt = (18 + .0049 * v2) * g, vm = vl > 5 ? vl : 5; let motor = 0;
+    if (tr <= .1) { const pega = (12.2 + .0021 * vl * vl) * g, pot = POT / vm; motor = ac * (pega < pot ? pega : pot); }
     const trava = tr * gt; let uso = (motor * .55 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - .6 * uso * uso);
     let a = motor - ARRASTO * vl * vl - trava - 9.8 * P.sobe[i] * sentido; if (ac < .1) a -= .8 + .02 * vl; if (g0 < 1 && vl > .5) { const q = AGARRA[c.piso]; a -= q[0] + q[1] * vl; }
     vl += a * DT; if (vl < 0) vl = 0;
@@ -141,8 +141,9 @@
     P.melhor = T; return T;
   }
 
-  /* ---------- Pilotos da casa: guiam o mesmo carro pela trajetória ideal, cada um com o seu à-vontade ---------- */
-  const PILOTOS = [{ id: "avelino", nome: "Avelino", arte: .8 }, { id: "zemanel", nome: "Zé Manel", arte: .88 }, { id: "graca", nome: "Dona Graça", arte: .955 }];
+  /* ---------- Pilotos da casa: guiam o mesmo carro pela trajetória ideal, cada um com o seu à-vontade (arte) ----------
+     ms é o tempo que cada um faz com esta física; se ela mudar, testes/bolide.teste.mjs avisa. */
+  const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", arte: .785, ms: 95150, medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", arte: .875, ms: 85782, medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", arte: .95734, ms: 78750, medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", arte: .98767, ms: 76466, medalha: "Azulejo" }];
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
   function piloto(c, arte) {
     const P = ideal(), n = P.n, a = (c.i + Math.round((5 + c.v * .2) / P.ds)) % n, ax = P.lx[a] - c.x, az = P.lz[a] - c.z, m = ax * ax + az * az; roda(c.h);

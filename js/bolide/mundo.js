@@ -95,7 +95,7 @@ const materialGente = () => new T.ShaderMaterial({
       f.x += (h2 - .5) * .1; f.y -= .1 * h + .09 * max(0., sin(uTempo * (3. + 4. * h) + h2 * 40.)) * step(.8, h2 * .4 + h * .8);
       float om = .2 - max(0., f.y - .42) * .75, corpo = clamp((om - abs(f.x)) / w + .5, 0., 1.) * clamp((.6 - f.y) / wy + .5, 0., 1.), cab = clamp((.115 - length((f - vec2(0., .73)) * vec2(1., .88))) / max(w, wy) + .5, 0., 1.);
       float a = max(corpo, cab) * cheio, q = smoothstep(.12, .4, w); vec3 c = mix(roupa(h2) * (.6 + .5 * smoothstep(.1, .5, f.y)), mix(vec3(.5, .29, .19), vec3(.07, .045, .03), step(.76, f.y + f.x * .3 * (h - .5))) * (.6 + .7 * h), cab * step(.55, f.y));
-      a = mix(a, .5 * smoothstep(1., .5, fract(vU.y / 4.) * 4.), q); c = mix(c, vec3(.3, .25, .24) * (.6 + .8 * texture2D(uRuido, vU * vec2(.13, .07)).r), q); if (a < .06) discard;
+      a = mix(a, .8 * smoothstep(1.05, .55, fract(vU.y / 4.) * 4.), q); c = mix(c, mix(roupa(texture2D(uRuido, vU * vec2(.11, .013)).g * 1.7 - .35), vec3(.2, .16, .16), .42) * .8, q); if (a < .06) discard;
       vec3 o = c * (uCorSol * (vS > .5 ? 0. : .55) + mix(uSolo, uCeu, .6) * (vS > .5 ? .8 : 1.)); gl_FragColor = vec4(fim(neblina(o, vP)), a);
     }`
 });

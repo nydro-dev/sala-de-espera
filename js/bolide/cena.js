@@ -17,7 +17,7 @@ export async function cena(tela, P, o = {}) {
   const eu = carro({ painel: tp }), fant = []; eu.g.rotation.order = "YZX"; c.add(eu.g); const fx = efeitos(P, W, rnd); c.add(fx.grupo);
   W.grupo.traverse(q => { q.matrixAutoUpdate = false; }); M.grupo.traverse(q => { q.matrixAutoUpdate = false; });
 
-  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false; const uG = W.mat.uniforms.uGuia.value;
+  let modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, dvx = 0, dvy = 0; const uG = W.mat.uniforms.uGuia.value;
   /* ---------- Onde assenta um carro ---------- */
   function assenta(k, e, dt, abana) {
     const n = P.n, q = e.s / P.ds, i = Math.floor(q), t = q - i, a = ((i % n) + n) % n, b = (a + 1) % n, y = mist(W.pistaY(a, e.d), W.pistaY(b, e.d), t), sobe = mist(P.sobe[a], P.sobe[b], t), incl = mist(P.cam[a], P.cam[b], t), dh = e.h - Math.atan2(P.tz[a], P.tx[a]), co = Math.cos(dh), si = Math.sin(dh);
@@ -60,7 +60,9 @@ export async function cena(tela, P, o = {}) {
     muda(m) { modo = m; vis.ok = false; tvA = -1; const d = m === "cabina"; if (d !== dentro) { dentro = d; (d ? c2 : c).add(eu.g); eu.cabina(d); } },
     salta() { vis.ok = false; fx.limpa(); },
     hora(h) { poeHora(h); M.hora(); },
-    tamanho(w, h, dpr) { larg = w; alt = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    tamanho(w, h, dpr) { larg = w; alt = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; api.desvia(dvx, dvy); },
+    /* empurra a imagem para o lado (fração do ecrã), para o carro não ficar por trás do menu */
+    desvia(x, y) { dvx = x; dvy = y; if (x || y) cam.setViewOffset(larg, alt, x * larg, y * alt, larg, alt); else cam.clearViewOffset(); cam.updateProjectionMatrix(); },
     guia(s, v, forca) { uG.set(s, v, 0, forca); },
     fantasma(j, cor) { let f = fant[j]; if (!cor) { if (f) f.g.visible = false; return; } if (!f || f.cor !== cor) { if (f) c.remove(f.g); f = fant[j] = carro({ fantasma: cor }); f.cor = cor; f.g.rotation.order = "YZX"; c.add(f.g); } f.g.visible = true; return f; },
     /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante */
@@ -69,6 +71,8 @@ export async function cena(tela, P, o = {}) {
       fx.anda(e, eu, dt, cam); if (soTV) televisao(e, y, dt); else if (modo === "cabina") daCabina(e, dt); else deLonge(e, y, dt); if (dentro) { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
       r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
     },
+    /* onde se vê no ecrã, e a que distância, um ponto por cima do fantasma j */
+    sitio(j) { const f = fant[j]; if (!f || !f.g.visible) return null; alvo.copy(f.g.position); alvo.y += 1.5; const l = alvo.distanceTo(cam.position); alvo.project(cam); return alvo.z > 1 || Math.abs(alvo.x) > 1.1 ? null : [(alvo.x * .5 + .5) * larg, (.5 - alvo.y * .5) * alt, l]; },
     async prepara() { eu.cabina(true); await r.compileAsync(c, cam).catch(() => 0); eu.cabina(dentro); },
     fecha() { c.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) { for (const k in q.material.uniforms || {}) { const v = q.material.uniforms[k].value; if (v && v.isTexture) v.dispose(); } q.material.dispose(); } }); c2.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); }); tp.dispose(); r.dispose(); r.forceContextLoss(); }
   };

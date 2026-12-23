@@ -121,7 +121,7 @@ function volante(tinta) {
   return g.geo();
 }
 /* Um braço, da mão (origem) ao cotovelo (x = −1): estica-se entre os dois a cada quadro */
-const braco = tinta => new Peca().casca([{ x: 0, y: 0, z: 0, a: .036, s: .036, d: .036, e: 2 }, { x: -.1, y: 0, z: 0, a: .04, s: .04, d: .04, e: 2 }, { x: -.11, y: 0, z: 0, a: .037, s: .037, d: .037, e: 2 }, { x: -.5, y: 0, z: 0, a: .047, s: .046, d: .046, e: 2 }, { x: -1, y: 0, z: 0, a: .06, s: .058, d: .058, e: 2 }], 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : tinta.base, TECIDO, {}).geo();
+const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : tinta.base, TECIDO, {}).geo();
 
 /* ---------- O material ---------- */
 let letras = null;
@@ -165,11 +165,11 @@ export function materialCarro(tex, tinta = PINTURAS.casa) {
       }`
   });
 }
-/* O fantasma: o mesmo carro em vidro de cor, que se apaga ao pé da câmara. */
+/* O fantasma: o mesmo carro numa só cor, meio transparente (por amostras, para as peças não se verem umas através das outras), que se apaga ao pé da câmara. */
 const materialFantasma = cor => new T.ShaderMaterial({
-  uniforms: Object.assign({}, U, { uCor: { value: new T.Vector3(...cor) }, uForca: { value: 1 } }), transparent: true,
+  uniforms: Object.assign({}, U, { uCor: { value: new T.Vector3(...cor) }, uForca: { value: 1 } }), alphaToCoverage: true,
   vertexShader: `attribute vec4 aCor; varying vec3 vP, vN; varying float vC; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; vC = dot(aCor.rgb, vec3(.33)); gl_Position = projectionMatrix * viewMatrix * p; }`,
-  fragmentShader: LUZ + `uniform vec3 uCor; uniform float uForca; varying vec3 vP, vN; varying float vC; void main() { vec3 V = normalize(vP - cameraPosition), N = normalize(vN); float f = pow(1. - abs(dot(V, N)), 2.), l = distance(vP, cameraPosition), a = (.2 + .16 * vC + .6 * f) * smoothstep(3.5, 9., l) * uForca; vec3 c = uCor * (.5 + .5 * vC + f * 1.3) * (.5 + .5 * max(dot(N, uSol), 0.)) * 1.3; gl_FragColor = vec4(fim(neblina(c, vP)), a); }`
+  fragmentShader: LUZ + `uniform vec3 uCor; uniform float uForca; varying vec3 vP, vN; varying float vC; void main() { vec3 V = normalize(vP - cameraPosition), N = normalize(vN); float f = pow(1. - abs(dot(V, N)), 2.), l = distance(vP, cameraPosition), a = mix(.58, 1., f) * smoothstep(3.5, 9., l) * uForca; if (a < .1) discard; vec3 c = uCor * uCor * (.22 + .5 * vC + f * 1.5) * (uCorSol * .3 * max(dot(N, uSol), 0.) + uCeu * .8 + .25); gl_FragColor = vec4(fim(neblina(c, vP)), a); }`
 });
 
 /* ---------- Montagem ---------- */

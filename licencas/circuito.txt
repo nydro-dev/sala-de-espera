@@ -5,7 +5,7 @@ Ficheiros: js/data/circuito.js e js/data/circuito-mapa.js
 
 1. Traçado, muros, bermas, gravilha, edifícios, ruas e lagos
 ------------------------------------------------------------
-Derivados do OpenStreetMap. © colaboradores do OpenStreetMap / © OpenStreetMap contributors
+Derivados do OpenStreetMap. © contribuidores do OpenStreetMap / © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
 
 Os dois ficheiros acima são uma base de dados derivada e ficam disponíveis sob a mesma licença, a Open Database
