@@ -29,7 +29,7 @@ export class Motor {
   banda(f, q) { const w = PI2 * f / this.sr, al = Math.sin(w) / (2 * q), d = 1 + al; return [al / d, 0, -al / d, -2 * Math.cos(w) / d, (1 - al) / d]; }
 
   recebe(v) {
-    this.q.set(v); const t = v[10]; this.q[10] = 0;
+    if (!v.every(Number.isFinite)) return; /* um número estragado calava o motor para sempre */ this.q.set(v); const t = v[10]; this.q[10] = 0;
     if (t > 0) { this.corte = .04; this.forte = 4; } else if (t < 0) { this.sopro = .085; this.sobra = .22; } /* ao subir corta-se a gasolina num instante; ao descer dá-se um toque no acelerador */
   }
 

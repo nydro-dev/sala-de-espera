@@ -23,10 +23,13 @@ export function caixa() {
   };
 }
 
+/* O motor corre à parte da página, e só se carrega uma vez: a app usa sempre a mesma saída de som, e há browsers que não deixam repetir. */
+const carregados = new WeakMap(), carrega = ac => { if (!carregados.has(ac)) carregados.set(ac, ac.audioWorklet.addModule(new URL("./motor.js", import.meta.url)).catch(e => { carregados.delete(ac); throw e; })); return carregados.get(ac); };
+
 export function som(ac) {
   const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(); saida.gain.value = 0; mesa.threshold.value = -9; mesa.knee.value = 9; mesa.ratio.value = 6; mesa.attack.value = .004; mesa.release.value = .18; saida.connect(mesa).connect(ac.destination);
   const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false;
-  if (ac.audioWorklet) ac.audioWorklet.addModule(new URL("./motor.js", import.meta.url)).then(() => {
+  if (ac.audioWorklet) carrega(ac).then(() => {
     if (fim) return; no = new AudioWorkletNode(ac, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(saida);
   }).catch(() => 0); /* sem isto fica só o resto */
   const b = ac.createBuffer(1, Math.round(ac.sampleRate * .7), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

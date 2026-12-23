@@ -65,7 +65,7 @@
     if (!settings.sound) return null;
     try {
       if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ac = new C(); }
-      if (ac.state === "suspended") ac.resume();
+      if (ac.state !== "running") { const r = ac.resume(); if (r && r.catch) r.catch(() => 0); } /* parado à partida, ou interrompido (o iPhone cala a página quando se sai da app ou toca o telefone) */
       return ac;
     } catch (e) { return null; }
   }

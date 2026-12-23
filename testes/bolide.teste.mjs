@@ -180,7 +180,10 @@ test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pi
       } return o;
     }));
   }
-  for (const k in pior) { const [l95, l1, a95, a1] = pior[k], f = / fora/.test(k) ? 2 : 1; assert.ok(l95 < .6 * f && l1 < 1.6 * f && a95 < .15 * f && a1 < .4 * f, k + ": " + JSON.stringify(pior)); } assert.deepEqual(erros, []);
+  for (const k in pior) { const [l95, l1, a95, a1] = pior[k], f = / fora/.test(k) ? 2 : 1; assert.ok(l95 < .6 * f && l1 < 1.6 * f && a95 < .15 * f && a1 < .4 * f, k + ": " + JSON.stringify(pior)); }
+  /* a hora que o navegador dá a cada imagem vem aos soluços: o jogo alisa-a, sem perder nem ganhar tempo */
+  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
+  assert.ok(depois < antes / 6 && falta < .004, [antes, depois, falta].join(" ")); assert.deepEqual(erros, []);
 });
 
 test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e a luz DRS acende com elas", async () => {
@@ -195,7 +198,8 @@ test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e 
 test("o som do carro liga-se com as regras de segurança da página, e baixa ou desliga-se nas opções", async () => {
   const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); await avanca(p, 400, .93);
   await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("group", { name: "Som do motor" }).getByRole("button", { name: "Baixo" }).click(); assert.equal((await guardado(p, "bolide")).opc.motor, "baixo"); await p.getByRole("button", { name: "Pronto" }).click();
-  await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300); assert.deepEqual(erros, []);
+  await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300);
+  await p.evaluate(() => { location.hash = "#/bolide"; }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); assert.deepEqual(erros, []); /* e outra vez, ao voltar ao jogo */
 });
 
 test("os comandos de origem: dois pedais no telemóvel, e no computador o carro acelera sozinho; quem já jogava muda com eles", async () => {

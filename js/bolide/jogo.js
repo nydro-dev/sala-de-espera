@@ -230,10 +230,10 @@ export async function abre(sitio, G) {
   const relogio = () => { if (!log) return "0:00.0"; const t = Math.max(0, C.t), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); };
 
   /* As imagens aparecem no ecrã a intervalos certos, mas a hora que o navegador dá a cada uma anda uns milésimos para trás e para a frente, e a pista parecia
-     andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença acerta-se aos poucos. */
+     andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença (falta) acerta-se aos poucos: nunca se perde nem se ganha tempo. */
   let per = 1 / 60, falta = 0;
   function compasso(cru) {
-    if (cru > .09) { falta = 0; return Math.min(cru, .1); } const n = Math.max(1, Math.round(cru / per)), d = cru / n - per; if (Math.abs(d) > per * .3) { per = cru; falta = 0; return cru; }
+    if (cru > .09) { falta = 0; return Math.min(cru, .1); } const n = Math.max(1, Math.round(cru / per)), d = cru / n - per; if (Math.abs(d) > per * .3) { const q = Math.max(cru * .5, cru + falta); falta += cru - q; per = cru; return q; } /* o ecrã mudou de ritmo */
     per += d * .06; falta += cru - n * per; const q = lim(falta * .08, -per * .1, per * .1); falta -= q; return n * per + q;
   }
 
@@ -302,6 +302,6 @@ export async function abre(sitio, G) {
       poeModo("fora"); if (sm) sm.fecha(); s.fecha(); R.remove(); raiz.classList.remove("bo-cheio", "bo-corre");
     },
     /* para os testes: o estado e um piloto automático que anda n passos de uma vez e fica ao volante */
-    _: { get C() { return C; }, get modo() { return modo; }, get som() { return sm; }, cx, M, refs, opc, s, P, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); cx.poe(C.v); if (aCorrer()) desenha(0, 0); } }
+    _: { get C() { return C; }, get modo() { return modo; }, get som() { return sm; }, cx, compasso, M, refs, opc, s, P, parte, menu, usa(o) { Object.assign(opc, o); poeOpc(); solta(); enquadra(); }, pede: () => comandos(C), avanca(n, arte) { auto = arte; for (let j = 0; j < n && aCorrer(); j++) umPasso(); cx.poe(C.v); if (aCorrer()) desenha(0, 0); } }
   };
 }

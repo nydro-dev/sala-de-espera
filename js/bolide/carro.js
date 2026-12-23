@@ -148,7 +148,7 @@ function volante(tinta) {
   return g.geo();
 }
 /* Um braço, da mão (origem) ao cotovelo (x = −1): estica-se entre os dois a cada quadro */
-const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : tinta.base, TECIDO, {}).geo();
+const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.1275, .0385], [-.1285, .0385], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : p[0] > -.128 ? tinta.clara : [15, 28, 70], TECIDO, {}).geo();
 
 /* ---------- O material ---------- */
 let letras = null;
