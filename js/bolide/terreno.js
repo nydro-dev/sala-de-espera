@@ -56,10 +56,17 @@ export function terreno(P) {
   }
   const pistaY = (i, d) => { const e = Math.abs(d) - P.meia[i]; return e <= 0 ? P.y[i] + cam[i] * d : berma(i, d > 0 ? 1 : 0, e); };
 
+  /* Onde pousa um pneu: o chão tal como está desenhado, que entre dois pontos da berma é uma faixa direita e não a curva exata do terreno. */
+  const FORA = [.4, 1.12, 1.34, 1.85, 3.7], RESTO = [.1, .24, .42, .62, .82, 1];
+  function chao(i, d) {
+    const e = Math.abs(d) - P.meia[i]; if (e <= 1.85) return pistaY(i, d); const lado = d > 0 ? 1 : 0, fim = chega(i, lado ? 1 : -1) - P.meia[i]; let a = 1.85, b = 3.7, j = 0;
+    while (e > b && j < RESTO.length) { a = b; b = mistura(3.7, fim, RESTO[j++]); } return mistura(berma(i, lado, a), berma(i, lado, b), Math.min(1, (e - a) / (b - a)));
+  }
+
   /* Anéis: de 4 em 4 m nas retas e de 2 em 2 nas curvas apertadas. */
   const aneis = []; for (let i = 0; i < n;) { aneis.push(i); const m = Math.max(Math.abs(P.k[i]), Math.abs(P.k[(i + 2) % n])); i += i % 2 || m > .011 || i + 2 > n ? 1 : 2; } aneis.push(n);
   const grupo = new T.Group(), mat = material(), atr = (g, nome, a, k, nz) => g.setAttribute(nome, new T.BufferAttribute(a, k, nz));
-  const CRUZ = [-1, -.72, -.4, -.12, .12, .4, .72, 1], FORA = [.4, 1.12, 1.34, 1.85, 3.7], RESTO = [.1, .24, .42, .62, .82, 1];
+  const CRUZ = [-1, -.72, -.4, -.12, .12, .4, .72, 1];
   const NV = CRUZ.length + 2 * (FORA.length + RESTO.length), lat = FORA.length + RESTO.length, m = aneis.length, pos = new Float32Array(m * NV * 3), est = new Float32Array(m * NV * 4), ext = new Float32Array(m * NV * 2);
   for (let a = 0; a < m; a++) {
     const s = aneis[a] * P.ds, i = aneis[a] % n;
@@ -116,7 +123,7 @@ export function terreno(P) {
   function fora(k) { const o = new Float32Array(k * 4); for (let i = 0; i < k; i++) o[i * 4] = 999; return o; }
   mat.uniforms.uMapa.value = mapaDoChao();
   const longeDe = (x, z) => { const i = Math.round((x - X0) / CEL), j = Math.round((z - Z0) / CEL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 1e9 : Math.sqrt(perto[j * NX + i]); }; /* metros até ao eixo da pista (até uns 80) */
-  return { grupo, mat, altura, berma, pistaY, aneis, verde, dentro, chega, perto: longeDe };
+  return { grupo, mat, altura, berma, pistaY, chao, aneis, verde, dentro, chega, perto: longeDe };
 }
 
 /* ---------- O mapa do chão, visto de cima: vermelho gravilha, verde asfalto, azul relva ---------- */
@@ -181,7 +188,7 @@ function material() {
           if (uGuia.w > 0.) { /* a linha de ajuda: verde a fundo, amarela a aliviar, vermelha a travar */
             float f = s - uGuia.x; if (f < -uLonga * .5) f += uLonga; float v = uGuia.y, al = faixa(abs(g), -1., .42, wd) * smoothstep(3., 12., f) * (1. - smoothstep(150., 230., f));
             if (al > 0.) { float q = (v * v - vM.x * vM.x) / (2. * max(f, 6.)); vec3 c = mix(vec3(.02, .62, .16), vec3(.95, .62, .02), smoothstep(5., 17., q)); c = mix(c, vec3(.95, .05, .02), smoothstep(19., 32., q));
-              float ch = fract((s - abs(g) * 1.7) / 4.4), cv = mix(faixa(ch, .12, .6, ws / 4.4 + wd * .4), .48, smoothstep(.35, .9, ws / 4.4)); cor = mix(cor, c, al * cv * uGuia.w); }
+              float ch = fract((s + abs(g) * 1.7) / 4.4), cv = mix(faixa(ch, .12, .6, ws / 4.4 + wd * .4), .48, smoothstep(.35, .9, ws / 4.4)); cor = mix(cor, c, al * cv * uGuia.w); }
           }
         }
         vec3 N = normalize(vN); float so = (1. - sombraGrande(u)) * (1. - sombraCarro(p)), dif = max(dot(N, uSol), 0.), amb = 1. - .55 * sombraCarro(p);

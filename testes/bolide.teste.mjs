@@ -100,11 +100,45 @@ test("deitado: dois dedos ao mesmo tempo, pausa e continuar, câmara, teclado e 
   const { p, c, erros } = await abre({ deitado: true, guardado: { bolide: { opc: { ajuda: "normal", rival: "<b>", volante: 3 }, melhor: "x", escala: -4 } } }); assert.equal(await p.locator(".bo").getAttribute("data-lado"), "largo");
   await p.getByRole("button", { name: "Arrancar" }).click(); assert.equal((await avanca(p, 560, 0)).modo, "corre"); assert.deepEqual(await p.evaluate(() => [J().C.piso, Math.abs(J().C.d + 3.6) < 1]), [0, true], "quem não toca em nada segue direito pela reta fora");
   const cdp = await c.newCDPSession(p), dedos = (type, l) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: l.map(([id, x, y]) => ({ id, x, y })) }), espera = f => p.waitForFunction(f, null, { timeout: 20000 });
-  await dedos("touchStart", [[1, 150, 290]]); await dedos("touchMove", [[1, 190, 290]]); await espera(() => J().C.vol > .3); await dedos("touchStart", [[1, 190, 290], [2, 750, 300]]); await espera(() => J().C.tr > .9 && J().C.vol > .3); await dedos("touchEnd", []); await espera(() => J().C.tr === 0 && Math.abs(J().C.vol) < .12);
+  const [vx, vy, tx, ty, ax, ay] = await p.evaluate(() => [".bo-leme", ".bo-pedal.trava", ".bo-pedal.acel"].flatMap(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
+  await dedos("touchStart", [[1, vx, vy]]); await dedos("touchMove", [[1, vx + 40, vy]]); await espera(() => J().C.vol > .3 && J().C.ac === 0); await dedos("touchStart", [[1, vx + 40, vy], [2, tx, ty]]); await espera(() => J().C.tr > .9 && J().C.vol > .3); await dedos("touchMove", [[1, vx + 40, vy], [2, ax, ay]]); await espera(() => J().C.ac > .9 && J().C.tr === 0 && J().C.vol > .3); await dedos("touchEnd", []); await espera(() => J().C.ac === 0 && J().C.tr === 0 && Math.abs(J().C.vol) < .12);
   await p.keyboard.press("Escape"); assert.equal(await p.evaluate(() => J().modo), "pausa"); const d = await p.evaluate(() => J().C.dist); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => J().C.dist), d, "em pausa nada anda");
   await p.getByRole("button", { name: "Continuar" }).click(); await espera(() => J().modo === "corre"); await p.keyboard.press("c"); assert.equal(await p.locator(".bo").getAttribute("data-camara"), "cabina"); await p.keyboard.down("ArrowLeft"); await espera(() => J().C.vol < -.2); await p.keyboard.up("ArrowLeft");
   await p.setViewportSize({ width: 375, height: 812 }); await p.locator('.bo[data-lado="alto"]').waitFor(); assert.ok(await p.evaluate(() => { const q = document.querySelector(".bo-tela"); return q.height > q.width && document.documentElement.scrollWidth <= innerWidth; }));
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); assert.deepEqual(erros, []); await c.close();
+});
+
+/* Um iPhone tem o entalhe e a barra do sistema a comer as margens (c: cima, d: direita, b: baixo, e: esquerda), e roda-se a meio da corrida. */
+const TELEMOVEIS = [[852, 393, 0, 59, 21, 59], [393, 852, 59, 0, 34, 0], [667, 375, 0, 0, 0, 0], [375, 553, 0, 0, 0, 0], [932, 430, 0, 59, 21, 59], [360, 640, 24, 0, 0, 0], [568, 320, 0, 0, 0, 0], [320, 568, 20, 0, 0, 0]];
+test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todos os telemóveis, de pé e deitado, dos dois lados e de todas as maneiras de virar", async () => {
+  const { p, c, erros } = await abre({}), cdp = await c.newCDPSession(p), toque = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 1, x, y }] });
+  await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, 0); const faltas = [], vistos = {};
+  for (const [width, height, top, right, bottom, left] of TELEMOVEIS) {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left } }); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+    for (const mao of ["esquerda", "direita"]) for (const volante of ["polegar", "botoes", "inclinar"]) for (const ajuda of ["manual", "normal", "facil"]) {
+      const l = await p.evaluate(o => { J().usa(o); return [...document.querySelectorAll(".bo-leme, .bo-setas b, .bo-pedal, .bo-vel, .bo-mapa, .bo-bts")].map(n => { const r = n.getBoundingClientRect(); return { nome: n.className.replace(/bo-pedal | on/g, ""), x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w); }, { mao, volante, ajuda });
+      const onde = [width + "x" + height, mao, volante, ajuda].join(" "), pontos = [], dedo = l.filter(r => /leme|^[ed]$|trava|acel/.test(r.nome));
+      for (const r of l) { if (r.x < left || r.y < top || r.x + r.w > width - right || r.y + r.h > height - bottom) faltas.push(onde + ": " + r.nome + " sai do ecrã"); for (const q of l) if (q !== r && r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h) faltas.push(onde + ": " + r.nome + " por cima de " + q.nome); }
+      /* a inclinar não há botões: metade do ecrã para cada pedal, ou o ecrã todo para o travão quando o carro acelera sozinho */
+      if (volante === "inclinar") { assert.deepEqual(dedo, [], onde + ": sem botões"); for (const y of [.3, .6, .95]) for (const x of [.04, .3, .48, .52, .7, .96]) pontos.push([ajuda === "manual" && x > .5 ? "acel" : "trava", width * x, height * y]); }
+      else for (const r of dedo) if (r.nome === "bo-leme") pontos.push(["e", r.x + 16, r.y + r.h / 2], ["d", r.x + r.w - 16, r.y + r.h / 2]); else { assert.ok(r.w >= 48 && r.h >= 48, onde + ": " + r.nome + " pequeno demais"); for (const [fx, fy] of [[.5, .5], [.03, .03], [.97, .97]]) pontos.push([r.nome, r.x + r.w * fx, r.y + r.h * fy]); }
+      /* são milhares de toques: vão todos de uma vez, na própria página, para aquilo que estiver debaixo do dedo */
+      const deu = await p.evaluate(l => l.map(([, x, y]) => { const n = document.elementFromPoint(x, y), vai = q => n.dispatchEvent(new PointerEvent(q, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true })); vai("pointerdown"); for (let k = 0; k < 20; k++) J().pede(); const m = { ...J().pede() }; vai("pointerup"); return m; }), pontos);
+      deu.forEach((m, k) => { const [nome, x, y] = pontos[k], fez = { e: m.vol < 0, d: m.vol > 0, trava: m.tr > .9 && m.ac < .1, acel: m.ac > .9 && m.tr < .1 }[nome]; vistos[nome] = (vistos[nome] || 0) + 1; if (!fez) faltas.push(onde + ": " + nome + " em " + Math.round(x) + "," + Math.round(y) + " deu " + JSON.stringify(m)); });
+    }
+  }
+  assert.deepEqual(faltas, []); assert.deepEqual(Object.keys(vistos).sort(), ["acel", "d", "e", "trava"]);
+  /* um dedo que escorrega de um pedal para o outro muda de pedal, e o polegar em cheio no volante não vira nada até escorregar */
+  const onde = await p.evaluate(() => { J().usa({ mao: "esquerda", volante: "polegar", ajuda: "manual" }); return [".trava", ".acel", ".bo-leme"].map(s => { const r = document.querySelector((s === ".bo-leme" ? "" : ".bo-pedal") + s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); }), agora = () => p.evaluate(() => ({ ...J().pede() }));
+  await toque("touchStart", ...onde[0]); assert.equal((await agora()).tr, 1); await toque("touchMove", ...onde[1]); const m = await agora(); assert.deepEqual([m.tr, m.ac], [0, 1]); await toque("touchEnd");
+  await toque("touchStart", onde[2][0] + 6, onde[2][1]); assert.ok(Math.abs((await agora()).vol) < .12); await toque("touchMove", onde[2][0] + 56, onde[2][1]); assert.ok((await agora()).vol > .4); await toque("touchEnd"); assert.deepEqual(erros, []);
+});
+
+test("os comandos de origem: dois pedais no telemóvel, e no computador o carro acelera sozinho; quem já jogava muda com eles", async () => {
+  const { p } = await abre({ guardado: { bolide: { vezes: 9, opc: { ajuda: "normal", mao: "esquerda", volante: "botoes", luz: "dia" } } } }); assert.deepEqual(await p.evaluate(() => { const { opc, M } = J(); return [opc.ajuda, opc.mao, opc.volante, opc.luz, M.vezes]; }), ["manual", "esquerda", "botoes", "dia", 0]);
+  await p.getByRole("button", { name: "Arrancar" }).click(); await p.getByText("Usa as setas para virar. Do outro lado tens o travão e o acelerador.").waitFor(); await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("button", { name: "Inclinar" }).click(); await p.getByText("a metade esquerda do ecrã trava e a direita acelera").waitFor();
+  const n = await abre({ guardado: { bolide: { pedais: 2, opc: { ajuda: "normal" } } } }); assert.equal(await n.p.evaluate(() => J().opc.ajuda), "normal", "depois de mudar, a escolha de cada um fica");
+  const pc = await abre({ largura: 1280 }); assert.deepEqual(await pc.p.evaluate(() => [J().opc.ajuda, J().opc.mao]), ["normal", "esquerda"]);
 });
 
 test("sair enquanto carrega não deixa nada para trás", async () => {
