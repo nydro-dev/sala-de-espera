@@ -32,15 +32,17 @@ export async function cena(tela, P, o = {}) {
   }
   /* ---------- Câmaras ---------- */
   const vis = { h: 0, y: 0, fov: 60, ok: false, tr: 0, px: 0, pz: 0, olha: 0 }, alvo = new T.Vector3();
+  /* A pista é dada de 2 em 2 m. Quem a segue com uma câmara lê sempre entre dois pontos: aos degraus, a imagem tremia nas subidas e nas travagens. */
+  const alturaEm = s => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n; return mist(P.y[a], P.y[(a + 1) % P.n], q - i); }, rumoEm = s => { const q = s / P.ds, i = Math.floor(q), a = ((i % P.n) + P.n) % P.n, b = (a + 1) % P.n; return Math.atan2(mist(P.tz[a], P.tz[b], q - i), mist(P.tx[a], P.tx[b], q - i)); };
   function deLonge(e, y, dt) {
-    const pe = larg / alt, alto = pe < 1, i = Math.round(e.s / P.ds) % P.n, f = (i + Math.round((10 + e.v * .28) / P.ds)) % P.n, foge = e.v > 3 ? (e.vz * Math.cos(e.h) - e.vx * Math.sin(e.h)) / e.v : 0; if (!vis.ok) { vis.h = e.h; vis.y = y; vis.olha = 0; vis.ok = true; vis.tr = 0; }
-    vis.h += volta(e.h + foge * .65 - vis.h) * chega(dt, 7.5); /* foge: quanto o carro escorrega para o lado; a câmara vai com ele, mas nunca lhe passa para a frente */ vis.y = mist(vis.y, y, chega(dt, 11)); vis.tr = mist(vis.tr, lim(-e.ax * .012, -.35, .75), chega(dt, 5)); const vai = lim(volta(Math.atan2(P.tz[f], P.tx[f]) - vis.h), -.7, .7); vis.olha = mist(vis.olha, vai * .22, chega(dt, 3.5));
+    const alto = larg < alt, foge = e.v > 3 ? (e.vz * Math.cos(e.h) - e.vx * Math.sin(e.h)) / e.v : 0; if (!vis.ok) { vis.h = e.h; vis.y = y; vis.olha = 0; vis.ok = true; vis.tr = 0; }
+    vis.h += volta(e.h + foge * .65 - vis.h) * chega(dt, 7.5); /* foge: quanto o carro escorrega para o lado; a câmara vai com ele, mas nunca lhe passa para a frente */ vis.y = mist(vis.y, y, chega(dt, 11)); vis.tr = mist(vis.tr, lim(-e.ax * .012, -.35, .75), chega(dt, 5)); const vai = lim(volta(rumoEm(e.s + 10 + e.v * .28) - vis.h), -.7, .7); vis.olha = mist(vis.olha, vai * .22, chega(dt, 3.5));
     const D = (alto ? 7.4 : 5.9) - vis.tr + e.v * .012, A = alto ? 2.95 : 1.95, a = vis.h + vis.olha * .35, cx = e.x - Math.cos(a) * D, cz = e.z - Math.sin(a) * D; cam.position.set(cx, vis.y + A, cz);
-    const L = 13, b = vis.h + vis.olha, yf = P.y[(i + Math.round(L / P.ds)) % P.n]; alvo.set(e.x + Math.cos(b) * L, mist(vis.y, yf, .75) + (alto ? .1 : .75), e.z + Math.sin(b) * L); cam.up.set(0, 1, 0); cam.lookAt(alvo); cam.rotateZ(lim(e.r * -.012, -.02, .02));
+    const L = 13, b = vis.h + vis.olha, yf = alturaEm(e.s + L); alvo.set(e.x + Math.cos(b) * L, mist(vis.y, yf, .75) + (alto ? .1 : .75), e.z + Math.sin(b) * L); cam.up.set(0, 1, 0); cam.lookAt(alvo);
     fov((alto ? 74 : 50) + 11 * Math.min(1, e.v * e.v / 7400), dt);
   }
   function daCabina(e, dt) {
-    const alto = larg < alt; if (!vis.ok) { vis.ok = true; vis.px = vis.pz = vis.olha = 0; } vis.px = mist(vis.px, lim(-e.ax * .0011, -.012, .05), chega(dt, 8)); vis.pz = mist(vis.pz, lim(-e.ay * .0009, -.035, .035), chega(dt, 6)); vis.olha = mist(vis.olha, lim(e.r * .2 + e.vol * .05, -.26, .26), chega(dt, 5));
+    const alto = larg < alt; if (!vis.ok) { vis.ok = true; vis.px = vis.pz = vis.olha = 0; } vis.px = mist(vis.px, lim(-e.ax * .0007, -.008, .03), chega(dt, 5)); vis.pz = mist(vis.pz, lim(-e.ay * .0009, -.035, .035), chega(dt, 6)); vis.olha = mist(vis.olha, lim(e.r * .2 + e.vol * .05, -.26, .26), chega(dt, 5));
     eu.g.updateMatrixWorld(true); const p = alvo.set(-.2 + vis.px, .815, vis.pz); p.applyMatrix4(eu.g.matrixWorld); cam.position.copy(p);
     const q = new T.Vector3(8, .815 - (alto ? .62 : .42) + vis.px * -4, 8 * Math.tan(vis.olha)).applyMatrix4(eu.g.matrixWorld); cam.up.set(0, 1, 0); cam.lookAt(q); cam.rotateZ(-eu.g.rotation.x * .6); fov((alto ? 80 : 54) + 5 * Math.min(1, e.v * e.v / 7400), dt);
   }

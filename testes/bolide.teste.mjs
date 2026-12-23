@@ -134,6 +134,22 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   await toque("touchStart", onde[2][0] + 6, onde[2][1]); assert.ok(Math.abs((await agora()).vol) < .12); await toque("touchMove", onde[2][0] + 56, onde[2][1]); assert.ok((await agora()).vol > .4); await toque("touchEnd"); assert.deepEqual(erros, []);
 });
 
+test("a imagem não treme: nas subidas, nas travagens e fora da pista, a câmara nunca dá saltos de uma imagem para a outra", async () => {
+  const { p, erros } = await abre({ deitado: true }), pior = await p.evaluate(() => {
+    const { s, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
+    for (const cam of ["longe", "cabina"]) for (const fora of [false, true]) {
+      const c = B.lancado(); let antes = null, muda = null, k = 0; const l = []; while (c.dist < (fora ? 540 : 2150)) B.passo(c, B.piloto(c, .92)); s.muda(cam); s.salta();
+      for (; k < 900; k++) { /* até ao muro, que é a única coisa que pode abanar a imagem */
+        B.passo(c, fora ? B.comando(0, .5, 0) : B.piloto(c, .92)); if (c.bate) break; s.desenha(c, 1 / 60, null, { rpm: .5, mud: 1, kmh: 0, nome: "", dif: null, difT: "", tempo: "" }, false); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]];
+        if (muda && k > 40) l.push(Math.hypot(d[0] - muda[0], d[1] - muda[1]) * 57.3 * innerHeight / s.cam.fov); antes = agora; muda = d;
+      }
+      l.sort((a, b) => a - b); o[cam + (fora ? " fora" : "")] = [l[Math.floor(l.length * .95)], l.at(-1)].map(x => +x.toFixed(2));
+    } return o;
+  });
+  /* em píxeis de ecrã por imagem, quase sempre e no pior momento */
+  for (const k in pior) assert.ok(pior[k][0] < .8 && pior[k][1] < 2.5, JSON.stringify(pior)); assert.deepEqual(erros, []);
+});
+
 test("os comandos de origem: dois pedais no telemóvel, e no computador o carro acelera sozinho; quem já jogava muda com eles", async () => {
   const { p } = await abre({ guardado: { bolide: { vezes: 9, opc: { ajuda: "normal", mao: "esquerda", volante: "botoes", luz: "dia" } } } }); assert.deepEqual(await p.evaluate(() => { const { opc, M } = J(); return [opc.ajuda, opc.mao, opc.volante, opc.luz, M.vezes]; }), ["manual", "esquerda", "botoes", "dia", 0]);
   await p.getByRole("button", { name: "Arrancar" }).click(); await p.getByText("Usa as setas para virar. Do outro lado tens o travão e o acelerador.").waitFor(); await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("button", { name: "Inclinar" }).click(); await p.getByText("a metade esquerda do ecrã trava e a direita acelera").waitFor();
