@@ -312,8 +312,6 @@
     }
   };
 
-  /* Logótipo azulejo (viewBox 100×100), para desenhar em canvas com Path2D. */
-  const LOGO = [["#1E4FA3","M22.0 0H78.0A22.0 22.0 0 0 1 100 22.0V78.0A22.0 22.0 0 0 1 78.0 100H22.0A22.0 22.0 0 0 1 0 78.0V22.0A22.0 22.0 0 0 1 22.0 0Z"],["#F5F7FB","M29.0 14H71.0A15.0 15.0 0 0 0 86 29.0V71.0A15.0 15.0 0 0 0 71.0 86H29.0A15.0 15.0 0 0 0 14 71.0V29.0A15.0 15.0 0 0 0 29.0 14Z"],["#1E4FA3","M41.5 38.5A8.5 8.5 0 1 0 58.5 38.5A8.5 8.5 0 1 0 41.5 38.5Z"],["#1E4FA3","M53.0 50.0A8.5 8.5 0 1 0 70.0 50.0A8.5 8.5 0 1 0 53.0 50.0Z"],["#1E4FA3","M41.5 61.5A8.5 8.5 0 1 0 58.5 61.5A8.5 8.5 0 1 0 41.5 61.5Z"],["#1E4FA3","M30.0 50.0A8.5 8.5 0 1 0 47.0 50.0A8.5 8.5 0 1 0 30.0 50.0Z"],["#E0A526","M43.5 50.0A6.5 6.5 0 1 0 56.5 50.0A6.5 6.5 0 1 0 43.5 50.0Z"],["#1E4FA3","M33.0 28.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z"],["#1E4FA3","M67.0 28.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z"],["#1E4FA3","M33.0 62.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z"],["#1E4FA3","M67.0 62.8l4.2 4.2 -4.2 4.2 -4.2 -4.2z"]];
   /* ---------- Partilhar: texto e imagem nas cores da casa ---------- */
   /* d: { title, sub, big, unit, lines: [texto], grid: [[0 | 1 | 2]], text } */
   async function shareImage(d) {
@@ -324,11 +322,9 @@
     const fit = (txt, w, size, max) => { x.font = F(w, size); while (size > 24 && x.measureText(txt).width > max) { size -= 4; x.font = F(w, size); } return size; };
     x.fillStyle = "#14213D"; x.fillRect(0, 0, W, H);
     x.fillStyle = "#E0A526"; x.fillRect(0, 0, W, 14);
-    /* Marca: logótipo azulejo */
+    /* Marca: a senha na parede de azulejo */
     const M = 80;
-    x.save(); x.translate(M, 64); x.scale(1.24, 1.24);
-    try { LOGO.forEach(([f, d]) => { x.fillStyle = f; x.fill(new Path2D(d)); }); } catch (e) {}
-    x.restore();
+    try { const i = new Image(); i.src = "icone-senha-512.png"; await i.decode(); x.save(); rr(M, 64, 124, 124, 28); x.clip(); x.drawImage(i, M, 64, 124, 124); x.restore(); } catch (e) {}
     x.textBaseline = "alphabetic"; x.fillStyle = "#EEF2F8"; x.font = F(900, 44); x.fillText("Sala de Espera", 222, 118);
     x.fillStyle = "#A9B4C8"; x.font = F(400, 28); x.fillText("Jogos curtos para os intervalos", 222, 160);
     /* Jogo e etiqueta */

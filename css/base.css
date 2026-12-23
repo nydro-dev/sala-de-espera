@@ -110,7 +110,10 @@ h1,h2,h3{margin:0;line-height:1.12}
 .mn-sala::after{content:"";position:absolute;inset:auto 0 0;height:13px;background:linear-gradient(#7a4422,#3a1c0d);box-shadow:0 -1px 0 #b47443;pointer-events:none}
 .menu-head{position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#F6F4EC;background:linear-gradient(rgba(5,10,28,.74),transparent);pointer-events:none;
   padding:calc(env(safe-area-inset-top,0px) + 12px) max(14px,env(safe-area-inset-right,0px),calc(50vw - 604px)) 40px max(18px,env(safe-area-inset-left,0px),calc(50vw - 604px))}
-.menu-head h1{font-size:1.55rem;font-weight:700;letter-spacing:-.015em}
+.menu-head h1{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:1.55rem;font-weight:700;letter-spacing:-.015em}
+.menu-head h1 img{flex:none;border-radius:8px}
+@media (max-width:374px){.menu-head h1{gap:8px;font-size:1.35rem}.menu-head h1 img{width:30px;height:30px}}
+@media (max-width:339px){.menu-head h1 img{display:none}}
 .head-actions{display:flex;gap:8px;pointer-events:auto}
 .menu-head .icon-btn{background:rgba(5,11,32,.62);color:#F6F4EC}
 .mn-parede{max-width:1240px;margin:0 auto;display:grid;gap:26px;padding:22px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 28px) max(16px,env(safe-area-inset-left,0px))}
@@ -613,7 +616,7 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 /* ---------- Mudámo-nos (endereço antigo) ---------- */
 .mv{min-height:calc(100dvh - 60px);display:grid;place-items:center}
 .mv-card{max-width:440px;width:100%;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:28px 22px;box-shadow:var(--shadow)}
-.mv-card .brand-mark{width:76px;height:76px;margin:0 auto 14px}
+.mv-card .brand-mark{width:76px;height:76px;border-radius:17px;margin:0 auto 14px}
 .mv-card h1{font-size:1.8rem;font-weight:700;margin-bottom:10px}
 .mv-card p{margin:0 0 12px;color:var(--muted)}
 .mv-card .mv-lead{color:var(--ink);font-size:1.05rem}
