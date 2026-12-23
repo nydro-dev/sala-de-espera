@@ -72,7 +72,7 @@
   /* ---------- Menu ----------
      Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
      para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
-  const ORDEM = ["sudoku", "sueca", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const ORDEM = ["sudoku", "sueca", "bisca", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
   const TEMPOS = [1, 5, 15];
   let tempo = 0;
   const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);
@@ -173,8 +173,12 @@
       if (!conv && am[1]) duelData = Sala.amigos.abrir(+am[1]);
       if (!duelData) { history.replaceState(null, "", location.pathname + location.search); fromMenu = false; if (conv) setTimeout(() => Sala.amigos.convite(am[1]), 0); else if (!am[1]) setTimeout(Sala.amigos.mostrar, 0); }
     }
+    /* Convite para uma mesa de cartas (js/mesas.js): #/mesa/<código>. Sentado, a mesa abre em #/sueca/m<número>. */
+    const me = /^#\/mesa\/(.+)$/.exec(location.hash);
+    if (me) { history.replaceState(null, "", location.pathname + location.search); fromMenu = false; setTimeout(() => Sala.mesas.convite(me[1]), 0); }
     const mm = duelData ? [null, duelData.g] : location.hash.match(/^#\/(\w+)(?:\/(\w+))?/) || [];
     const id = mm[1], g = id && gameById(id);
+    const mesa = /^m(\d+)$/.exec(mm[2] || "");
     const isDaily = mm[2] === "dia" && g && g.daily;
     if (active) { active.unmount(); active = null; }
     const body = { stats: $("g-stats"), board: $("g-board"), controls: $("g-controls") };
@@ -195,8 +199,8 @@
       $("v-game").dataset.g = g.id; /* cada jogo tem o seu material (css) */
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       if (duelData) Sala.duel.meio.troca(g.id, duelData.bid);
-      active = g; g.mount(body, { daily: !!isDaily, duel: duelData });
-      if (!store.get("seenHelp:" + g.id, false)) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
+      active = g; g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 });
+      if (!store.get("seenHelp:" + g.id, false) && !mesa) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
       drawMenu();

@@ -23,6 +23,7 @@
   const nomeDe = id => { const a = amigo(id); return a ? a.alcunha : "Amigo"; };
   const minhaVez = s => s.duelos.filter(x => x.r == null && !x.eu && !fila().some(f => f.id === x.id) && valido(x));
   const novos = s => s.duelos.filter(x => x.r != null && !x.visto);
+  const mesas = () => ((OL.ligado() && S()) || {}).mesas || [], chamado = s => (s.mesas || []).filter(x => !x.sentado);
   /* Um tabuleiro que esta versão da app não sabe abrir não aparece. */
   const valido = x => { const g = gameById(x.jogo); return !!(g && MODOS[x.jogo] && (!g.duelOk || g.duelOk({ d: x.modo, b: x.tab }))); };
   /* Ao sair ou mudar de conta. Ao entrar noutra, o convite que estava à espera fica. */
@@ -32,7 +33,7 @@
   function guarda(d, calado) {
     if (!d || !Array.isArray(d.amigos) || !Array.isArray(d.duelos) || !Array.isArray(d.pedidos) || !Array.isArray(d.enviados)) return false;
     const antes = S(); ultimo = Date.now();
-    store.set("amigos", { de: eu(), eu: d.eu, dia: d.dia, amigos: d.amigos, pedidos: d.pedidos, enviados: d.enviados, duelos: d.duelos });
+    store.set("amigos", { de: eu(), eu: d.eu, dia: d.dia, amigos: d.amigos, pedidos: d.pedidos, enviados: d.enviados, duelos: d.duelos, mesas: d.mesas || [] });
     if (antes && !calado) anuncia(antes);
     menu(); if (janela && janela.isConnected) desenha();
     return true;
@@ -42,7 +43,9 @@
     if (janela && janela.isConnected) return;
     const s = S(), velho = new Map(antes.duelos.map(x => [x.id, x]));
     const fim = novos(s).find(x => velho.has(x.id) && velho.get(x.id).r == null), des = minhaVez(s).find(x => !x.meu && !velho.has(x.id));
-    if (fim) toast(nomeDe(fim.amigo) + " já jogou o duelo de " + gameById(fim.jogo).name + ". Vê quem ganhou em Amigos.", 4500);
+    const mesa = chamado(s).find(x => !(antes.mesas || []).some(y => y.id === x.id));
+    if (mesa) { sound.sino(); toast(mesa.de + " chama-te para a " + gameById(mesa.jogo).name + ". Vê em Amigos.", 5000); }
+    else if (fim) toast(nomeDe(fim.amigo) + " já jogou o duelo de " + gameById(fim.jogo).name + ". Vê quem ganhou em Amigos.", 4500);
     else if (des) toast(nomeDe(des.amigo) + " desafiou-te: " + gameById(des.jogo).name + ".", 4500);
     else if (s.pedidos.some(p => !antes.pedidos.some(q => q.id === p.id))) toast("Tens um pedido de amizade novo.", 4000);
   }
@@ -91,8 +94,8 @@
   const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
   function menu() {
     const b = $("m-amigos"); if (!b) return;
-    const s = OL.ligado() ? S() : null, vez = s ? minhaVez(s).length : 0, ped = s ? s.pedidos.length : 0, nov = s ? novos(s).length : 0, n = vez + ped + nov;
-    const t = vez ? plural(vez, "duelo à tua espera", "duelos à tua espera") : ped ? plural(ped, "pedido de amizade", "pedidos de amizade") : nov ? plural(nov, "resultado novo", "resultados novos") : s && s.amigos.length ? "Desafia quem quiseres" : "Junta-os e desafia-os";
+    const s = OL.ligado() ? S() : null, vez = s ? minhaVez(s).length : 0, ped = s ? s.pedidos.length : 0, nov = s ? novos(s).length : 0, cha = s ? chamado(s).length : 0, sen = s ? (s.mesas || []).filter(x => x.sentado).length : 0, n = vez + ped + nov + cha;
+    const t = cha ? "Chamam-te para a mesa" : vez ? plural(vez, "duelo à tua espera", "duelos à tua espera") : ped ? plural(ped, "pedido de amizade", "pedidos de amizade") : nov ? plural(nov, "resultado novo", "resultados novos") : sen ? "Tens a mesa posta" : s && s.amigos.length ? "Desafia quem quiseres" : "Junta-os e desafia-os";
     b.querySelector("small").textContent = t;
     const c = b.querySelector(".am-n"); c.hidden = !n; c.textContent = n > 9 ? "9+" : n;
   }
@@ -159,6 +162,7 @@
     if (!s) { box.innerHTML = '<p class="empty">' + (erro ? "Sem resposta do servidor. Confirma a ligação e abre outra vez." : "A carregar…") + "</p>"; return; }
     if (erro) box.appendChild(el("p", { class: "hint am-off" }, "Sem ligação: isto é o que se sabia da última vez. Os duelos jogam-se na mesma e o resultado segue depois."));
 
+    lista(box, "Cartas com amigos", Sala.mesas.linhas(s.mesas || [], linha, botao, fecho));
     lista(box, "Pedidos de amizade", s.pedidos.map(p => linha(azulejo(p.id), p.alcunha, "Quer juntar-se aos teus amigos",
       fecho(b => faz(b, "amigos", { acao: "recusar", id: p.id }), "Recusar o pedido de " + p.alcunha),
       botao("Aceitar", b => faz(b, "amigos", { acao: "aceitar", id: p.id }, () => { sound.azulejo(); toast(p.alcunha + " já está nos teus amigos."); }), "primary p", "Aceitar o pedido de " + p.alcunha))));
@@ -173,6 +177,7 @@
       const li = linha(azulejo(a.id), a.alcunha, esc(placar(a)) + dia4(h ? a.hoje : {}), botao("Desafiar", () => desafiar(a.id), "p", "Desafiar " + a.alcunha));
       const t = li.querySelector(".am-txt"), b = el("button", { type: "button", class: "am-txt", "aria-label": a.alcunha + ", " + placar(a) + ". Ver mais" }, t.innerHTML); b.onclick = () => perfil(a.id); t.replaceWith(b); return li;
     }));
+    box.appendChild(botao("Jogar à Sueca ou à Bisca", () => Sala.mesas.nova(), "block am-cartas"));
     if (!s.amigos.length) box.appendChild(el("div", { class: "am-vazio" }, [7, 12, 3].map(n => azulejo(n, "g")).join("") + "<p>Ainda não tens amigos aqui.<br>Manda um convite: quem o aceitar entra logo na tua lista.</p>"));
 
     /* Juntar */
@@ -182,6 +187,7 @@
     const l = el("div", { class: "am-campo" }); l.append(inp, env); f.append(l, m);
     f.onsubmit = async e => {
       e.preventDefault(); const v = inp.value.trim(); if (!v || env.disabled) { inp.focus(); return; }
+      const mesa = Sala.mesas.codigoEm(v); if (mesa) return void Sala.mesas.convite(mesa);
       env.disabled = true; m.className = "msg"; m.textContent = "A procurar…";
       const cod = codigoEm(v), r = await pede("amigos", cod ? { acao: "convite", codigo: cod } : { acao: "pedir", alcunha: v });
       const M = $("am-msg"); if (!M) return; /* a janela pode ter sido redesenhada com o estado novo */
@@ -270,17 +276,21 @@
     const acao = f => () => { f(); return false; };
     modal.open({ title: "Desafiar " + a.alcunha, body: box, className: "am-m", onClose: voltar, actions: [{ label: "Só enviar", close: false, onClick: acao(manda(false)) }, { label: "Enviar e jogar", primary: true, close: false, onClick: acao(manda(true)) }] });
   }
+  /* Lista de amigos para marcar, no máximo dez; os escolhidos ficam em "quem" (um Set de números de conta). */
+  function escolha(u, l0, quem) {
+    l0.slice().sort((a, b) => (b.v + b.d + b.e) - (a.v + a.d + a.e)).forEach(a => {
+      const li = el("li"), l = el("label", { class: "am-esc" }, '<span class="am-ico">' + azulejo(a.id) + '</span><span class="am-txt"><b>' + esc(a.alcunha) + "</b><small>" + esc(placar(a)) + '</small></span><input type="checkbox">'), i = l.querySelector("input");
+      i.onchange = () => { if (i.checked && quem.size >= MAX_ESCOLHA) { i.checked = false; toast("No máximo, " + MAX_ESCOLHA + " de cada vez."); return; } i.checked ? quem.add(a.id) : quem.delete(a.id); };
+      li.appendChild(l); u.appendChild(li);
+    });
+  }
   /* "Desafiar" no fim de um jogo: o tabuleiro já está jogado. Devolve false se tem de ser por link. */
   function escolher(jogo, x, porLink) {
     const s = OL.ligado() ? S() : null;
     if (!s || !s.amigos.length || !MODOS[jogo] || !MODOS[jogo].includes(x.d) || !(jogo === "palavras" || /^[0-9a-z]{4}(\.\d+)?$/.test(x.b))) return false;
     const n = v => Math.max(0, Math.round(v || 0)), res = { s: n(x.s), t: n(x.t), p: n(x.p), w: x.w ? 1 : 0 }, quem = new Set();
     const box = el("div", { class: "am" }, "<p>" + esc(gameById(jogo).name) + " · fizeste " + fmtNum(res.s) + " pts. Quem é que consegue melhor?</p>"), u = el("ul", { class: "am-l" });
-    s.amigos.slice().sort((a, b) => (b.v + b.d + b.e) - (a.v + a.d + a.e)).forEach(a => {
-      const li = el("li"), l = el("label", { class: "am-esc" }, '<span class="am-ico">' + azulejo(a.id) + '</span><span class="am-txt"><b>' + esc(a.alcunha) + "</b><small>" + esc(placar(a)) + '</small></span><input type="checkbox">'), i = l.querySelector("input");
-      i.onchange = () => { if (i.checked && quem.size >= MAX_ESCOLHA) { i.checked = false; toast("No máximo, " + MAX_ESCOLHA + " de cada vez."); return; } i.checked ? quem.add(a.id) : quem.delete(a.id); };
-      li.appendChild(l); u.appendChild(li);
-    });
+    escolha(u, s.amigos, quem);
     box.appendChild(u);
     let a1 = false;
     modal.open({ title: "Desafiar", body: box, className: "am-m", actions: [{ label: "Outra pessoa, por link", close: false, onClick: porLink }, { label: "Enviar", primary: true, close: false, onClick: () => {
@@ -392,10 +402,11 @@
   let querAmigos = false;
   function entrou() {
     const p = store.get("amigos:convite", null), q = querAmigos; querAmigos = false; store.del("amigos:convite");
+    if (Sala.mesas.entrou()) return void atualiza(true);
     if (p && Date.now() - p.em < 864e5) return void aceita(p.c);
     if (q) mostrar(); else atualiza(true);
   }
 
-  Sala.amigos = { mostrar, menu, atualiza, abrir, fim, escolher, convite, entrou, limpar };
+  Sala.amigos = { mostrar, menu, atualiza, abrir, fim, escolher, convite, entrou, limpar, mesas, azulejo, escolha, lista: () => (S() || {}).amigos || [] };
   setTimeout(() => atualiza(), 1200);
 })();
