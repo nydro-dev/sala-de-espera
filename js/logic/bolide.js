@@ -1,4 +1,4 @@
-/* Sala de Espera — Bólide, a parte sem ecrã: o circuito, o carro, os pilotos da casa e a repetição de uma volta.
+/* Sala de Espera — Bólide, a parte sem ecrã: os circuitos, o carro, os pilotos da casa e a repetição de uma volta.
    O servidor corre este mesmo ficheiro para confirmar os tempos do ranking. Por isso nada aqui usa o relógio, Math.random
    nem Math.sin e companhia (cada motor arredonda-os à sua maneira): só somas, produtos, divisões e raízes, que dão os
    mesmos bits em todo o lado. O mesmo comando, passo a passo, dá sempre a mesma volta, ao milésimo.
@@ -25,13 +25,14 @@
     r = b + t * r; if (troca) r = PI / 2 - r; if (x < 0) r = PI - r; return y < 0 ? -r : r;
   }
 
-  /* ---------- O circuito ----------
-     js/data/circuito.js traz os pontos de controlo (de 10 em 10 m) de uma curva suave fechada; aqui passam a amostras de 2 em 2 m. */
+  /* ---------- Os circuitos ----------
+     Cada js/data/circuito-*.js traz os pontos de controlo (de 10 em 10 m) de uma curva suave fechada; aqui passam a amostras de 2 em 2 m.
+     Corre-se num de cada vez: usa(id) escolhe-o e devolve-o, e tudo o resto conta com ele. */
   const solta = a => { const o = new Float64Array(a.length); let t = 0; for (let i = 0; i < a.length; i++) { t += a[i]; o[i] = t / 100; } return o; }; /* diferenças em centímetros → metros */
-  let P = null;
-  function pista() {
-    if (P) return P;
-    const D = raiz.SALA_CIRCUITO, M = D.x.length, L = D.comp, H = L / M, n = Math.round(L / 2), ds = L / n;
+  const PISTAS = {}; let P = null;
+  const usa = id => P = PISTAS[id] || (PISTAS[id] = faz(id, raiz.SALA_CIRCUITOS[id])), pista = () => P || usa(Object.keys(raiz.SALA_CIRCUITOS)[0]);
+  function faz(id, D) {
+    const M = D.x.length, L = D.comp, H = L / M, n = Math.round(L / 2), ds = L / n;
     const X = solta(D.x), Y = solta(D.y), Z = solta(D.z), novo = () => new Float64Array(n);
     const x = novo(), y = novo(), z = novo(), tx = novo(), tz = novo(), k = novo(), sobe = novo(), lomba = novo(), meia = novo(), esq = novo(), dir = novo();
     for (let i = 0; i < n; i++) {
@@ -50,8 +51,7 @@
       txt.split(",").forEach((q, j) => { ant = q || ant; let f = 0; ant.replace(/([rab])(\d*)/g, (_, c, m) => { const ate = m ? f + +m : FX; while (f < ate && f < FX) o[j * FX + f++] = c === "b" ? 3 : c === "a" ? 4 : 2; }); });
       return o;
     });
-    P = { n, ds, L, M, H, FX, x, y, z, tx, tz, k, sobe, lomba, meia, esq, dir, chao, CORRETOR, grelha: D.grelha, curvas: D.curvas.map(c => ({ n: c[0], a: c[1], b: c[2], lado: c[3] })) };
-    return P;
+    return { id, D, nome: D.nome, n, ds, L, M, H, FX, x, y, z, tx, tz, k, sobe, lomba, meia, esq, dir, chao, CORRETOR, grelha: D.grelha[0], polo: D.grelha[1], partida: D.partida, giro: D.giro, curvas: D.curvas.map(c => ({ n: c[0], a: c[1], b: c[2], lado: c[3] })), pilotos: PILOTOS.map((p, j) => Object.assign({ arte: TEMPOS[id][j][0], ms: TEMPOS[id][j][1] }, p)) };
   }
   /* O que está a d metros do eixo na amostra i: 0 pista, 1 corretor, 2 relva, 3 gravilha, 4 asfalto pintado. */
   function solo(P, i, d) {
@@ -123,7 +123,7 @@
      cruza cada amostra da pista. A velocidade sai das mesmas contas do carro. */
   function ideal() {
     const P = pista(); if (P.vi) return P;
-    const D = raiz.SALA_CIRCUITO, n = P.n, M = P.M, X = solta(D.lx), Z = solta(D.lz), li = P.linha = new Float64Array(n); let i = 0, da = 0, sa = -1e9;
+    const n = P.n, M = P.M, X = solta(P.D.lx), Z = solta(P.D.lz), li = P.linha = new Float64Array(n); let i = 0, da = 0, sa = -1e9;
     for (let g = -12; g < n + 12; g++) {
       const t = ((g + n) % n) * M / n, j = Math.floor(t), u = t - j, v = 1 - u, a = (j + M - 1) % M, b = j % M, c = (j + 1) % M, e = (j + 2) % M, p0 = v * v * v / 6, p1 = (3 * u * u * u - 6 * u * u + 4) / 6, p2 = (-3 * u * u * u + 3 * u * u + 3 * u + 1) / 6, p3 = u * u * u / 6;
       const x = X[a] * p0 + X[b] * p1 + X[c] * p2 + X[e] * p3, z = Z[a] * p0 + Z[b] * p1 + Z[c] * p2 + Z[e] * p3;
@@ -149,9 +149,12 @@
   }
 
   /* ---------- Pilotos da casa: guiam o mesmo carro pela trajetória ideal, cada um com o seu à-vontade (arte) ----------
-     ms é o tempo que cada um faz com esta física; se ela mudar, testes/bolide.teste.mjs avisa.
+     TEMPOS traz, para cada circuito e pela mesma ordem, a arte de cada um e o tempo que faz com esta física (ms); se ela mudar, testes/bolide.teste.mjs avisa.
      Com "lado", em vez da trajetória ideal segue a pista a essa distância do meio. */
-  const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", arte: .763055, ms: 95150, medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", arte: .85021, ms: 85782, medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", arte: .930445, ms: 78750, medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", arte: .959432, ms: 76466, medalha: "Azulejo" }];
+  const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", medalha: "Azulejo" }];
+  const TEMPOS = {
+    barlavento: [[.763055, 95150], [.85021, 85782], [.930445, 78750], [.959432, 76466]]
+  };
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
   const frente = c => (c.i + Math.round((5 + c.v * .2) / pista().ds)) % pista().n; /* o ponto da pista para onde se olha */
   function piloto(c, arte, lado) {
@@ -205,9 +208,8 @@
   }
 
   /* A entrada lançada: o piloto automático traz o carro da última curva até perto da meta, sempre da mesma maneira. */
-  const LANCA = -470;
-  function lancado() { const P = ideal(), i = Math.round((P.L + LANCA) / P.ds), c = novo(LANCA, P.linha[i], P.vi[i] * .93); return c; }
+  function lancado() { const P = ideal(), s = P.partida[0], i = Math.round((P.L + s) / P.ds); return novo(s, P.linha[i], P.vi[i] * .93); }
 
-  LG.bolide = { DT, HZ, PI, pista, ideal, perfil, solo, novo, lancado, passo, frente, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO };
+  LG.bolide = { DT, HZ, PI, usa, pista, ideal, perfil, solo, novo, lancado, passo, frente, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.bolide;
 })(typeof globalThis !== "undefined" ? globalThis : this);

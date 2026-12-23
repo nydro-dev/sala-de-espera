@@ -4,7 +4,7 @@ import { test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { arranca, pagina } from "./ajuda.mjs";
-import "../js/data/circuito.js";
+import "../js/data/circuito-barlavento.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
@@ -21,12 +21,12 @@ function volta(arte) {
 
 test("os pilotos da casa fazem os tempos anunciados, sem sair da pista, e a repetição dá o mesmo ao milésimo", () => {
   let antes = 1e9;
-  for (const p of B.PILOTOS) {
+  for (const p of B.usa("barlavento").pilotos) {
     const v = volta(p.arte), r = B.repetir(JSON.parse(JSON.stringify(v))); /* como se viesse guardada ou pela rede */
     assert.equal(v.ms, p.ms, p.nome); assert.equal(r.ms, p.ms); assert.ok(v.piso.every(q => q < 2), p.nome + " saiu da pista"); assert.ok(p.ms < antes); antes = p.ms;
     assert.ok(r.parciais.length === 2 && r.parciais[0] < r.parciais[1] && r.parciais[1] < r.ms);
   }
-  assert.ok(volta(1).ms < B.PILOTOS.at(-1).ms, "o mais rápido da casa pode ser batido");
+  assert.ok(volta(1).ms < B.pista().pilotos.at(-1).ms, "o mais rápido da casa pode ser batido");
 });
 
 test("a física só usa contas que dão os mesmos bits em todos os motores", () => {
@@ -120,8 +120,8 @@ const cores = p => p.evaluate(() => {
   x.drawImage(document.querySelector(".bo-tela"), 0, 0, 30, 60); const d = x.getImageData(0, 0, 30, 60).data; for (let i = 0; i < d.length; i += 4) v.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return v.size;
 });
 
-/* Onde está a câmara de longe, a contar do carro: metros para trás e para o lado. Vale para qualquer curva e qualquer volta. */
-const camara = p => p.evaluate(() => { const { s, C } = J(), co = Math.cos(C.h), si = Math.sin(C.h); s.salta(); s.desenha(C, .6, [], null); const x = C.x - s.cam.position.x, z = C.z - s.cam.position.z; return [x * co + z * si, z * co - x * si]; });
+/* Onde está a câmara, a contar do carro: metros para trás, para o lado e para cima. Vale para qualquer curva e qualquer volta. */
+const camara = p => p.evaluate(() => { const { s, C } = J(), co = Math.cos(C.h), si = Math.sin(C.h); s.salta(); s.desenha(C, .6, [], null); const x = C.x - s.cam.position.x, z = C.z - s.cam.position.z; return [x * co + z * si, z * co - x * si, s.cam.position.y - s.eu.g.position.y]; });
 
 test("de pé: menu, partida, uma volta guardada, medalha, ranking, estatísticas e saída limpa", async () => {
   const { p, c, erros } = await abre({}); assert.equal(await p.locator(".bo").getAttribute("data-lado"), "alto");
@@ -144,7 +144,7 @@ test("deitado: dois dedos ao mesmo tempo, pausa e continuar, câmara, teclado e 
   const [vx, vy, tx, ty, ax, ay] = await p.evaluate(() => [".bo-leme", ".bo-pedal.trava", ".bo-pedal.acel"].flatMap(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
   await dedos("touchStart", [[1, vx, vy]]); await dedos("touchMove", [[1, vx + 40, vy]]); await espera(() => J().C.vol > .3 && J().C.ac === 0); await dedos("touchStart", [[1, vx + 40, vy], [2, tx, ty]]); await espera(() => J().C.tr > .9 && J().C.vol > .3); await dedos("touchMove", [[1, vx + 40, vy], [2, ax, ay]]); await espera(() => J().C.ac > .9 && J().C.tr === 0 && J().C.vol > .3); await dedos("touchEnd", []); await espera(() => J().C.ac === 0 && J().C.tr === 0 && Math.abs(J().C.vol) < .12);
   await p.keyboard.press("Escape"); assert.equal(await p.evaluate(() => J().modo), "pausa"); const d = await p.evaluate(() => J().C.dist); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => J().C.dist), d, "em pausa nada anda");
-  await p.getByRole("button", { name: "Continuar" }).click(); await espera(() => J().modo === "corre"); await p.keyboard.press("c"); assert.equal(await p.locator(".bo").getAttribute("data-camara"), "cabina"); await p.keyboard.down("ArrowLeft"); await espera(() => J().C.vol < -.2); await p.keyboard.up("ArrowLeft");
+  await p.getByRole("button", { name: "Continuar" }).click(); await espera(() => J().modo === "corre"); for (const q of ["halo", "cabina", "longe", "halo"]) { await p.keyboard.press("c"); assert.equal(await p.locator(".bo").getAttribute("data-camara"), q); assert.equal(await p.locator(".bo-vel").isVisible(), q !== "cabina", "na cabina a velocidade está no volante, " + q); } { const [atras, lado, cima] = await camara(p); assert.ok(Math.abs(atras + .5) < .08 && Math.abs(lado) < .05 && Math.abs(cima - .985) < .06, "a câmara do halo vai presa por cima dele: " + [atras, lado, cima]); } await p.keyboard.down("ArrowLeft"); await espera(() => J().C.vol < -.2); await p.keyboard.up("ArrowLeft");
   await p.setViewportSize({ width: 375, height: 812 }); await p.locator('.bo[data-lado="alto"]').waitFor(); assert.ok(await p.evaluate(() => { const q = document.querySelector(".bo-tela"); return q.height > q.width && document.documentElement.scrollWidth <= innerWidth; }));
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); assert.deepEqual(erros, []); await c.close();
 });
@@ -183,7 +183,7 @@ test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pi
     await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
     Object.assign(pior, await p.evaluate(() => {
       const { s, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
-      for (const cam of ["longe", "cabina"]) for (const fora of [false, true]) {
+      for (const cam of ["longe", "halo", "cabina"]) for (const fora of [false, true]) {
         const c = B.lancado(), l = []; let antes = null, muda = null, k = 0; while (fora && c.dist < 540) B.passo(c, B.piloto(c, .92)); s.muda(cam); s.salta();
         for (; k < (fora ? 900 : 5600) && c.dist < 4600; k++) { /* fora da pista, até ao muro, que é a única coisa que pode abanar a imagem */
           B.passo(c, fora ? B.comando(0, .5, 0) : B.piloto(c, .92)); if (c.bate) break; s.desenha(c, 1 / 60, null, null, false); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]];
@@ -196,7 +196,7 @@ test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pi
   }
   for (const k in pior) { const [l95, l1, a95, a1] = pior[k], f = / fora/.test(k) ? 2 : 1; assert.ok(l95 < .6 * f && l1 < 1.6 * f && a95 < .15 * f && a1 < .4 * f, k + ": " + JSON.stringify(pior)); }
   /* a hora que o navegador dá a cada imagem vem aos soluços: o jogo alisa-a, sem perder nem ganhar tempo, e uma imagem atrasada pelo meio não o baralha */
-  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = k === 30 ? .031 : k === 31 ? .0025 : 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
+  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); compasso(.1); for (let k = 0; k < 200; k++) compasso(1 / 60); compasso(.1); /* parte sempre do mesmo sítio, seja qual for o ritmo a que a página vinha */ let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = k === 30 ? .031 : k === 31 ? .0025 : 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
   assert.ok(depois < antes / 6 && falta < .004, [antes, depois, falta].join(" ")); assert.deepEqual(erros, []);
 });
 

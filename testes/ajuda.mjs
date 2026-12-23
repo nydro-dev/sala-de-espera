@@ -9,6 +9,16 @@ export async function arranca() {
   const b = await chromium.launch(process.env.CHROME ? { channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] } : { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   return { url, b, rede, fim: async () => { await b.close(); fechar(); } };
 }
+/* Quando uma espera não chega ao fim, o erro passa a dizer como estava a página: sem isto, uma falha que só acontece às vezes não se consegue explicar. */
+function conta(p, erros) {
+  const espera = p.waitForFunction.bind(p), perdidos = []; p.on("requestfailed", r => perdidos.push(r.url() + " " + (r.failure() || {}).errorText));
+  p.waitForFunction = async (...a) => {
+    try { return await espera(...a); } catch (e) {
+      const como = await Promise.race([p.evaluate(() => { const t = performance.now(); return new Promise(r => setTimeout(() => r({ endereco: location.hash, pagina: document.readyState, app: !!(window.Sala && Sala.go), jogo: !document.getElementById("v-game").hidden, janela: document.getElementById("modal").open, texto: document.getElementById("v-game").innerText.slice(0, 300), "100 ms demoram": Math.round(performance.now() - t) }), 100)); }), new Promise(r => setTimeout(r, 3000, "não responde"))]).catch(String);
+      e.message += "\nA página: " + JSON.stringify({ como, erros, perdidos }); throw e;
+    }
+  };
+}
 /* Página nova, com relógio certo, definições dadas, a lista de erros de JavaScript e a dos ficheiros pedidos. */
 export async function pagina(b, url, o = {}) {
   const larga = o.largura || 375;
@@ -16,6 +26,7 @@ export async function pagina(b, url, o = {}) {
   const p = await c.newPage(), erros = [], pedidos = [];
   p.on("pageerror", e => erros.push(e.message)); p.on("request", r => pedidos.push(r.url()));
   p.on("console", m => { if (m.type() === "error") erros.push(m.text()); });
+  conta(p, erros);
   if (o.api) await p.route("**/api/**", o.api); /* servidor a fingir, desde o primeiro pedido */
   if (o.antes) await o.antes(p);
   await p.clock.install({ time: new Date((o.hora || HOJE + "T10:30:00") + "Z") });

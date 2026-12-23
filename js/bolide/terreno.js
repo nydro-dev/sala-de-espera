@@ -1,7 +1,6 @@
-/* Bólide — o chão: a pista, os corretores, as bermas, a gravilha e os montes à volta, a partir dos dados do circuito.
+/* Bólide — o chão: a pista, os corretores, as bermas, a gravilha e os montes à volta, a partir dos dados do circuito e do cenário dele (V).
    Tudo o que é chão usa um só material: a pista sabe onde está (d ao lado do eixo, s desde a meta) e pinta as suas linhas. */
 import * as T from "../vendor/three.js";
-import MAPA from "../data/circuito-mapa.js";
 import { U, LUZ, SOMBRA } from "./luz.js";
 
 const suave = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -9,11 +8,8 @@ const mistura = (a, b, t) => a + (b - a) * t;
 export const solta = (g, i = 0) => { const o = []; let x = 0, z = 0; for (; i < g.length; i += 2) { x += g[i]; z += g[i + 1]; o.push([x / 2, z / 2]); } return o; }; /* meios metros, diferenças → pontos */
 const bytes = t => { const b = atob(t), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; };
 
-/* O retângulo do mapa do chão: o que está dentro tem gravilha, asfalto e relva pintados de cima. */
-export const QUADRO = { x: -262, z: -722, w: 852, h: 1364 };
-
-export function terreno(P) {
-  const n = P.n, D = MAPA, CEL = 12, X0 = D.x0, Z0 = D.z0, NX = (D.nx - 1) * 2 + 1, NZ = (D.nz - 1) * 2 + 1, alt = bytes(D.alt);
+export function terreno(P, V) {
+  const n = P.n, D = V.mapa, CEL = 12, X0 = D.x0, Z0 = D.z0, NX = (D.nx - 1) * 2 + 1, NZ = (D.nz - 1) * 2 + 1, alt = bytes(D.alt);
   /* ---------- Alturas: a grelha do modelo do terreno, afinada para metade e encostada à pista ---------- */
   const G = new Float32Array(NX * NZ), base = (i, j) => D.min + alt[Math.min(D.nz - 1, Math.max(0, j)) * D.nx + Math.min(D.nx - 1, Math.max(0, i))] * D.esc;
   const cub = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
@@ -36,7 +32,7 @@ export function terreno(P) {
   const altura = (x, z) => { const u = Math.min(NX - 1.001, Math.max(0, (x - X0) / CEL)), v = Math.min(NZ - 1.001, Math.max(0, (z - Z0) / CEL)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * NX + i; return (G[q] * (1 - a) + G[q + 1] * a) * (1 - b) + (G[q + NX] * (1 - a) + G[q + NX + 1] * a) * b; };
 
   /* ---------- A pista: inclinação de lado e corretores ---------- */
-  const cam = new Float32Array(n), foge = { 9: -.35, 13: -.45, 14: -.6 };
+  const cam = new Float32Array(n), foge = V.foge || {}; /* foge: as curvas em que a pista cai para fora */
   for (let i = 0; i < n; i++) cam[i] = -Math.sign(P.k[i]) * Math.min(.036, Math.abs(P.k[i]) * 1.5);
   P.curvas.forEach(c => { if (foge[c.n]) for (let i = Math.round((c.a - 25) / P.ds); i < (c.b + 25) / P.ds; i++) cam[(i + n) % n] *= foge[c.n]; });
   for (let r = 0; r < 3; r++) { const o = Float32Array.from(cam); for (let i = 0; i < n; i++) { let t = 0; for (let j = -7; j <= 7; j++) t += o[(i + j + n) % n]; cam[i] = t / 15; } }
@@ -44,7 +40,7 @@ export function terreno(P) {
   /* Corretores: por dentro das curvas e por fora à saída (nas lentas, também à entrada). */
   const kerb = [new Float32Array(n), new Float32Array(n)];
   const poe = (lado, a, b) => { for (let i = Math.round(a / P.ds); i <= b / P.ds; i++) kerb[lado][((i % n) + n) % n] = 1; };
-  P.curvas.forEach(c => { const dentro = c.lado > 0 ? 1 : 0, l = c.b - c.a; poe(dentro, c.a - 8, c.b + 6); poe(1 - dentro, c.b - l * .3, c.b + Math.min(85, 34 + l * .4)); if (c.n !== 6 && c.n !== 9 && c.n !== 15) poe(1 - dentro, c.a - 46, c.a + l * .12); });
+  P.curvas.forEach(c => { const dentro = c.lado > 0 ? 1 : 0, l = c.b - c.a; poe(dentro, c.a - 8, c.b + 6); poe(1 - dentro, c.b - l * .3, c.b + Math.min(85, 34 + l * .4)); if (!V.semEntrada.includes(c.n)) poe(1 - dentro, c.a - 46, c.a + l * .12); });
   for (const k of kerb) for (let r = 0; r < 2; r++) { const o = Float32Array.from(k); for (let i = 0; i < n; i++) k[i] = (o[(i + n - 1) % n] + o[i] * 2 + o[(i + 1) % n]) / 4; }
   P.kerb = kerb;
   const RELEVO = [[0, 0], [.4, .034], [1.12, .062], [1.34, .012], [1.85, -.03]];
@@ -65,7 +61,7 @@ export function terreno(P) {
 
   /* Anéis: de 4 em 4 m nas retas e de 2 em 2 nas curvas apertadas. */
   const aneis = []; for (let i = 0; i < n;) { aneis.push(i); const m = Math.max(Math.abs(P.k[i]), Math.abs(P.k[(i + 2) % n])); i += i % 2 || m > .011 || i + 2 > n ? 1 : 2; } aneis.push(n);
-  const grupo = new T.Group(), mat = material(), atr = (g, nome, a, k, nz) => g.setAttribute(nome, new T.BufferAttribute(a, k, nz));
+  const grupo = new T.Group(), mat = material(P, V.quadro), atr = (g, nome, a, k, nz) => g.setAttribute(nome, new T.BufferAttribute(a, k, nz));
   const CRUZ = [-1, -.72, -.4, -.12, .12, .4, .72, 1];
   const NV = CRUZ.length + 2 * (FORA.length + RESTO.length), lat = FORA.length + RESTO.length, m = aneis.length, pos = new Float32Array(m * NV * 3), est = new Float32Array(m * NV * 4), ext = new Float32Array(m * NV * 2);
   for (let a = 0; a < m; a++) {
@@ -121,13 +117,13 @@ export function terreno(P) {
     atr(g, "position", p, 3); atr(g, "aCor", c, 4, true); atr(g, "aPista", fora(p.length / 3), 4); atr(g, "aMais", new Float32Array(p.length / 3 * 2), 2); g.setIndex(id); g.computeVertexNormals(); const o = new T.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 3; grupo.add(o);
   }
   function fora(k) { const o = new Float32Array(k * 4); for (let i = 0; i < k; i++) o[i * 4] = 999; return o; }
-  mat.uniforms.uMapa.value = mapaDoChao();
+  mat.uniforms.uMapa.value = mapaDoChao(D, V.quadro);
   const longeDe = (x, z) => { const i = Math.round((x - X0) / CEL), j = Math.round((z - Z0) / CEL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 1e9 : Math.sqrt(perto[j * NX + i]); }; /* metros até ao eixo da pista (até uns 80) */
   return { grupo, mat, altura, berma, pistaY, chao, aneis, verde, dentro, chega, perto: longeDe };
 }
 
 /* ---------- O mapa do chão, visto de cima: vermelho gravilha, verde asfalto, azul relva ---------- */
-function mapaDoChao() {
+function mapaDoChao(MAPA, QUADRO) {
   const E = 1 / .62, w = Math.round(QUADRO.w * E), h = Math.round(QUADRO.h * E), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = w; c.height = h;
   const linha = (g, fecha) => { x.beginPath(); g.forEach((p, i) => x[i ? "lineTo" : "moveTo"]((p[0] - QUADRO.x) * E, (p[1] - QUADRO.z) * E)); if (fecha) x.closePath(); };
   const pinta = (l, cor) => { x.fillStyle = cor; l.forEach(g => { linha(solta(g), true); x.fill(); }); };
@@ -140,14 +136,14 @@ function mapaDoChao() {
   const t = new T.CanvasTexture(c); t.flipY = false; t.wrapS = t.wrapT = T.ClampToEdgeWrapping || 1001; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t; /* o desenho já está na placa gráfica: solta-se a memória */
 }
 
-function material() {
+function material(P, QUADRO) {
   return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: 4646 } }),
+    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: P.L }, uGrelha: { value: new T.Vector2(P.grelha, P.polo) } }),
     vertexShader: /* glsl */`
       attribute vec4 aPista, aCor; attribute vec2 aMais; varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       void main() { vP = position; vN = normal; vC = aCor.rgb; vS = aPista; vM = aMais; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: LUZ + SOMBRA + /* glsl */`
-      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform float uLonga, uVel;
+      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform vec2 uGrelha; uniform float uLonga, uVel;
       varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       float faixa(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) - clamp((x - b) / w + .5, 0., 1.); } /* 1 entre a e b, com a beira do tamanho de um píxel */
       void main() {
@@ -181,8 +177,8 @@ function material() {
           float br = faixa(ad, vS.w - .3, vS.w - .08, wd);
           float sm = s > uLonga * .5 ? s - uLonga : s; /* meta em xadrez; linha de partida e lugares da grelha */
           if (sm > -3. && sm < 3.) { float x = step(.5, fract(d / 1.2)), y = step(.5, fract((sm + 1.2) / 1.2)), c = abs(x - y); float f = faixa(sm, -1.2, 1.2, ws) * step(ad, vS.w - .3); cor = mix(cor, mix(vec3(.03), vec3(.75), mix(c, .5, clamp(max(wd, ws) - .4, 0., 1.))), f); }
-          br = max(br, faixa(s, 268.2, 268.6, ws));
-          float t = (266.6 - s) / 8., j = floor(t), a = fract(t) * 8.; if (j >= 0. && j < 20.) { float l = d - (mod(j, 2.) < .5 ? 3.7 : -3.7), al = abs(l); br = max(br, max(faixa(a, 0., .16, ws) * step(al, 1.35), faixa(a, 0., 1.5, ws) * faixa(al, 1.2, 1.35, wd))); }
+          float sg = s - uGrelha.x; sg -= uLonga * floor(sg / uLonga + .5); br = max(br, faixa(sg, 1., 1.4, ws)); /* a linha de partida e, atrás dela, os vinte lugares */
+          float t = (-.6 - sg) / 8., j = floor(t), a = fract(t) * 8.; if (j >= 0. && j < 20.) { float l = d - (mod(j, 2.) < .5 ? uGrelha.y : -uGrelha.y), al = abs(l); br = max(br, max(faixa(a, 0., .16, ws) * step(al, 1.35), faixa(a, 0., 1.5, ws) * faixa(al, 1.2, 1.35, wd))); }
           cor = mix(cor, vec3(.74, .735, .72) * (.8 + .3 * grao), br * .94);
           brilho = .05 + bor * .05;
           if (uGuia.w > 0.) { /* a linha de ajuda: verde a fundo, amarela a aliviar, vermelha a travar */

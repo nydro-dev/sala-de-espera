@@ -175,6 +175,15 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-capa h3{font-size:3.900rem;font-weight:800;line-height:.92;letter-spacing:-.02em;margin-left:-.04em}
 .bo[data-modo="pausa"] .bo-capa h3{font-size:2.900rem}
 .bo-sub{margin-top:6px;font-size:1.200rem;font-weight:600}
+.bo-sub:empty{display:none}
+/* os circuitos: um botão para cada um, com o contorno dele e a medalha que lá se tem */
+.bo-pistas{display:flex;gap:8px;margin:12px -18px 0;padding-inline:18px;overflow-x:auto;scrollbar-width:none}
+.bo-pistas[hidden]{display:none}
+.bo-pistas button{flex:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 15px 0 11px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.050rem;font-weight:600;white-space:nowrap}
+.bo-pistas button[aria-checked="true"]{background:var(--papel);color:#101B36;font-weight:700}
+.bo-pistas svg{display:block;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round}
+.bo-pistas i{width:12px;height:12px;border-radius:50%;background:var(--m);box-shadow:inset 0 0 0 1.500px rgba(8,15,36,.35)}
+.bo-pistas .valter{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}
 .bo-fita{position:relative}
 .bo-dados{margin-top:3px;font-size:.93rem;line-height:1.350}
 .bo-dados:empty{display:none}
@@ -258,8 +267,10 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 /* ---------- Carregar ---------- */
 .bo-carrega{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:24px;background:linear-gradient(#17377f,#0B1733 78%);text-align:center}
 .bo-carrega h3{font-size:3.900rem;font-weight:800;line-height:1;letter-spacing:-.02em}
+.bo-carrega b{display:block;margin-top:8px;font-size:1.200rem;font-weight:600}
 .bo-carrega canvas{display:block;margin:20px auto 14px}
 .bo-carrega p{max-width:34ch;margin-inline:auto;font-size:1.080rem;font-weight:550}
 .bo-carrega small{display:block;margin-top:26px;font-size:.8rem;color:#B9C6E2}
-.bo-carrega.sai{opacity:0;pointer-events:none}
-:root.anim .bo-carrega.sai{transition:opacity .6s}
+.bo-carrega.sai{opacity:0;visibility:hidden;pointer-events:none}
+:root.anim .bo-carrega{transition:opacity .2s}
+:root.anim .bo-carrega.sai{transition:opacity .6s,visibility 0s .6s}

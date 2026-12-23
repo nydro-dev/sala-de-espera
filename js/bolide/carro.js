@@ -83,7 +83,7 @@ function corpo(tinta) {
   /* halo, de carbono */
   const H = [[-.66, .7, .27], [-.47, .795, .29], [-.2, .872, .292], [.05, .902, .264], [.27, .91, .2], [.42, .905, .11], [.475, .902, 0]], halo = H.concat(H.slice(0, -1).reverse().map(q => [q[0], q[1], -q[2]])); f.tubo(halo, .026, preto, TINTA, 10, .8); const pil = new Peca(); pil.tubo([[.74, .63, 0], [.655, .74, 0], [.56, .845, 0], [.475, .898, 0]], [.03, .019, .017, .023], preto, TINTA, 9, 1);
   /* espelhos, a sonda da velocidade do ar e as câmaras do bico */
-  let k = f.marca(); f.casca([S(.63, .735, .05, .02, .02, 2.4, .64), S(.59, .735, .104, .037, .035, 2.8, .64), S(.53, .735, .116, .043, .041, 3, .64), S(.505, .735, .114, .042, .04, 3, .64)], 14, viva, TINTA, {}); f.bloco(.499, .504, .701, .77, .537, .743, [140, 160, 180], VIDRO); f.tubo([[.56, .7, .62], [.58, .62, .5], [.6, .59, .3]], .01, preto, CARBONO, 5, 2); f.tubo([[.54, .7, .72], [.46, .6, .69]], .008, preto, CARBONO, 5, 2); f.casca([S(2.36, .345, .012, .012, .012, 2, .168), S(2.34, .345, .026, .02, .02, 2.4, .168), S(2.2, .37, .024, .018, .018, 2.4, .17)], 8, preto, TINTA, {}); f.espelha(k); f.tubo([[1.2, .635, 0], [1.21, .7, 0], [1.3, .705, 0]], .006, cinza, METAL, 5);
+  let k = f.marca(); f.casca([S(.63, .735, .05, .02, .02, 2.4, .64), S(.59, .735, .104, .037, .035, 2.8, .64), S(.53, .735, .116, .043, .041, 3, .64), S(.505, .735, .114, .042, .04, 3, .64)], 14, viva, TINTA, {}); f.bloco(.499, .504, .701, .77, .537, .743, [140, 160, 180], VIDRO); f.tubo([[.56, .7, .62], [.58, .62, .5], [.6, .59, .3]], .01, preto, CARBONO, 5, 2); f.tubo([[.54, .7, .72], [.46, .6, .69]], .008, preto, CARBONO, 5, 2); f.casca([S(2.36, .345, .012, .012, .012, 2, .168), S(2.34, .345, .026, .02, .02, 2.4, .168), S(2.2, .37, .024, .018, .018, 2.4, .17)], 8, preto, TINTA, {}); f.espelha(k); f.tubo([[1.86, .53, 0], [1.87, .6, 0], [1.96, .605, 0]], .006, cinza, METAL, 5);
   /* suspensão da frente: triângulos largos e finos, tirante e direção */
   k = f.marca(); for (const [a, b, r] of [[[2.02, .5, .14], [EIXO + .05, .478, .67], .0125], [[1.36, .57, .17], [EIXO - .04, .478, .67], .0125], [[2.02, .31, .13], [EIXO + .06, .225, .67], .0135], [[1.33, .32, .17], [EIXO - .05, .225, .67], .0135], [[1.6, .56, .16], [EIXO, .25, .65], .011], [[1.92, .42, .15], [EIXO + .13, .4, .67], .01]]) f.tubo([a, b], r, preto, CARBONO, 6, 2.6); f.espelha(k);
   /* condutas dos travões, por dentro das rodas da frente */
@@ -182,6 +182,10 @@ export function materialCarro(tex, tinta = PINTURAS.casa) {
         if (l > .69 && p.x > .4 && p.y < .45) return mix(uBase, uViva, ate(p.y, .325)); /* pranchas */
         if (p.x > .56) { /* bico: ponta amarela em seta, risca creme ao longo do chassis e a senha em cima */
           float o = p.x + l * 1.15; float h = p.y - mix(.545, .3, clamp((p.x - .8) / 1.6, 0., 1.)); c = mix(c, creme, faixa2(h, -.016, .016) * ate(-p.x, -2.42)); c = mix(c, creme, ate(o, 2.56)); c = mix(c, uViva, ate(o, 2.62));
+          if (p.y > .5 && p.x > .78) { /* por cima do chassis, para quem vai no halo: a senha, esticada por se ver de raspão, entre duas riscas que apontam em frente */
+            float w = l - .185 + (p.x - .78) * .052; c = mix(c, creme, faixa2(w, -.012, .0) * ate(p.x, .8)); c = mix(c, uViva, faixa2(w, -.032, -.02) * ate(p.x, .8));
+            uSelo = .4; if (p.x > 1.24 && p.x < 1.74) return selo(c, p, vec2(p.z / .2 + .5, .5 - (p.x - 1.49) / .44), vec4(0., 326., 200., 182.), tinta);
+          }
           uSelo = .27; vec2 q = vec2(-p.z, p.x - 2.13); return p.x > 1.95 && p.x < 2.32 ? selo(c, p, vec2(q.x / .297 + .5, .5 + q.y / .27), vec4(0., 326., 200., 182.), tinta) : c;
         }
         float o = p.x + 2.1 * (l - .25), tr = ate(-o, .27); vec3 fundo = mix(uBase * .5, uBase * 1.45 + .012, azul(vU * 5.2) * .8); /* atrás das setas, azulejo azul sobre azul */
@@ -234,8 +238,8 @@ export function carro(o = {}) {
   let ang = 0; const mao = new T.Vector3(), dir = new T.Vector3(), eixoX = new T.Vector3(-1, 0, 0), cz = Math.cos(-.34), sz = Math.sin(-.34);
   /* O volante roda, as mãos vão com ele e os braços esticam-se até aos cotovelos */
   const vira = a => { vol.v.rotation.x = a; const c = Math.cos(a), s = Math.sin(a); for (const b of bracos) { const y = -.004 * c - .153 * b.lado * s, z = -.004 * s + .153 * b.lado * c, x = -.07; mao.set(vol.position.x + x * cz - y * sz, vol.position.y + x * sz + y * cz, z); dir.set(-.22, .43, .3 * b.lado).sub(mao); const l = dir.length(); b.position.copy(mao); b.scale.set(l, 1, 1); b.quaternion.setFromUnitVectors(eixoX, dir.normalize()); } };
-  /* Na cabina esconde-se o que está atrás dos olhos; o pilar do halo fica transparente, como o vemos com os dois olhos. */
-  const cabina = sim => { pil.visible = !sim; tras.visible = true; vol.visible = sim; for (const b of bracos) b.visible = sim; pilar.material = sim ? matP : mat; };
+  /* Na cabina esconde-se o que está atrás dos olhos; o pilar do halo fica transparente, como o vemos com os dois olhos, e na câmara do halo não se vê. */
+  const cabina = (sim, halo) => { pilar.visible = !halo; pil.visible = !sim; tras.visible = true; vol.visible = sim; for (const b of bracos) b.visible = sim; pilar.material = sim ? matP : mat; };
   if (!o.fantasma) { vira(0); cabina(false); }
   return { g, corpo: corpoG, frente, tras, piloto: pil, rodas, mat, matR, vira, cabina,
     /* roda: metros andados; rodasA: ângulo das rodas da frente (direita positiva); adorna: rolar e mergulhar */

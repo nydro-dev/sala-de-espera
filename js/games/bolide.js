@@ -2,7 +2,12 @@
    Isto é só o que o menu precisa de saber. O jogo (3D, física, som, mapa) está em js/bolide/ e só se carrega ao abrir. */
 (function () {
   "use strict";
-  const { el, store } = Sala, ID = "bolide", MODO = "barlavento", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da volta */
+  const { el, store } = Sala, ID = "bolide", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da volta */
+  /* Os circuitos, pela ordem do menu: cada um tem o seu ranking, o seu fantasma e as suas medalhas (dados em js/data/circuito-*.js, cenário em js/bolide/cenario-*.js).
+     A melhor volta e a medalha do primeiro estão guardadas onde sempre estiveram; as dos outros, em pistas. */
+  const PISTAS = [{ id: "barlavento", label: "Barlavento" }];
+  const daPista = (m, id) => { if (id === PISTAS[0].id) return m; const o = m.pistas && typeof m.pistas === "object" ? m.pistas : m.pistas = {}; return o[id] && typeof o[id] === "object" ? o[id] : o[id] = {}; };
+  const pistaDe = m => PISTAS.some(p => p.id === m.pista) ? m.pista : PISTAS[0].id, guardado = () => Object.assign({}, store.get(ID, {})); /* pistaDe: a última em que se esteve */
   const tempo = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000); return m + ":" + ((ms - m * 60000) / 1000).toFixed(3).padStart(6, "0"); };
   let jogo = null, vez = 0;
 
@@ -12,20 +17,20 @@
     const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir o circuito…"); board.appendChild(espera);
     try {
       const [mod] = await Promise.all([import("../bolide/jogo.js"), estilo()]); if (eu !== vez) return;
-      const j = await mod.abre(board, { ID, MODO, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
+      const j = await mod.abre(board, { ID, PISTAS, LOTE, tempo, daPista, pistaDe, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
     } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Bólide pela primeira vez." : "Não foi possível abrir o Bólide. Volta ao menu e tenta outra vez."; }
   }
   /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */
   function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; document.documentElement.classList.remove("bo-cheio", "bo-corre"); }
 
   Sala.registerGame({
-    id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: [{ id: MODO, label: "Circuito do Barlavento" }], lastDiff: () => MODO,
+    id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: PISTAS, lastDiff: () => pistaDe(guardado()),
     desc: "Uma volta ao circuito, contra o relógio.",
     pts: p => tempo(LOTE - p), unitLabel: "Volta", emptyText: "Ainda não há voltas.<br>A primeira é tua.", /* pts: como se escrevem os pontos deste jogo */
     art: '<svg viewBox="0 0 36 36"><path d="M2 20h9v-4h5l5-3h4l3 4 6 1 2 5H2z" fill="var(--blue)"/><circle cx="10" cy="23" r="4" fill="var(--ink)"/><circle cx="28" cy="23" r="4" fill="var(--ink)"/></svg>',
-    meta() { const m = store.get(ID, {}); return [{ text: m.melhor ? "Melhor volta: " + tempo(m.melhor.ms) : "Uma volta, cerca de 1 min e meio" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
+    meta() { const g = guardado(), id = pistaDe(g), m = daPista(g, id); return [{ text: m.melhor && m.melhor.ms > 0 ? (PISTAS.length > 1 ? PISTAS.find(p => p.id === id).label : "Melhor volta") + ": " + tempo(m.melhor.ms) : "Uma volta, cerca de 1 min e meio" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
     help: () => "<h4>Objetivo</h4><p>Dar a volta mais rápida ao Circuito do Barlavento. A primeira passagem pela meta é lançada; a partir daí o relógio não para, volta atrás de volta.</p>" +
-      "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, o travão e o acelerador à direita. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel (aí, a metade esquerda do ecrã trava e a direita acelera), trocar os lados, deixar o carro acelerar e travar por ti, ou baixar o som do motor.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. R para recomeçar, C para mudar de câmara e P para a pausa. Também aceita um comando de jogos.</p>" +
+      "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, o travão e o acelerador à direita. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel (aí, a metade esquerda do ecrã trava e a direita acelera), trocar os lados, deixar o carro acelerar e travar por ti, ou baixar o som do motor.</p><p>A máquina fotográfica do canto muda a vista: de longe, em cima do halo ou na cabina.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. R para recomeçar, C para mudar de vista e P para a pausa. Também aceita um comando de jogos.</p>" +
       "<h4>A linha na pista</h4><p>Verde é para acelerar; amarela e vermelha, para travar. A relva e a gravilha seguram o carro: sair da pista custa tempo, mas não anula a volta.</p>" +
       "<h4>As asas</h4><p>Nas duas retas em que o circuito a sério o permite, as asas abrem sozinhas e acende-se a luz <b>DRS</b>. Fecham mal travas. É só para ver: não tens de carregar em nada, nem ganhas tempo com isso.</p>" +
       "<h4>Quem perseguir</h4><p>Escolhe um piloto da casa e o carro fantasma dele parte contigo. O número ao alto diz quanto levas de avanço (verde) ou de atraso (vermelho). Bater o Jorge Russo vale bronze, o Carlos do Clero prata, o Luís Hamiltão ouro e o Valter Botas um azulejo.</p>" +

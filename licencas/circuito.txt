@@ -1,7 +1,7 @@
 Circuito do Barlavento (jogo Bólide): de onde vêm os dados do circuito
 =====================================================================
 
-Ficheiros: js/data/circuito.js e js/data/circuito-mapa.js
+Ficheiros: js/data/circuito-barlavento.js e js/data/circuito-barlavento-mapa.js
 
 1. Traçado, muros, bermas, gravilha, edifícios, ruas e lagos
 ------------------------------------------------------------
