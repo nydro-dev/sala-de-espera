@@ -13,7 +13,7 @@ const ENTREGA = -170, ARTE_PARTIDA = .93, LADO_PARTIDA = -3.6; /* onde o piloto 
 const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, MOTOR = { normal: 1, baixo: .4, sem: 0 };
 /* As opções e o que cada uma aceita; a primeira é a de origem. No computador, com rato e teclado, o carro acelera sozinho de origem; no telemóvel há os dois pedais. */
 const RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
-const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], motor: ["normal", "baixo", "sem"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
+const OPCOES = { ajuda: RATO ? ["normal", "manual", "facil"] : ["manual", "normal", "facil"], volante: ["polegar", "botoes", "inclinar"], resposta: ["normal", "suave", "direta"], mao: ["esquerda", "direita"], linha: [true, false], fantasma: [true, false], luz: ["auto", "dia", "fim"], camara: ["longe", "cabina"], cilindros: ["v10", "v8", "v6"], motor: ["normal", "baixo", "sem"], rival: ["auto", "eu"].concat(PILOTOS.map(p => p.id)) };
 const ICO = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
   camara: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
@@ -167,7 +167,7 @@ export async function abre(sitio, G) {
   const CI = ["x", "z", "h", "vx", "vz", "v", "r", "d", "ax", "ay", "vol"], CC = CI.concat("s", "dist"), copia = (a, b) => { for (const k of CC) a[k] = b[k]; return a; };
   function entre(o, a, c, f) { for (const k of CI) o[k] = a[k] + (c[k] - a[k]) * f; let ds = c.s - a.s; if (ds > P.L / 2) ds -= P.L; else if (ds < -P.L / 2) ds += P.L; o.s = ((a.s + ds * f) % P.L + P.L) % P.L; o.dist = c.dist - (1 - f) * ds; o.ac = c.ac; o.tr = c.tr; o.desliza = c.desliza; o.piso = c.piso; return o; }
   let auto = 0, C = B.lancado(), log = null, e0 = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, sessao = [], gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tPlaca = 0, tFora = 0, mudou = false, drs = false, difH = null, antesDaPausa = "corre"; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
-  function ligaSom() { const a = Sala.audio && Sala.audio(); if (!a) { if (sm) sm.volume(false); return; } if (!sm) { try { sm = som(a); } catch (e) { sm = null; } } if (sm) sm.volume(true); }
+  const fazSom = () => { const a = Sala.audio && Sala.audio(); if (a && !sm) { try { sm = som(a, opc.cilindros); } catch (e) { sm = null; } } return a ? sm : null; }, ligaSom = () => { const x = fazSom(); if (sm) sm.volume(!!x); };
   function parte() {
     if (opc.volante === "inclinar") pedeInclinar().then(ok => { if (!ok) { toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); } });
     if (modo === "menu") sessao = []; solta(); ligaSom(); C = B.lancado(); copia(A, C); cx.poe(C.v); log = e0 = null; fan = null; ps = []; sobra = tPart = contou = tParado = 0; difH = null; tFixa = 0; s.fantasma(0, null); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); s.guia(0, 0, 0); escondePlaca(); poe(D.dif, ""); D.dif.className = "bo-dif"; poe(D.aviso, ""); R.classList.remove("parado");
@@ -231,10 +231,11 @@ export async function abre(sitio, G) {
 
   /* As imagens aparecem no ecrã a intervalos certos, mas a hora que o navegador dá a cada uma anda uns milésimos para trás e para a frente, e a pista parecia
      andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença (falta) acerta-se aos poucos: nunca se perde nem se ganha tempo. */
-  let per = 1 / 60, falta = 0;
+  let per = 1 / 60, falta = 0, nA = 1, fora = 0;
   function compasso(cru) {
-    if (cru > .09) { falta = 0; return Math.min(cru, .1); } const n = Math.max(1, Math.round(cru / per)), d = cru / n - per; if (Math.abs(d) > per * .3) { const q = Math.max(cru * .5, cru + falta); falta += cru - q; per = cru; return q; } /* o ecrã mudou de ritmo */
-    per += d * .06; falta += cru - n * per; const q = lim(falta * .08, -per * .1, per * .1); falta -= q; return n * per + q;
+    if (cru > .09) { falta = 0; return Math.min(cru, .1); } const n = Math.max(1, Math.round(cru / per)), d = cru / n - per, certo = Math.abs(d) < per * .3;
+    fora = certo && (n < 2 || n !== nA) ? 0 : fora + 1; nA = n; if (fora > 3 && cru > .004) { per = cru; fora = 0; return cru; } /* o ecrã mudou de ritmo, mas só se forem várias imagens seguidas: uma sozinha é um soluço */
+    if (!certo) return cru; per += d * .06; falta += cru - n * per; const q = lim(falta * .08, -per * .1, per * .1); falta -= q; return n * per + q;
   }
 
   function quadro(agora) {
@@ -259,11 +260,13 @@ export async function abre(sitio, G) {
   }
   function opcoes() {
     const c = el("div", { class: "bo-opc" }), linha = (t, k, itens, sub, depois) => { const f = el("div", { class: "field col" }, '<span class="lbl">' + t + "<small></small></span>"), n = f.querySelector("small"), diz = v => { n.textContent = typeof sub === "object" ? sub[v] || "" : sub || ""; n.hidden = !n.textContent; }; f.appendChild(ui.seg(itens.map(([id, label]) => ({ id, label })), opc[k], v => { opc[k] = v; guarda(); poeOpc(); diz(v); if (depois) depois(v, f); }, t)); diz(opc[k]); c.appendChild(f); return f; };
+    const ouve = () => { const x = fazSom(); if (sm) sm.escolhe(opc.cilindros); if (x) x.prova(opc.camara === "cabina", MOTOR[opc.motor]); }; /* escolhe-se de ouvido */
     linha("Pedais", "ajuda", [["manual", "Os dois"], ["normal", "Só travão"], ["facil", "Nenhum"]], { manual: "Travas e aceleras tu.", normal: "Travas tu; o carro acelera sozinho.", facil: "O carro acelera e trava sozinho, com calma, e dá uma mão a virar." }, () => { mudou = true; });
     linha("Virar", "volante", [["polegar", "Polegar"], ["botoes", "Botões"], ["inclinar", "Inclinar"]], { polegar: "Pousa o polegar e desliza para os lados.", botoes: "Duas setas grandes.", inclinar: "O telemóvel é o volante. Não há botões: a metade esquerda do ecrã trava e a direita acelera." }, async (v, f) => { mudou = true; if (v === "inclinar" && !await pedeInclinar()) { toast("Este aparelho não deixou usar a inclinação."); opc.volante = "polegar"; guarda(); poeOpc(); modal.close(); opcoes(); } });
     linha("Resposta do volante", "resposta", [["suave", "Suave"], ["normal", "Normal"], ["direta", "Direta"]]); linha("Lado do volante", "mao", [["esquerda", "Esquerdo"], ["direita", "Direito"]], "Os pedais ficam do outro lado.", () => { mudou = true; });
     linha("Linha de travagem", "linha", [[true, "Mostrar"], [false, "Esconder"]], "Verde para acelerar, vermelha para travar."); linha("Carro fantasma", "fantasma", [[true, "Mostrar"], [false, "Esconder"]]);
-    linha("Som do motor", "motor", [["normal", "Normal"], ["baixo", "Baixo"], ["sem", "Sem"]]);
+    linha("Motor", "cilindros", [["v10", "V10"], ["v8", "V8"], ["v6", "V6 turbo"]], { v10: "O grito agudo dos anos 90 e 2000.", v8: "Mais grave e cheio, como de 2006 a 2013.", v6: "O dos carros de agora: grave e rouco." }, ouve);
+    linha("Volume do motor", "motor", [["normal", "Normal"], ["baixo", "Baixo"], ["sem", "Sem"]], "", ouve);
     linha("Luz", "luz", [["auto", "Automática"], ["dia", "Dia"], ["fim", "Fim de tarde"]], "", () => { s.hora(luz()); pintado = false; if (modo === "pausa") desenha(0, 1); });
     const f = el("div", { class: "field" }, '<span class="lbl" id="bo-som">Sons</span>'), b = el("button", { class: "switch", role: "switch", "aria-checked": String(!!settings.sound), "aria-labelledby": "bo-som" }); b.onclick = () => { const v = !settings.sound; setSetting("sound", v); b.setAttribute("aria-checked", String(v)); if (v) sound.place(); }; f.appendChild(b); c.appendChild(f);
     modal.open({ title: "Opções", body: c, actions: [{ label: "Pronto", primary: true }], onClose: painel });

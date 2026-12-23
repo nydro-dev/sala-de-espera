@@ -6,8 +6,12 @@ let A; before(async () => { A = await arranca(); }); after(() => A.fim());
 const em3d = p => p.waitForFunction(() => Sala.sala.em3d && document.getElementById("m-sala").classList.contains("tem3d"), null, { timeout: 120000 });
 
 test("abre, tira a senha e desliga-se nas definições", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { largura: 320, sala3d: "sim", parado: !process.env.CHROME });
-  await em3d(p); await p.getByRole("button", { name: "Tirar a senha de hoje" }).click();
+  /* sair do menu com a sala ainda a carregar não deixa a placa gráfica ocupada; ao voltar, carrega-se outra vez */
+  let larga; const chega = new Promise(r => { larga = r; }), abertas = () => p.evaluate(() => placas.filter(x => !x.isContextLost()).length);
+  const { p, c, erros } = await pagina(A.b, A.url, { largura: 320, sala3d: "sim", parado: !process.env.CHROME, antes: p => p.route("**/js/sala3d.js", async r => { await chega; await r.continue(); }) });
+  await p.evaluate(() => { const g = HTMLCanvasElement.prototype.getContext; window.placas = []; HTMLCanvasElement.prototype.getContext = function (t, ...r) { const x = g.call(this, t, ...r); if (x && /webgl/.test(t) && !placas.includes(x)) placas.push(x); return x; }; location.hash = "#/minas"; });
+  await p.locator("#v-game").waitFor({ state: "visible" }); larga(); await p.waitForTimeout(3000); assert.equal(await abertas(), 0); await p.evaluate(() => { location.hash = ""; });
+  await em3d(p); assert.equal(await abertas(), 1); await p.getByRole("button", { name: "Tirar a senha de hoje" }).click();
   await p.locator(".daily .dn").waitFor({ timeout: 60000 });
   await p.evaluate(() => { location.hash = "#/minas"; }); await p.locator("#v-game").waitFor({ state: "visible" });
   await p.evaluate(() => { location.hash = ""; }); await p.locator("#v-menu").waitFor({ state: "visible" });

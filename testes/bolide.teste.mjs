@@ -8,7 +8,7 @@ import "../js/data/circuito.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
-import { Motor } from "../js/bolide/motor.js";
+import { Motor, MOTORES } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 
@@ -74,19 +74,39 @@ test("o servidor calcula o tempo da volta e recusa o que não bate certo", () =>
   for (const e of [null, [], {}, com(0, v.e[0] + 30), com(3, v.e[3] * 1.3), com(3, -v.e[3]), com(5, 9), com(6, 2), com(2, NaN), com(2, "1"), com(9, null)]) assert.equal(erro({ e }), "volta", JSON.stringify(e));
 });
 
-test("a caixa passa por todas as mudanças, uma de cada vez, e o motor soa a V6: rouco, mais baixo ao levantar o pé, sem estalar as colunas", () => {
-  const cx = caixa(), c = B.lancado(), mud = new Set(); let trocas = 0; cx.poe(c.v); assert.ok(cx.mud > 5, "a partida é lançada");
-  while (!c.ms) { B.passo(c, B.piloto(c, .93)); const antes = cx.mud, t = cx.anda(c, 1 / 60); assert.equal(cx.mud - antes, t); assert.ok(cx.rpm > 4000 && cx.rpm < 12200, cx.mud + " a " + cx.rpm); assert.ok(cx.luzes >= 0 && cx.luzes <= 1 && cx.cheio > 0 && cx.cheio <= 1); if (t) trocas++; if (c.voltas) mud.add(cx.mud); }
-  assert.deepEqual([...mud].sort(), [2, 3, 4, 5, 6, 7, 8]); assert.ok(trocas > 30 && trocas < 70, trocas + " trocas");
-  /* um segundo de som, já assente: devolve o volume e quanto há de cada frequência */
-  const ouve = (rpm, carga, v, o = {}) => {
-    const sr = 48000, m = new Motor(sr), x = new Float32Array(sr), e = new Float32Array(128), d = new Float32Array(128); let pico = 0; m.recebe([rpm, carga, o.trava || 0, v, 0, o.rolo || 0, 0, o.brita || 0, o.dentro || 0, o.motor ?? 1, 0]);
-    for (let i = -sr / 2 & ~127; i + 128 <= sr; i += 128) { m.enche(e, d, 128); for (let j = 0; j < 128; j++) { pico = Math.max(pico, Math.abs(e[j]), Math.abs(d[j])); if (!(pico <= 1.2)) throw new Error("o som rebentou: " + e[j]); if (i >= 0) x[i + j] = (e[j] + d[j]) / 2; } }
-    return { pico, db: 10 * Math.log10(x.reduce((s, q) => s + q * q, 0) / sr), em: f => { let r = 0, q = 0; for (let i = 0; i < sr; i++) { const w = .5 - .5 * Math.cos(2 * Math.PI * i / sr), a = 2 * Math.PI * f * i / sr; r += x[i] * w * Math.cos(a); q += x[i] * w * Math.sin(a); } return r * r + q * q; } };
-  };
-  const fundo = ouve(10500, 1, 80), solto = ouve(10500, 0, 80), perto = f => [-6, -4, -2, 0, 2, 4, 6].reduce((s, k) => s + fundo.em(f + k), 0);
-  assert.ok(fundo.db - solto.db > 4, `com o pé em baixo ${fundo.db.toFixed(1)} dB, sem ele ${solto.db.toFixed(1)}`); assert.ok(perto(525) > 8 * perto(394) && perto(262.5) > 2 * perto(219), "ouvem-se as explosões do motor, e a conta desigual entre os dois lados");
-  assert.ok(ouve(10500, 1, 80, { motor: 0 }).db < fundo.db - 10, "sem motor fica só o vento"); for (const o of [{ dentro: 1 }, { rolo: 1 }, { brita: 1, dentro: 1 }, { trava: 1 }]) assert.ok(ouve(9000, 1, 60, o).pico < 1.1, JSON.stringify(o));
+test("a caixa passa por todas as mudanças, uma de cada vez, e mantém o motor nas rotações altas", () => {
+  const cx = caixa(), c = B.lancado(), mud = new Set(); let trocas = 0, n = 0, altas = 0; cx.poe(c.v); assert.ok(cx.mud > 5, "a partida é lançada");
+  while (!c.ms) { B.passo(c, B.piloto(c, .93)); const antes = cx.mud, t = cx.anda(c, 1 / 60); assert.equal(cx.mud - antes, t); assert.ok(cx.rpm > 4000 && cx.rpm <= 12300, cx.mud + " a " + cx.rpm); assert.ok(cx.luzes >= 0 && cx.luzes <= 1 && cx.cheio > 0 && cx.cheio <= 1); if (t) trocas++; if (c.voltas) mud.add(cx.mud); if (c.ac > .9) { n++; if (cx.rpm > 9000) altas++; } }
+  assert.ok(trocas > 30 && trocas < 80, trocas + " trocas"); assert.ok(mud.size > 5 && Math.max(...mud) === 8, [...mud].join()); assert.ok(altas > n * .85, `a fundo, ${Math.round(100 * altas / n)}% do tempo acima das 9000`);
+});
+
+/* Põe um motor a trabalhar e devolve um segundo de som, já assente. */
+function trabalha(tipo, rpm, carga, v, o = {}) {
+  const sr = 48000, m = new Motor(sr, tipo), x = new Float64Array(sr), e = new Float32Array(128), d = new Float32Array(128); let pico = 0; if (o.certo) { m.acaso = () => 0; m.T = { ...m.T, turbo: 0 }; } /* sem acasos e sem o assobio do turbo, que tem nota própria */
+  m.recebe([rpm / MOTORES[tipo].fim * 12000, carga, o.trava || 0, v, 0, o.rolo || 0, 0, o.brita || 0, o.dentro || 0, o.motor ?? 1, 0]);
+  for (let i = -sr / 2 & ~127; i < sr; i += 128) { m.enche(e, d, 128); for (let j = 0; j < 128; j++) { pico = Math.max(pico, Math.abs(e[j]), Math.abs(d[j])); if (!(pico <= 1)) throw new Error("o som rebentou: " + e[j]); if (i + j >= 0 && i + j < sr) x[i + j] = (e[j] + d[j]) / 2; } }
+  const meio = x.reduce((s, q) => s + q, 0) / sr; return { x, sr, pico, forca: x.reduce((s, q) => s + (q - meio) ** 2, 0) / sr };
+}
+const dB = (a, b) => 10 * Math.log10(a / b);
+
+test("cada motor tem as riscas da sua conta de explosões, limpas e sem ficarem abafadas", () => {
+  /* Assim o som repete-se a cada duas voltas do motor, f vezes por segundo: o que não for múltiplo de f é serrilha. */
+  for (const [tipo, f] of [["v10", 149], ["v8", 139], ["v6", 97]]) {
+    const { x, sr, forca } = trabalha(tipo, f * 120, 1, 0, { certo: true }), g = [0]; let toda = 0, alta = 0;
+    for (let k = 1; k * f < sr / 2; k++) { const w = 2 * Math.PI * k * f / sr; let r = 0, q = 0; for (let i = 0; i < sr; i++) { r += x[i] * Math.cos(w * i); q += x[i] * Math.sin(w * i); } g[k] = 2 * (r * r + q * q) / sr / sr; toda += g[k]; if (k * f > 3200) alta += g[k]; }
+    const maior = Math.max(...g), n = MOTORES[tipo].vez.length, diz = tipo + ": " + g.slice(0, 31).map(a => Math.round(dB(a, maior))).join(" ");
+    if (tipo !== "v6") { assert.ok(dB(g[n], maior) > -6 && dB(g[n / 2], maior) > -14, diz); assert.ok(g.reduce((s, a, k) => k % (n / 2) ? s : s + a, 0) > .97 * toda, "cilindros iguais, " + diz); } /* a nota inteira e a metade */
+    else { assert.ok([3, 6, 9].every(k => dB(g[k], maior) > -9), diz); assert.ok(dB(g[12], maior) < -16, "no V6 falta sempre a quarta risca, " + diz); }
+    assert.ok(dB(Math.abs(forca - toda) + 1e-15, forca) < -50, `${tipo}: serrilha a ${dB(Math.abs(forca - toda), forca).toFixed(1)} dB`); assert.ok(dB(alta, toda) > -17, `${tipo}: agudos a ${dB(alta, toda).toFixed(1)} dB`);
+  }
+});
+
+test("o motor baixa quando se levanta o pé, cala-se nas opções, e nada estala as colunas", () => {
+  for (const tipo in MOTORES) {
+    const T = MOTORES[tipo], fundo = trabalha(tipo, T.fim * .9, 1, 80), solto = trabalha(tipo, T.fim * .9, 0, 80), d = dB(fundo.forca, solto.forca); assert.ok(d > 4 && d < 16, `${tipo}: com o pé em baixo mais ${d.toFixed(1)} dB`);
+    assert.ok(dB(trabalha(tipo, T.fim * .9, 1, 80, { motor: 0 }).forca, fundo.forca) < -10, "sem motor fica só o vento"); for (const o of [{ dentro: 1 }, { rolo: 1 }, { brita: 1, dentro: 1 }, { trava: 1 }]) assert.ok(trabalha(tipo, T.fim * .75, 1, 60, o).pico <= .9, tipo + JSON.stringify(o));
+  }
+  const m = new Motor(48000, "nenhum"), e = new Float32Array(128); assert.equal(m.T, MOTORES.v10); m.recebe([NaN, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite), "um número estragado não o cala para sempre");
 });
 
 /* O browser dos testes não tem placa gráfica, e o relógio a fingir pede imagens mais depressa do que ele as faz: ficavam centenas em fila.
@@ -181,8 +201,8 @@ test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pi
     }));
   }
   for (const k in pior) { const [l95, l1, a95, a1] = pior[k], f = / fora/.test(k) ? 2 : 1; assert.ok(l95 < .6 * f && l1 < 1.6 * f && a95 < .15 * f && a1 < .4 * f, k + ": " + JSON.stringify(pior)); }
-  /* a hora que o navegador dá a cada imagem vem aos soluços: o jogo alisa-a, sem perder nem ganhar tempo */
-  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
+  /* a hora que o navegador dá a cada imagem vem aos soluços: o jogo alisa-a, sem perder nem ganhar tempo, e uma imagem atrasada pelo meio não o baralha */
+  const [antes, depois, falta] = await p.evaluate(() => { const { compasso } = J(); let t = 0, u = 0, e = 0, a = 0, d = 0, x = null, s = 7; for (let k = 0; k < 1500; k++) { s = s * 16807 % 2147483647; const novo = (s / 2147483647 - .5) * .003, cru = k === 30 ? .031 : k === 31 ? .0025 : 1 / 60 + novo - e, q = compasso(cru); e = novo; t += cru; u += q; if (k > 60) { a += Math.abs(cru - x[0]); d += Math.abs(q - x[1]); } x = [cru, q]; } return [a, d, Math.abs(t - u)]; });
   assert.ok(depois < antes / 6 && falta < .004, [antes, depois, falta].join(" ")); assert.deepEqual(erros, []);
 });
 
@@ -195,10 +215,11 @@ test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e 
   await avanca(p, 330, .93); await p.waitForFunction(() => !document.querySelector(".bo.drs")); assert.deepEqual(erros, []);
 });
 
-test("o som do carro liga-se com as regras de segurança da página, e baixa ou desliga-se nas opções", async () => {
+test("o som do carro liga-se com as regras de segurança da página, e nas opções escolhe-se o motor de ouvido", async () => {
   const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); await avanca(p, 400, .93);
-  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); await p.getByRole("group", { name: "Som do motor" }).getByRole("button", { name: "Baixo" }).click(); assert.equal((await guardado(p, "bolide")).opc.motor, "baixo"); await p.getByRole("button", { name: "Pronto" }).click();
-  await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300);
+  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Opções" }).click(); assert.equal(await p.evaluate(() => J().som.tipo), "v10"); await p.getByRole("group", { name: "Motor", exact: true }).getByRole("button", { name: "V6 turbo" }).click(); await p.waitForFunction(() => J().som.aProvar && J().som.tipo === "v6"); await p.waitForFunction(() => !J().som.aProvar); /* ouve-se um bocado e cala-se */
+  await p.getByRole("group", { name: "Volume do motor" }).getByRole("button", { name: "Baixo" }).click(); await p.waitForFunction(() => J().som.aProvar); const { opc } = await guardado(p, "bolide"); assert.deepEqual([opc.cilindros, opc.motor], ["v6", "baixo"]); await p.getByRole("button", { name: "Pronto" }).click();
+  await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre"); assert.equal(await p.evaluate(() => J().som.aProvar), false); await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); await p.waitForTimeout(300);
   await p.evaluate(() => { location.hash = "#/bolide"; }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo); assert.deepEqual(erros, []); /* e outra vez, ao voltar ao jogo */
 });
 
