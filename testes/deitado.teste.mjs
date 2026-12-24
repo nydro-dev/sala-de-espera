@@ -46,12 +46,11 @@ test("rodar o telemóvel a meio do jogo refaz o tabuleiro", { timeout: 120000 },
     await abre(p, jogo);
     await p.waitForSelector(FAZ_FALTA[jogo][0]);
     await p.setViewportSize({ width: 844, height: 390 });
-    await p.waitForTimeout(250);
-    assert.deepEqual(await fora(p), [], jogo);
+    /* A máquina dos testes desenha devagar: espera-se que o tabuleiro se refaça, em vez de contar um tempo fixo. */
+    let f; for (let i = 0; i < 40 && (f = await fora(p)).length; i++) await p.waitForTimeout(250);
+    assert.deepEqual(f, [], jogo);
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.waitForTimeout(250);
-    const [e, d] = await p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right]; }, FAZ_FALTA[jogo][0]);
-    assert.ok(e >= -1 && d <= 391, jogo + ": de pé outra vez, cabe na largura");
+    await p.waitForFunction(s => { const r = document.querySelector(s).getBoundingClientRect(); return innerWidth === 390 && r.left >= -1 && r.right <= 391; }, FAZ_FALTA[jogo][0], { timeout: 10000 });
   }
   assert.deepEqual(erros, []);
   await c.close();

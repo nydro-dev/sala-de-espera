@@ -216,6 +216,8 @@
     }
   };
   addEventListener("resize", () => { if (raf) fxSize(); });
+  /* Ao rodar o telemóvel, o aviso pode chegar antes das medidas novas: repete-se quando tudo assentou, para os tabuleiros se refazerem. */
+  matchMedia("(orientation:landscape)").addEventListener("change", () => setTimeout(() => dispatchEvent(new Event("resize")), 350));
 
   /* ---------- Ranking local: top 10 por jogo e dificuldade ---------- */
   const TOP = 10;
