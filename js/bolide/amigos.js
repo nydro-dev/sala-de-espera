@@ -118,13 +118,14 @@ export function amigos(J) {
     const m = J.modo(); if (!J.aqui() && !(m === "fim" && K.X && K.X.rede)) return; const id = JSON.stringify([m, sala && [sala.gente, sala.opc, sala.fase, sala.dono], ap.final, !!ws || tentou < 2, motivo, ocupado, !!CV.bilhete(), faltam().map(k => k.n)]); if (id === feito && !sempre) return;
     const f = document.activeElement, k = f && raiz.contains(f) && (f.dataset.k || f.textContent); J.painel(); feito = id; if (k) { const n = [...raiz.querySelectorAll(".bo-lado button")].find(b => (b.dataset.k || b.textContent) === k); if (n) n.focus(); }
   }
+  const falta = f => f.length > 2 ? "Ainda faltam " + f.length + " amigos." : "Ainda a correr: " + rol(f.map(k => k.nome)) + ".";
   const diz = (t, c = "") => { const p = el("p", { class: "bo-espera " + c, role: "status" }); p.textContent = t; D.acoes.appendChild(p); };
   function painel() {
     const q = K.quadro; q.innerHTML = ""; D.dados.textContent = ""; if (!OL.ATIVO) { poe(D.perg, "Corridas com amigos"); q.appendChild(el("p", { class: "bo-texto" }, "Só funcionam em saladeespera.pages.dev.")); return void bt("Opções", J.opcoes, "", J.ICO.opcoes); }
     if (!CV.bilhete()) return semSala(q); if (!sala || motivo) return aLigar(q);
     const l = sala.gente, so = la().length < 2, c = el("div", { class: "bo-convite" }, "<span>Código</span><b></b>"), i = el("button", { type: "button", class: "btn" + (so ? " chama" : ""), "data-k": "convite" }, ui.ICON.share + "<span>Convidar</span>"); poe(D.perg, so ? "A sala está aberta" : la().length + " pessoas na sala"); D.dados.textContent = resumo(sala.opc);
     c.children[1].textContent = sala.codigo.slice(0, 3) + " " + sala.codigo.slice(3); i.onclick = () => { sound.tap(); CV.partilha(sala.codigo); }; c.appendChild(i); const u = el("div", { class: "bo-gente" + (l.length > 6 ? " muita" : ""), role: "group", "aria-label": "Quem está na sala" }); for (const g of l) u.appendChild(pessoa(g)); q.append(c, u);
-    if (!ws && tentou > 1) diz("Sem ligação. A tentar outra vez…", "mau"); else if (sala.fase === "prepara") diz("A preparar a corrida…"); else if (!acabaram()) diz(ap.eu && faltam().length ? "Ainda a correr: " + rol(faltam().map(k => k.nome)) + "." : "Estão a correr. Entras na próxima.");
+    if (!ws && tentou > 1) diz("Sem ligação. A tentar outra vez…", "mau"); else if (sala.fase === "prepara") diz("A preparar a corrida…"); else if (!acabaram()) diz(ap.eu && faltam().length ? falta(faltam()) : "Estão a correr. Entras na próxima.");
     else if (so) diz("Convida os teus amigos: basta-lhes o link. Se fores treinando no contra-relógio, avisamos-te quando chegarem."); else if (!manda()) diz("À espera que " + dono() + " comece."); else { bt("Começar", parte, "primary"); D.acoes.lastChild.disabled = !pronta(); }
     if (manda()) bt("Corrida", escolhas, "", XADREZ); bt("Opções", J.opcoes, "", J.ICO.opcoes); bt("Sair", sair, "", PORTA);
   }
@@ -156,7 +157,7 @@ export function amigos(J) {
   }
   /* Os botões por baixo da classificação, no fim: a próxima começa quando todos tiverem chegado. */
   function acabei(partilha) {
-    const f = faltam(); D.acoes.innerHTML = ""; if (!sala) diz("Já não estás nesta sala."); else if (f.length) diz("Ainda a correr: " + rol(f.map(k => k.nome)) + "."); else if (manda()) { bt("Outra corrida", parte, "primary", J.ICO.outra); D.acoes.lastChild.disabled = !pronta(); } else diz("À espera que " + dono() + " comece outra.");
+    const f = faltam(); D.acoes.innerHTML = ""; if (!sala) diz("Já não estás nesta sala."); else if (f.length) diz(falta(f)); else if (manda()) { bt("Outra corrida", parte, "primary", J.ICO.outra); D.acoes.lastChild.disabled = !pronta(); } else diz("À espera que " + dono() + " comece outra.");
     bt("Voltar à sala", J.menu, "", GENTE); bt("Partilhar", partilha, "", ui.ICON.share);
   }
 

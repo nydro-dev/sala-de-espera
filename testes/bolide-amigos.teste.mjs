@@ -3,7 +3,7 @@
    A sala por dentro está em sala-corrida.teste.mjs, e a que corre na Cloudflare em corrida-amigos.teste.mjs. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bancada, guardado, ecras, cabeNoPainel } from "./ajuda-bolide.mjs";
+import { bancada, guardado, ecras, cabeNoPainel, cabeNaCaixa } from "./ajuda-bolide.mjs";
 import { HOJE } from "./ajuda.mjs";
 import { Sala, TIQUE } from "../corridas/sala.js";
 const { VERSAO } = globalThis.SalaLogica.rede, { nova, abre } = bancada(), CODIGO = "7KQ2M9X", CONTAS = { 7: "Rui", 8: "Vera" };
@@ -26,7 +26,9 @@ function servidor() {
       ws.onClose(() => { if (s.sala) s.sala.desliga(L); });
     }),
     /* gente a fingir, para encher a sala: não conduz nem ouve */
-    povoa(nomes) { for (const nome of nomes) s.sala.liga({ id: 0, envia() {}, fecha() {} }, s.sala.entra({ nome }).bilhete); },
+    povoa(nomes) { for (const nome of nomes) s.sala.liga({ id: 0, envia() {}, fecha() {} }, s.sala.entra({ nome }).bilhete); s.sala.todos(); },
+    /* uma sala aberta pela Vera, que manda nela: quem está na página é convidado */
+    daVera(opc = {}) { s.nova(); const L = { id: 0, envia() {}, fecha() {} }; s.sala.liga(L, s.sala.cria(CODIGO, { nome: CONTAS[8], conta: 8, opc: { voltas: 1, ...opc } }).bilhete); return L; },
     /* Daqui para a frente só o teste faz andar o tempo. */
     async para(...l) { t = Date.now(); parado = true; for (const p of l) { await p.clock.pauseAt(new Date(HOJE + "T12:00:00Z")); await p.evaluate(() => J().Z._.ap.horas.esquece()); } },
     async anda(ms, ...l) { for (const fim = t + ms; t < fim;) { const passo = 50; for (let q = 0; q < passo; q += TIQUE) { t += Math.min(TIQUE, passo - q); if (anda) s.sala.tique(); } if (marca && t >= marca) { marca = 0; s.sala.acordou(); } await Promise.all(l.map(p => p.clock.runFor(passo))); } },
@@ -53,7 +55,7 @@ test("dois telemóveis: abre-se a sala, entra-se pelo convite, corre-se ao mesmo
   for (const [q, nome, r] of [[x, "Ana", y], [y, "Rui", x]]) { const [, vx, vz] = ve(q, nome), d = Math.hypot(vx - r.x, vz - r.z); assert.ok(d < 9, `${nome} está a ${d.toFixed(1)} m de onde o outro telemóvel o vê`); }
 
   /* a Ana vai ver uma mensagem: o computador conduz por ela, e ela volta ao volante onde o carro ia */
-  const carro = () => s.sala.R.gente.find(k => k.quem.nome === "Ana"); await esconde(b, true); await s.anda(3000, a, b); assert.equal(carro().auto, true); await esconde(b, false); await s.anda(800, a, b); assert.equal((await como(b)).modo, "pausa"); assert.match(await b.locator(".bo-dados").textContent(), /A corrida não para/); assert.equal(carro().auto, false);
+  const carro = () => s.sala.R.gente.find(k => k.quem.nome === "Ana"); await esconde(b, true); await s.anda(3000, a, b); assert.equal(carro().auto, true); await esconde(b, false); await s.anda(800, a, b); assert.equal((await como(b)).modo, "pausa"); assert.match(await b.locator(".bo-sub").textContent(), /A corrida não para/); assert.equal(carro().auto, false);
   await b.getByRole("button", { name: "Continuar" }).click(); await guia(b, .93); await s.anda(500, a, b); const z = await como(b); assert.equal(z.modo, "corre"); assert.ok(Math.hypot(z.x - carro().c.x, z.z - carro().c.z) < 9);
 
   await s.ate(async () => (await como(a)).modo === "fim" && (await como(b)).modo === "fim", "a chegada", 120, a, b); await s.anda(3400, a, b); assert.match((await acoes(b))[0], /^À espera que Rui comece outra\.$/); assert.deepEqual(await acoes(a), ["Outra corrida", "Voltar à sala", "Partilhar"]); await s.ate(() => s.sala.fase === "sala", "o fim da corrida", 40, a, b); await s.anda(1000, a, b);
@@ -69,6 +71,55 @@ test("dois telemóveis: abre-se a sala, entra-se pelo convite, corre-se ao mesmo
 const GENTE = ["Ana", "Zé Carlos", "Marta", "Tó", "Inês", "João Pedro", "Sofia", "Nuno", "Maria João"];
 test("cabe tudo na sala: de uma a dez pessoas, em todos os ecrãs, com os carros de toda a gente à vista", async () => {
   const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), faltas = [], percorre = await ecras(p, c, faltas), quantos = n => p.waitForFunction(n => document.querySelectorAll(".bo-pessoa").length === n, n); await percorre("sem sala", cabeNoPainel);
-  await p.getByRole("button", { name: "Abrir uma sala" }).click(); for (const n of [1, 2, 5, 7, 10]) { if (n > 1) s.povoa(GENTE.slice(s.sala.d.gente.length - 1, n - 1)); s.sala.todos(); await quantos(n); await percorre(n + (n > 1 ? " pessoas" : " pessoa"), cabeNoPainel); }
+  await p.getByRole("button", { name: "Abrir uma sala" }).click(); for (const n of [1, 2, 5, 7, 10]) { if (n > 1) s.povoa(GENTE.slice(s.sala.d.gente.length - 1, n - 1)); await quantos(n); await percorre(n + (n > 1 ? " pessoas" : " pessoa"), cabeNoPainel); }
   assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+});
+
+test("na sala: quem manda escolhe a corrida e tira quem quiser, cada um escolhe a sua pintura, e um nome esquisito é só um nome", async () => {
+  const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), caixa = p.locator("dialog[open]"), faltas = [], percorre = await ecras(p, c, faltas), nomes = () => p.locator(".bo-pessoa b").allTextContents(), quantos = n => p.waitForFunction(n => document.querySelectorAll(".bo-pessoa").length === n, n);
+  await p.getByRole("button", { name: "Abrir uma sala" }).click(); await quantos(1); s.povoa(["Ana", "<b>Zé</b>"]); await quantos(3); assert.deepEqual(await nomes(), ["Rui", "Ana", "<b>Zé</b>"]);
+  /* a corrida: fica escolhida para todos, e para a próxima sala */
+  await p.locator(".bo-acoes").getByRole("button", { name: "Corrida" }).click(); for (const [grupo, item] of [["Voltas", "5"], ["Carros na pista", "8"], ["Nível do computador", "Difícil"], ["De onde partimos", "Em último"]]) await caixa.locator(".field", { hasText: grupo }).getByText(item, { exact: true }).click(); await percorre("a corrida", cabeNaCaixa);
+  await caixa.getByRole("button", { name: "Pronto" }).click(); assert.deepEqual(s.sala.d.opc, { pista: "barlavento", voltas: 5, nivel: "dificil", carros: 8, partida: "tras" }); assert.deepEqual((await guardado(p, "bolide")).sala, { voltas: 5, nivel: "dificil", carros: 8, partida: "tras" }); assert.equal(await p.locator(".bo-dados").textContent(), "5 voltas, 8 carros. O computador completa a grelha, no nível difícil.");
+  /* a pintura: só as que estão livres */
+  await p.locator(".bo-pessoa.eu").click(); assert.equal(await caixa.locator(".bo-pinturas button").count(), 10); assert.equal(await caixa.locator(".bo-pinturas button:disabled").count(), 2); assert.deepEqual(await caixa.locator(".bo-pinturas button:disabled small").allTextContents(), ["É de Ana", "É de <b>Zé</b>"]); await percorre("a pintura", cabeNaCaixa); const antes = s.sala.d.gente[0].c;
+  await caixa.locator(".bo-pinturas button", { hasText: "Já a Seguir" }).click(); await caixa.waitFor({ state: "detached" }); await p.waitForFunction(() => J().Z.sala.gente[0].c !== "casa"); assert.notEqual(s.sala.d.gente[0].c, antes); await p.locator(".bo-pessoa.eu").click(); assert.match(await caixa.locator('[aria-checked="true"]').textContent(), /Já a SeguirÉ a tua/); await p.keyboard.press("Escape");
+  /* tirar alguém pede confirmação */
+  await p.locator(".bo-pessoa").nth(2).click(); assert.equal(await caixa.locator("#modal-title").textContent(), "Tirar <b>Zé</b> da sala?"); await percorre("tirar", cabeNaCaixa); await caixa.getByRole("button", { name: "Cancelar" }).click(); await p.locator(".bo-pessoa").nth(1).click(); await caixa.getByRole("button", { name: "Tirar", exact: true }).click(); await quantos(2); assert.deepEqual(s.sala.d.gente.map(g => g.n), ["Rui", "<b>Zé</b>"]);
+  await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); assert.match(await caixa.textContent(), /Se quiseres voltar, o código é 7KQ2M9X\./); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); assert.deepEqual(await acoes(p), ["Abrir uma sala", "Tenho um código", "Opções"]); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+});
+
+test("convites e surpresas: sala que já fechou, cheia ou a correr; aberta noutro sítio, sem rede, tirado da lista e app antiga", async () => {
+  const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), caixa = p.locator("dialog[open]"), faltas = [], percorre = await ecras(p, c, faltas), texto = p.locator(".bo-texto"), aviso = t => p.locator("#toasts, .toast").getByText(t).first().waitFor(), bilhete = async () => (await guardado(p, "bolide:sala")).b;
+  const escreve = async t => { await p.getByRole("button", { name: "Tenho um código" }).click(); await p.locator("#bo-cod").fill(t); await caixa.getByRole("button", { name: "Seguinte" }).click(); };
+  /* quem não tem conta não abre salas, mas entra nas dos outros */
+  await p.getByRole("button", { name: "Abrir uma sala" }).click(); await caixa.getByText("Para abrir uma sala precisas de uma conta").waitFor(); await p.keyboard.press("Escape"); await escreve("ABC 1234"); await caixa.getByText("Não há nenhuma sala com este código.").waitFor(); await percorre("sem sala", cabeNaCaixa); await caixa.getByRole("button", { name: "Fechar" }).last().click();
+  const H = s.daVera({ voltas: 10, pista: "linha" }); s.povoa(GENTE); await escreve("Olá! É o 7kq 2m9x, anda"); await caixa.getByText("Agora está cheia: cabem dez pessoas.").waitFor(); assert.equal(await p.locator("#bo-quem").count(), 0); await percorre("cheia", cabeNaCaixa);
+  s.sala.texto(H, { t: "tira", id: s.sala.d.gente[9].id }); await caixa.getByRole("button", { name: "Tentar outra vez" }).click(); await caixa.getByText("Também já lá estão Ana, Zé Carlos, Marta e mais 5.").waitFor(); assert.match(await caixa.textContent(), /Vera tem uma sala aberta no Bólide\. A corrida é na Linha, com 10 voltas\./); await percorre("convite", cabeNaCaixa);
+  await p.locator("#bo-quem").fill("Rita"); await caixa.getByRole("button", { name: "Entrar" }).click(); await p.locator(".bo-pessoa.eu").getByText("Rita").waitFor(); assert.deepEqual(await acoes(p), ["À espera que Vera comece.", "Opções", "Sair"]); assert.equal((await guardado(p, "settings")).name, "Rita", "da próxima já não se pergunta");
+  /* o mesmo lugar aberto noutro telemóvel: aqui para-se, e pode voltar-se */
+  s.sala.liga({ id: 0, envia() {}, fecha() {} }, await bilhete()); await texto.getByText("Esta sala ficou aberta noutro sítio, com o teu lugar.").waitFor(); assert.deepEqual(await acoes(p), ["Continuar aqui", "Opções", "Sair"]); await percorre("noutro sítio", cabeNoPainel); await p.getByRole("button", { name: "Continuar aqui" }).click(); await p.locator(".bo-convite").waitFor(); assert.equal(s.sala.d.gente.length, 10);
+  /* sem rede tenta sozinho, e volta ao mesmo lugar */
+  s.rede = false; s.ligacoes.at(-1).ws.close({ code: 1011 }); await p.locator(".bo-espera.mau").getByText("Sem ligação. A tentar outra vez…").waitFor(); await percorre("sem rede", cabeNoPainel); s.rede = true; await p.locator(".bo-espera").getByText("À espera que Vera comece.").waitFor(); assert.equal(s.sala.d.gente.length, 10);
+  s.sala.texto(H, { t: "tira", id: s.sala.d.gente[9].id }); await aviso("Quem manda na sala tirou-te da lista."); assert.deepEqual(await acoes(p), ["Abrir uma sala", "Tenho um código", "Opções"]); assert.equal(await guardado(p, "bolide:sala"), null);
+  /* a correr: entra-se na próxima. Se entretanto a sala fecha, diz-se; e uma app antiga não corre com as novas. */
+  const V = s.daVera(); s.povoa(["Ana"]); s.sala.texto(V, { t: "comeca" }); await escreve(CODIGO); await caixa.getByText("Estão a correr. Vês o fim desta corrida e entras na próxima.").waitFor(); await percorre("a correr", cabeNaCaixa); await caixa.getByRole("button", { name: "Entrar" }).click(); await p.locator(".bo-espera").getByText("A preparar a corrida…").waitFor();
+  s.sala = null; s.ligacoes.at(-1).ws.close({ code: 4004 }); await aviso("Esta sala já fechou."); assert.deepEqual(await acoes(p), ["Abrir uma sala", "Tenho um código", "Opções"]); s.daVera(); s.versao = VERSAO + 1; await escreve(CODIGO); await caixa.getByRole("button", { name: "Entrar" }).click(); await texto.getByText("Há uma versão nova da app. Fecha-a e volta a abri-la para correres com amigos.").waitFor(); assert.deepEqual(await acoes(p), ["Opções", "Sair"]); await percorre("app antiga", cabeNoPainel);
+  assert.deepEqual(faltas, []); assert.deepEqual(erros.filter(e => !/Failed to load resource/.test(e)), []); /* esses são os 404 e a falta de rede de propósito */
+});
+
+test("cabe tudo na corrida com amigos: a pausa e o resultado, em todos os ecrãs, a mandar e à espera", async () => {
+  const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos", sala: { voltas: 1, carros: 10, nivel: "facil", partida: "frente" } } } }), faltas = [], percorre = await ecras(p, c, faltas, () => s.anda(150, p)), poe = (q, t) => p.locator(q).evaluate((n, t) => { n.textContent = t; }, t);
+  await p.getByRole("button", { name: "Abrir uma sala" }).click(); await p.locator(".bo-convite").waitFor(); s.povoa(GENTE); await p.waitForFunction(() => document.querySelectorAll(".bo-pessoa").length === 10); await s.para(p); await p.getByRole("button", { name: "Começar" }).click(); await s.ate(async () => (await como(p)).modo === "corre", "a partida, sem esperar por quem não está", 40, p);
+  await p.locator('[data-a="pausa"]').click(); assert.deepEqual(await acoes(p), ["Continuar", "Opções", "Sair da sala"]); await percorre("pausa", cabeNoPainel); await p.getByRole("button", { name: "Continuar" }).click(); await guia(p, .95); await s.ate(async () => (await como(p)).modo === "fim", "a chegada", 200, p); await s.anda(3600, p); assert.deepEqual(await acoes(p), ["Outra corrida", "Voltar à sala", "Partilhar"]); await poe(".bo-capa h3", "10.º lugar"); await percorre("resultado de quem manda", cabeNoPainel);
+  await p.evaluate(() => { const n = document.querySelector(".bo-acoes"), t = document.createElement("p"); n.firstChild.remove(); t.className = "bo-espera"; t.textContent = "Ainda a correr: Maria João e Zé Carlos."; n.prepend(t); }); await percorre("resultado à espera", cabeNoPainel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+});
+
+test("quem está a treinar noutra pista é chamado para a corrida, e ao sair dela volta tudo ao que era", async () => {
+  const s = servidor(), volta = { medalha: "Bronze", melhor: { ms: 86543, parciais: [27000, 55000] } }, { p, erros } = await abre({ api: s.api, antes: s.liga, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos", pistas: { linha: volta } } } }), H = s.daVera(), modo = m => p.locator(`.bo[data-modo="${m}"]`).waitFor({ timeout: 60000 }), pista = () => p.evaluate(() => J().P.id);
+  await p.getByRole("button", { name: "Tenho um código" }).click(); await p.locator("#bo-cod").fill(CODIGO); await p.keyboard.press("Enter"); await p.locator("dialog[open]").getByRole("button", { name: "Entrar" }).click(); await p.locator(".bo-pessoa.eu").getByText("Rui").waitFor();
+  await p.locator('.bo-modos [data-a="tempo"]').click(); await p.locator('[data-pista="linha"]').click(); await p.waitForFunction(() => J().P.id === "linha" && !J().aCarregar, null, { timeout: 60000 }); await p.locator(".bo-acoes .primary").click(); await modo("corre"); assert.equal(await p.locator(".bo").getAttribute("data-tipo"), "tempo");
+  s.povoa(["Ana"]); await p.getByText("Ana entrou na sala do Bólide.").waitFor(); s.sala.texto(H, { t: "comeca" }); await p.getByText("A corrida com os teus amigos vai começar.").waitFor(); await modo("partida"); assert.equal(await pista(), "barlavento"); const q = await como(p); assert.deepEqual(q.carros.map(k => k[0]).filter(n => /Vera|Rui|Ana/.test(n)).sort(), ["Ana", "Rui", "Vera"]);
+  await p.locator('[data-a="pausa"]').click(); await p.getByRole("button", { name: "Sair da sala" }).click(); await p.locator("dialog[open]").getByRole("button", { name: "Sair", exact: true }).click(); await modo("menu"); assert.deepEqual(await acoes(p), ["Abrir uma sala", "Tenho um código", "Opções"]);
+  await p.locator('.bo-modos [data-a="tempo"]').click(); await p.locator('[data-pista="linha"]').click(); await p.waitForFunction(() => J().P.id === "linha", null, { timeout: 60000 }); const M = await guardado(p, "bolide"); assert.deepEqual(M.pistas.linha.melhor, volta.melhor); assert.deepEqual([M.melhor || null, await guardado(p, "bolide:volta:linha"), (await guardado(p, "rank")) || null], [null, null, null]); assert.deepEqual(erros, []);
 });

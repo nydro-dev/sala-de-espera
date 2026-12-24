@@ -174,8 +174,8 @@ export function corridas(J) {
   }
   function painel(modo) {
     if (modo === "menu") { poe(D.perg, "Escolhe a dificuldade"); escolhas(); return; }
-    const eu = X.eu, sobe = LC.NIVEIS[LC.NIVEIS.indexOf(X.N) + 1]; poe(D.perg, "Classificação"); classe(); poe(D.sub, (X.rede ? X.P.nome : X.N.nome) + ", " + voltas(X.voltas) + (modo === "fim" ? ", " + X.carros.length + " carros" : ""));
-    if (modo === "pausa") { D.dados.textContent = X.rede ? "A corrida não para: enquanto aqui estás, conduz o computador." : X.t ? "Vais em " + ord(eu.pos) + (X.voltas > 1 ? ", na volta " + Math.min(X.voltas, eu.feitas + 1) : "") : ""; return; }
+    const eu = X.eu, sobe = LC.NIVEIS[LC.NIVEIS.indexOf(X.N) + 1]; poe(D.perg, "Classificação"); classe(); poe(D.sub, X.rede && modo === "pausa" ? "A corrida não para: o computador conduz por ti." : (X.rede ? X.P.nome.replace(/^Circuito d[ao] /, "") : X.N.nome) + ", " + voltas(X.voltas) + (modo === "fim" ? ", " + X.carros.length + " carros" : ""));
+    if (modo === "pausa") { D.dados.textContent = X.t ? "Vais em " + ord(eu.pos) + (X.voltas > 1 ? ", na volta " + Math.min(X.voltas, eu.feitas + 1) : "") : ""; return; }
     poe(D.capa, lugar()); D.dados.textContent = !eu.melhor ? "" : "Melhor volta: " + tempo(eu.melhor * 1000) + (X.melhor.quem === eu ? ", a mais rápida" : "") + (novo && eu.pos > 1 && melhorEm(X.N.id).vezes > 1 ? ". Nunca tinhas ficado tão à frente." : "");
     if (X.rede) return J.amigos().fim(partilha); const acima = eu.pos === 1 && sobe; if (acima) J.bt("Subir a " + sobe.nome, () => { G.nivel = sobe.id; guarda(); J.parte(); }, "primary", J.ICO.sobe); J.bt("Outra vez", J.parte, acima ? "" : "primary", J.ICO.outra); J.bt("Menu", J.menu, "", J.ICO.opcoes); J.bt("Partilhar", partilha, "", ui.ICON.share);
   }

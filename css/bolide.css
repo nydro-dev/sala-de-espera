@@ -471,10 +471,17 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes{display:flex;gap:6px}
   .bo[data-lado="largo"]:is([data-tipo="amigos"],.rede) .bo-acoes{flex-wrap:wrap}
   .bo[data-lado="largo"] .bo-acoes .bo-espera{flex:1 0 100%;padding:0 2px;font-size:.95rem;line-height:1.300}
+  .bo[data-lado="largo"]:is([data-tipo="amigos"],.rede) .bo-espera:nth-last-child(3){display:-webkit-box;overflow:hidden;flex:1 1 0;min-width:0;-webkit-box-orient:vertical;-webkit-line-clamp:2} /* quem não manda só tem dois botões: o que se espera fica ao lado deles */
+  .bo[data-lado="largo"]:is([data-tipo="amigos"],.rede) .bo-espera:nth-last-child(3)~.btn{flex:none;padding:0 clamp(9px,1.700vw,16px)}
   .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn{flex:1 1 auto;padding:0 5px;font-size:min(.92rem,2.250vw)}
   .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn.primary{flex-grow:3;min-height:46px;font-size:min(1.050rem,2.400vw)}
   .bo[data-lado="largo"] .bo-convite{min-height:44px;padding-right:2px}
   .bo[data-lado="largo"] .bo-texto{font-size:1rem}
+  .bo-pinturas{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .bo-pinturas button{align-content:start;padding:9px 3px 7px;border-radius:14px}
+  .bo-pinturas .bo-mini{width:66px;margin-bottom:3px}
+  .bo-pinturas b{font-size:.9rem;line-height:1.150}
+  .bo-pinturas small{max-width:100%;font-size:.8rem;line-height:1.200;overflow-wrap:anywhere}
   .bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-acoes svg{display:none}
   .bo[data-lado="largo"] .bo-classe li{font-size:1rem}
   .bo[data-lado="largo"] .bo-classe i{height:14px}
@@ -524,6 +531,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 @media (max-width:359px){
   .bo-pistas button{gap:6px;padding:0 9px 0 7px;font-size:1rem}
   .bo-pistas svg{width:30px;height:21px}
+  .bo[data-lado="alto"] .bo-sub{font-size:1.120rem;line-height:1.250}
   .bo-rel b{font-size:1.700rem}
   .bo-faixa span{font-size:.9rem}
   .bo[data-tipo="corrida"] .bo-faixa{padding-inline:14px}
