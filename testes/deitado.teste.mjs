@@ -8,8 +8,9 @@ async function abre(p, jogo) {
   await p.evaluate(id => { localStorage.setItem("sde:seenHelp:" + id, "true"); location.hash = ""; }, jogo);
   await p.locator("#v-menu").waitFor({ state: "visible" });
   await p.evaluate(id => { location.hash = "#/" + id; }, jogo);
-  if (CASINO.includes(jogo)) { const b = p.getByRole("button", { name: /18 anos ou mais · Entrar/ }); await b.waitFor({ timeout: 3000 }).then(() => b.click(), () => 0); }
-  await p.locator("#v-game").waitFor({ state: "visible" });
+  /* O aviso do casino aparece sempre. Só se lhe davam 3 s e, se não chegasse a tempo, ficava-se à espera do jogo sem ter carregado em Entrar. */
+  if (CASINO.includes(jogo)) await p.getByRole("button", { name: /18 anos ou mais · Entrar/ }).click();
+  await p.waitForFunction(() => !document.getElementById("v-game").hidden); /* se não abrir, o erro diz como estava a página (ajuda.mjs) */
 }
 
 let A;
@@ -24,8 +25,9 @@ const FAZ_FALTA = {
 };
 const fora = p => p.evaluate(sels => sels.map(s => { const e = document.querySelector(s); if (!e) return s + " não existe"; const r = e.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ? s + " " + [r.left, r.top, r.right, r.bottom].map(Math.round) : null; }).filter(Boolean), FAZ_FALTA[p.jogo]);
 
+/* Com o relógio verdadeiro (semRelogio): aqui a data não interessa, e o simulado já deixou páginas paradas na máquina do GitHub (sueca.teste.mjs). */
 for (const [largura, altura] of [[812, 375], [568, 320]]) test(`deitado, ${largura}×${altura}: o tabuleiro e os botões da jogada cabem no ecrã`, { timeout: 200000 }, async () => {
-  const { c, p, erros } = await pagina(A.b, A.url, { largura, parado: true });
+  const { c, p, erros } = await pagina(A.b, A.url, { largura, parado: true, semRelogio: true });
   await p.setViewportSize({ width: largura, height: altura });
   for (const jogo of Object.keys(FAZ_FALTA)) {
     p.jogo = jogo;
@@ -39,7 +41,7 @@ for (const [largura, altura] of [[812, 375], [568, 320]]) test(`deitado, ${largu
 });
 
 test("rodar o telemóvel a meio do jogo refaz o tabuleiro", { timeout: 120000 }, async () => {
-  const { c, p, erros } = await pagina(A.b, A.url, { largura: 390, parado: true });
+  const { c, p, erros } = await pagina(A.b, A.url, { largura: 390, parado: true, semRelogio: true });
   for (const jogo of ["dobra", "soli", "cobra", "minas"]) {
     p.jogo = jogo;
     await p.setViewportSize({ width: 390, height: 844 });
