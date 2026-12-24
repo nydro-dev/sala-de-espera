@@ -97,6 +97,8 @@ export async function cena(tela, o = {}) {
     tamanho(w, h, dpr) { larg = w; alt = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; api.desvia(dvx, dvy); },
     /* Os adversários da corrida (LG.corrida.RIVAIS), ou nenhum. O que os desenha só vem quando se corre contra alguém. */
     async corrida(l) { if (rv) { c.remove(rv.grupo); larga(rv.grupo); rv = null; } if (!l) return; const { adversarios } = await import("./rivais.js"); rv = adversarios(l); c.add(rv.grupo); await r.compileAsync(c, cam).catch(() => 0); },
+    /* Corridas com amigos: a pintura do carro de quem joga ({ base, clara, viva, senha, equipa, tipo, curto }; sem nada, a da casa) e os nomes a pôr nas asas dos outros, por pintura. */
+    pinta(q, nomes) { eu.pinta(q); if (rv) rv.nomes(nomes || {}); },
     get rivais() { return rv; },
     /* empurra a imagem para o lado (fração do ecrã), para o carro não ficar por trás do menu */
     desvia(x, y) { dvx = x; dvy = y; if (x || y) cam.setViewOffset(larg, alt, x * larg, y * alt, larg, alt); else cam.clearViewOffset(); cam.updateProjectionMatrix(); },
