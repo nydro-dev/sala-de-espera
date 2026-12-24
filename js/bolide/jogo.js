@@ -261,14 +261,14 @@ export async function abre(sitio, G) {
   function quadro(agora) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
-    if (modo === "fim") { const festa = emFesta(); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt); const e = K.X && K.X.eu.E; if (festa && sm && e) sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); return; }
+    if (modo === "fim") { const festa = emFesta(); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt); const e = K.X && K.X.eu.E; if (festa && sm && e) { sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); K.ouve(dt, false, MOTOR[opc.motor]); } return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida" && viva()) { C.ac = comandos(C).ac; if (K.grelha(dt)) { poeModo("corre"); conta("Vai!"); } }
     else if (modo === "partida") { tPart += dt; const n = tPart < .8 ? 0 : 4 - Math.floor((tPart - .8) / 1 + 1); if (n !== contou && n > 0) { contou = n; conta(String(n)); if (sm) sm.apito(495, .14, .16); } }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return;
     const X = viva(); if (tPlaca > 0 && (tPlaca -= dt) <= 0) escondePlaca(); if (tFixa > 0) tFixa -= dt; if (tDica > 0 && modo === "corre" && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && modo === "corre" && (X ? X.t > 1.100 : C.dist > P.partida[1] + 60)) conta("");
-    if (modo === "corre" && !(X && X.t < 5)) { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = X && modo === "partida" ? cx.parado(C.ac, dt) : cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor]);
+    if (modo === "corre" && !(X && X.t < 5)) { if (C.piso > 1) tFora += dt; tParado = C.v < 3 || C.contra || C.piso === 3 && C.v < 11 ? tParado + dt : 0; R.classList.toggle("parado", tParado > .9); if (tParado > 6) { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = X && modo === "partida" ? cx.parado(K.luzes || opc.ajuda === "manual" ? C.ac : 0, dt) : cx.anda(E, dt); if (sm) { sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor]); if (X) K.ouve(dt, opc.camara !== "longe", MOTOR[opc.motor]); }
   }
 
   /* ---------- Menu e pausa: o mesmo painel ---------- */

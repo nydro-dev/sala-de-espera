@@ -2,6 +2,8 @@
    Quem decide a corrida é js/logic/corrida.js; o carro, os comandos, as câmaras e o relógio são os do jogo.js, que chama daqui o que é só das corridas. */
 import "../logic/corrida.js";
 import { cor } from "./rivais.js";
+import { caixa } from "./som.js";
+import { VOZES } from "./motor.js";
 
 const LC = SalaLogica.corrida, { DT } = SalaLogica.bolide, { el, esc, settings, sound, vibrate, ui, fx } = Sala, lim = (v, a, b) => v < a ? a : v > b ? b : v;
 const VOLTAS = [1, 3, 5, 10], CARROS = [2, 4, 6, 8, 10], PARTIDAS = [["frente", "À frente"], ["meio", "A meio"], ["tras", "Em último"]];
@@ -19,14 +21,14 @@ export function corridas(J) {
 
   let X = null, V = null, sobra = 0, tL = 0, larga = 0, acesas = 0, tHud = 0, tFaixa = 0, posVista = 0, tMuda = 0, festa = 0, tClasse = 0, novo = false; /* X: a corrida; V: a que passa atrás do menu */
   /* ---------- Mostradores ---------- */
-  const torre = el("ol", { class: "bo-torre" }, "<li><b></b><i></i><span></span><em></em></li>".repeat(3)), linhas = [...torre.children], luzes = el("div", { class: "bo-luzes" }, "<i></i>".repeat(5)), faixa = el("div", { class: "bo-faixa" }, "<b></b><span></span>"), lados = ["e", "d"].map(l => el("i", { class: "bo-perto " + l })), nomes = [0, 1, 2].map(() => el("b", { class: "bo-nome r" })), cone = el("i", { class: "bo-cone" }, "Cone de ar"), chega = el("div", { class: "bo-chegada", "aria-hidden": "true" }, "<b></b><span></span>"), caixa = el("div", { class: "bo-corrida" });
-  const pontos = LC.RIVAIS.map(q => { const n = el("i", { class: "r" }); n.style.background = cor(q); return n; }), mapa = raiz.querySelector(".bo-mapa"); mapa.querySelector(".f").before(...pontos); raiz.querySelector(".bo-hud").append(torre, luzes, faixa, ...lados, ...nomes); raiz.querySelector(".bo-vel").append(cone); D.placa.after(chega); D.tabela.after(caixa);
+  const torre = el("ol", { class: "bo-torre" }, "<li><b></b><i></i><span></span><em></em></li>".repeat(3)), linhas = [...torre.children], luzes = el("div", { class: "bo-luzes" }, "<i></i>".repeat(5)), faixa = el("div", { class: "bo-faixa" }, "<b></b><span></span>"), lados = ["e", "d"].map(l => el("i", { class: "bo-perto " + l })), nomes = [0, 1, 2].map(() => el("b", { class: "bo-nome r" })), cone = el("i", { class: "bo-cone" }, "Cone de ar"), chega = el("div", { class: "bo-chegada", "aria-hidden": "true" }, "<b></b><span></span>"), quadro = el("div", { class: "bo-corrida" });
+  const pontos = LC.RIVAIS.map(q => { const n = el("i", { class: "r" }); n.style.background = cor(q); return n; }), mapa = raiz.querySelector(".bo-mapa"); mapa.querySelector(".f").before(...pontos); raiz.querySelector(".bo-hud").append(torre, luzes, faixa, ...lados, ...nomes); raiz.querySelector(".bo-vel").append(cone); D.placa.after(chega); D.tabela.after(quadro);
   function avisa(t, sub = "", tom = "", dura = 2.6) { poe(faixa.children[0], t); poe(faixa.children[1], sub); faixa.className = "bo-faixa on " + tom; tFaixa = dura; }
 
   /* ---------- Uma corrida ---------- */
   function monta(o) {
     const n = G.carros, X = LC.nova(Object.assign({ nivel: G.nivel, voltas: G.voltas, carros: n, lugar: G.partida === "frente" ? 1 : G.partida === "tras" ? n : Math.round(n / 2), semente: sorte(), nome: settings.name || "Tu" }, o));
-    for (const k of X.carros) { k.a = copia({}, k.c); k.E = {}; } X.vistos = LC.RIVAIS.map(q => { const k = X.carros.find(c => c.quem === q); if (k) k.ponto = pontos[LC.RIVAIS.indexOf(q)]; return k ? k.E : null; }); return X;
+    X.carros.forEach((k, j) => { k.a = copia({}, k.c); k.E = {}; k.cx = caixa(); k.tom = 1 + (j % 5 - 2) * .011; }); /* tom: não há dois motores iguais */ X.vistos = LC.RIVAIS.map(q => { const k = X.carros.find(c => c.quem === q); if (k) k.ponto = pontos[LC.RIVAIS.indexOf(q)]; return k ? k.E : null; }); return X;
   }
   /* Um passo de todos. Quem volta à pista muda de sítio num instante: não se desenha a deslizar até lá. */
   function passa(X, m) { for (const k of X.carros) copia(k.a, k.c); LC.passo(X, m); for (const k of X.carros) if (Math.abs(k.c.x - k.a.x) + Math.abs(k.c.z - k.a.z) > 9) copia(k.a, k.c); }
@@ -64,6 +66,20 @@ export function corridas(J) {
     for (; j < 3; j++) nomes[j].style.opacity = "0";
   }
 
+  /* ---------- Os motores dos outros ----------
+     De cada carro sabe-se o sítio, a distância e se se afasta ou aproxima: atrás dele o escape ouve-se aberto, à frente mais surdo, e quem passa muda de tom.
+     Só têm voz os mais próximos; cada um fica com a sua até haver outros bem mais perto. */
+  let vozes = [];
+  function ouve(dt, dentro, motor) {
+    const sm = J.som(); if (!sm || !X) return; const e = X.eu.E, na = X.fase === "grelha", l = X.carros.filter(k => !k.eu);
+    for (const k of l) { const o = k.E; k.troca = na ? k.cx.parado(acesas ? 1 : 0, dt) : k.cx.anda(o, dt); k.longe = Math.hypot(o.x - e.x, o.z - e.z); } l.sort((a, b) => a.longe - b.longe);
+    vozes = Array.from({ length: VOZES }, (_, j) => vozes[j] && l.indexOf(vozes[j]) >= 0 && l.indexOf(vozes[j]) <= VOZES ? vozes[j] : null); for (const k of l.slice(0, VOZES)) if (!vozes.includes(k)) { const j = vozes.indexOf(null); if (j >= 0) vozes[j] = k; }
+    sm.pelotao(vozes.map(k => {
+      if (!k) return null; const o = k.E, d = Math.max(1, k.longe), x = (o.x - e.x) / d, z = (o.z - e.z) / d, foge = x * (o.vx - e.vx) + z * (o.vz - e.vz), atras = .5 + .5 * (x * Math.cos(o.h) + z * Math.sin(o.h)), lado = (z * Math.cos(e.h) - x * Math.sin(e.h)) * d / (d * .7 + 3), n = X.carros.indexOf(k);
+      return [n, k.cx.rpm * k.tom * (na ? 1 + .035 * Math.sin(tL * 2.3 + n * 1.9) : 1) * lim(1 / (1 + 1.3 * foge / 343), .75, 1.35), na ? acesas ? .8 : .15 : o.ac, k.troca, 3.8 / (4 + d) * (.5 + .5 * atras) * (dentro ? .8 : 1) * motor, lim(lado, -1, 1) * .85, (1800 + 9500 * Math.exp(-d / 70)) * (.55 + .45 * atras) * (dentro ? .7 : 1)];
+    }));
+  }
+
   /* ---------- A partida ----------
      Cinco luzes, uma de cada vez; quando se apagam, é partir. Ninguém sabe quando: quem joga está preso até lá, por isso não há falsas partidas. */
   function nova() {
@@ -95,16 +111,16 @@ export function corridas(J) {
   }
   let lista = null;
   function classe() {
-    if (!lista || lista.children.length !== X.ordem.length || !lista.isConnected) { caixa.innerHTML = ""; lista = el("ol", { class: "bo-classe" }, X.ordem.map(() => "<li><b></b><i></i><span></span><em></em></li>").join("")); caixa.appendChild(lista); }
+    if (!lista || lista.children.length !== X.ordem.length || !lista.isConnected) { quadro.innerHTML = ""; lista = el("ol", { class: "bo-classe" }, X.ordem.map(() => "<li><b></b><i></i><span></span><em></em></li>").join("")); quadro.appendChild(lista); }
     X.ordem.forEach((k, j) => { const n = lista.children[j], [p, c, nome, t] = n.children; n.className = (k.eu ? "eu" : "") + (X.vencedor && !k.fim ? " falta" : ""); poe(p, String(j + 1)); c.style.background = cor(k.quem.id); poe(nome, k.quem.nome); poe(t, tempoDe(k, j)); });
   }
 
   /* ---------- Escolher a corrida ---------- */
   function escolhas() {
-    lista = null; caixa.innerHTML = ""; const muda = (k, v, outra) => { if (G[k] === v) return; G[k] = v; guarda(); sound.tap(); if (outra) V = null; marca(); }, grupos = [];
+    lista = null; quadro.innerHTML = ""; const muda = (k, v, outra) => { if (G[k] === v) return; G[k] = v; guarda(); sound.tap(); if (outra) V = null; marca(); }, grupos = [];
     const marca = () => { for (const [k, l] of grupos) for (const [n, v] of l) n.setAttribute("aria-checked", String(G[k] === v)); };
-    const niveis = el("div", { class: "bo-niveis", role: "radiogroup", "aria-label": "Dificuldade" }), l = LC.NIVEIS.map((n, j) => { const r = melhorEm(n.id), b = el("button", { type: "button", role: "radio" }, '<i class="n' + (j + 1) + '"></i><b>' + n.nome + "</b><small>" + (r ? (r.pos === 1 ? "Ganhaste" : ord(r.pos) + " lugar") : "Por correr") + "</small>"); if (r && r.pos === 1) b.classList.add("ganhou"); b.onclick = () => muda("nivel", n.id, true); niveis.appendChild(b); return [b, n.id]; }); grupos.push(["nivel", l]); caixa.appendChild(niveis);
-    for (const [k, nome, op] of [["voltas", "Voltas", VOLTAS.map(v => [v, v])], ["carros", "Carros", CARROS.map(v => [v, v])], ["partida", "Partida", PARTIDAS]]) { const d = el("div", { class: "bo-escolha", role: "radiogroup", "aria-label": nome }, "<span>" + nome + "</span><div></div>"), z = d.querySelector("div"); grupos.push([k, op.map(([v, t]) => { const b = el("button", { type: "button", role: "radio" }, String(t)); b.onclick = () => muda(k, v, k !== "voltas"); z.appendChild(b); return [b, v]; })]); caixa.appendChild(d); }
+    const niveis = el("div", { class: "bo-niveis", role: "radiogroup", "aria-label": "Dificuldade" }), l = LC.NIVEIS.map((n, j) => { const r = melhorEm(n.id), b = el("button", { type: "button", role: "radio" }, '<i class="n' + (j + 1) + '"></i><b>' + n.nome + "</b><small>" + (r ? (r.pos === 1 ? "Ganhaste" : ord(r.pos) + " lugar") : "Por correr") + "</small>"); if (r && r.pos === 1) b.classList.add("ganhou"); b.onclick = () => muda("nivel", n.id, true); niveis.appendChild(b); return [b, n.id]; }); grupos.push(["nivel", l]); quadro.appendChild(niveis);
+    for (const [k, nome, op] of [["voltas", "Voltas", VOLTAS.map(v => [v, v])], ["carros", "Carros", CARROS.map(v => [v, v])], ["partida", "Partida", PARTIDAS]]) { const d = el("div", { class: "bo-escolha", role: "radiogroup", "aria-label": nome }, "<span>" + nome + "</span><div></div>"), z = d.querySelector("div"); grupos.push([k, op.map(([v, t]) => { const b = el("button", { type: "button", role: "radio" }, String(t)); b.onclick = () => muda(k, v, k !== "voltas"); z.appendChild(b); return [b, v]; })]); quadro.appendChild(d); }
     marca();
   }
   function painel(modo) {
@@ -120,12 +136,12 @@ export function corridas(J) {
   }
 
   return {
-    get X() { return X; }, get V() { return V; }, G, nova, grelha, hud, painel, depois, montra, interpola, avisa,
+    get X() { return X; }, get V() { return V; }, G, nova, grelha, hud, painel, depois, montra, interpola, avisa, ouve, get luzes() { return acesas; },
     passo(m) { passa(X, m); for (const q of X.avisos) trata(q); X.avisos.length = 0; },
     guia: () => LC.guia(X), /* os pedais de quem escolheu não os ter: guarda distância a quem vai à frente */
     /* o que mostra o volante, na cabina */
     painelDoVolante() { const eu = X.eu, o = X.ordem[eu.pos === 1 ? 1 : eu.pos - 2]; return { nome: ord(eu.pos), dif: eu.pos === 1 ? -1 : 1, difT: X.t < 1.5 || !o ? "--" : eu.pos === 1 ? fosso(eu, o) : fosso(o, eu), tempo: relogio() }; },
-    larga() { X = null; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; raiz.classList.remove("cone", "festa"); },
+    larga() { const sm = J.som(); if (sm && X) sm.pelotao([]); X = null; vozes = []; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; raiz.classList.remove("cone", "festa"); },
     outraPista() { V = null; X = null; }
   };
   function relogio() { const t = Math.max(0, X.t - X.eu.tVolta), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); }

@@ -1,6 +1,6 @@
 /* Bólide — o som: a caixa de velocidades, o motor e o resto do carro (motor.js, que corre à parte da página) e, por cima, as pancadas e os
    apitos do relógio. Tudo feito na hora, sem ficheiros. */
-import { CAMPOS, FIM_ROTACOES as TOPO } from "./motor.js";
+import { CAMPOS, VOZ, VOZES, FIM_ROTACOES as TOPO } from "./motor.js";
 const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- Caixa ----------
@@ -30,7 +30,7 @@ const carregados = new WeakMap(), carrega = ac => { if (!carregados.has(ac)) car
 
 export function som(ac) {
   const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(); saida.gain.value = 0; mesa.threshold.value = -9; mesa.knee.value = 9; mesa.ratio.value = 6; mesa.attack.value = .004; mesa.release.value = .18; saida.connect(mesa).connect(ac.destination);
-  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0;
+  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length), vozes = new Float32Array(VOZ.length * VOZES); let no = null, fim = false, ligado = false, prova = 0, vez = 0;
   const pronto = (ac.audioWorklet ? carrega(ac) : Promise.reject()).then(() => {
     if (fim) return; no = new AudioWorkletNode(ac, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(saida);
   }).catch(() => 0); /* sem isto fica só o resto */
@@ -48,6 +48,8 @@ export function som(ac) {
     },
     /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido */
     anda(e, cx, troca, dentro, motor) { if (!no) return; dados.set([cx.rpm, e.ac, e.tr, e.v, lim(e.desliza - .1, 0, 1), +(e.piso === 1), +(e.piso === 2), +(e.piso === 3), +dentro, motor, troca]); no.port.postMessage(dados); },
+    /* os carros à volta, a cada imagem de uma corrida: de cada um, os valores por ordem de VOZ; os que faltarem calam-se */
+    pelotao(l) { if (!no) return; vozes.fill(0); for (let j = 0; j < VOZES; j++) l[j] ? vozes.set(l[j], j * VOZ.length) : vozes[j * VOZ.length] = -1; no.port.postMessage(vozes); },
     pancada(f) { const g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(), t = ac.currentTime; a.type = "lowpass"; a.frequency.value = 420; s.buffer = b; g.gain.setValueAtTime(Math.min(1.4, f * .12), t); g.gain.exponentialRampToValueAtTime(.001, t + .32); s.connect(a).connect(g).connect(saida); s.start(t, Math.random() * .3); s.stop(t + .35); },
     /* um apito curto (contagem e parciais) */
     apito(f, dur = .12, vol = .16) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(mesa); o.start(t); o.stop(t + dur + .02); },
