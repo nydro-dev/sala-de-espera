@@ -211,6 +211,6 @@
   /* A entrada lançada: o piloto automático traz o carro da última curva até perto da meta, sempre da mesma maneira. */
   function lancado() { const P = ideal(), s = P.partida[0], i = Math.round((P.L + s) / P.ds); return novo(s, P.linha[i], P.vi[i] * .93); }
 
-  LG.bolide = { DT, HZ, PI, usa, pista, ideal, perfil, solo, novo, lancado, passo, frente, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO };
+  LG.bolide = { DT, HZ, PI, usa, pista, ideal, perfil, solo, novo, lancado, passo, frente, piloto, comando, codigo, decifra, escreve, le, estado, carro, repetir, arco, PILOTOS, PARCIAIS, TRAVA, LADO, ARRASTO, puxa, peso };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.bolide;
 })(typeof globalThis !== "undefined" ? globalThis : this);
