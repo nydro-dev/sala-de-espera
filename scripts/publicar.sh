@@ -11,4 +11,6 @@ cp -r index.html privacidade.html moderar.html manifest.webmanifest sw.js css js
 resumo=$(cd .publicar && find . -type f ! -name sw.js -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-10)
 sed -i "s/CONTEUDO = \"\"/CONTEUDO = \"$resumo\"/" .publicar/sw.js
 grep -q "CONTEUDO = \"$resumo\"" .publicar/sw.js
+# Primeiro o Worker das salas de corridas (corridas/), porque o site liga-se a ele. A chave precisa também da permissão para Workers.
+npx --no-install wrangler deploy -c corridas/wrangler.toml
 npx --no-install wrangler pages deploy .publicar --project-name saladeespera --branch main --commit-dirty=true

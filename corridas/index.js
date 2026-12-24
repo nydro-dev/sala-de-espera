@@ -15,6 +15,7 @@ const bilhete = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uin
 export class Corrida extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.L = new Map(); this.tic = null; this.hora = null;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(".", ".")); /* à espera na sala, cada aparelho pergunta de vez em quando se ainda há ligação: responde a Cloudflare, sem acordar isto */
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get("sala"); this.hora = await ctx.storage.getAlarm(); this.sala = this.nova(d);
       for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(), L = this.linha(ws); if (!a || !a.id || !this.sala.retoma(L, a.id)) L.fecha(4004, "fechou"); }

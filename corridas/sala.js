@@ -15,7 +15,8 @@ export const CORES = ["casa", "maximo", "luis", "oscar", "jorge", "lanca", "valt
 export const OPCOES = { pista: Object.keys(globalThis.SALA_CIRCUITOS), voltas: [1, 3, 5, 10], nivel: C.NIVEIS.map(n => n.id), carros: [0, 4, 6, 8, 10], partida: ["frente", "meio", "tras"] }; /* carros: até quantos se completa a grelha com o computador (0: só pessoas) */
 const PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 const PREPARA = 20 * SEG, AVISO = .7 * SEG, LUZ1 = .9 * SEG, LUZ = .6 * SEG; /* o mais que se espera por quem ainda está a abrir o circuito; tempo para a hora da partida chegar a todos; até à primeira luz e entre luzes */
-const CALADO = 2.5 * SEG, DONO = 15 * SEG, FORA = 60 * SEG, VAZIA = 10 * 60 * SEG, VELHA = 12 * 3600 * SEG; /* sem notícias, o computador pega no carro; quem fez a sala e saiu deixa de mandar; quem saiu perde o lugar; sala sem ninguém; idade máxima */
+const CALADO = 2.5 * SEG, DONO = 15 * SEG, FORA = 60 * SEG, NUNCA = 20 * SEG, VAZIA = 10 * 60 * SEG, VELHA = 12 * 3600 * SEG; /* sem notícias, o computador pega no carro; quem fez a sala e saiu deixa de mandar; quem saiu perde o lugar; quem o pediu e nunca se ligou; sala sem ninguém; idade máxima */
+const prazo = g => g.visto ? FORA : NUNCA;
 const RESTO = 25, ATRASO = 150; /* segundos de corrida a dar aos carros do computador depois de acabarem as pessoas, e a toda a gente depois de haver vencedor */
 const opcoes = (o, antes) => { const r = Object.assign({}, antes); for (const k in OPCOES) if (o && OPCOES[k].includes(o[k])) r[k] = o[k]; return r; };
 export const DE_ORIGEM = { pista: "barlavento", voltas: 3, nivel: "medio", carros: 6, partida: "meio" };
@@ -63,13 +64,13 @@ export class Sala {
   passaDono() { const g = this.d.gente.find(q => this.ligada(q.id)); if (g) this.d.dono = g.id; }
   /* Tira da lista quem saiu há muito, menos a meio de uma corrida. */
   arruma() {
-    const t = this.x.agora(), d = this.d, n = d.gente.length; if (this.fase === "sala") d.gente = d.gente.filter(g => this.ligada(g.id) || !g.saiu || t - g.saiu < FORA); for (const id of [...this.on.keys()]) if (!this.pessoa(id) && !this.on.get(id).L) this.on.delete(id);
+    const t = this.x.agora(), d = this.d, n = d.gente.length; if (this.fase === "sala") d.gente = d.gente.filter(g => this.ligada(g.id) || !g.saiu || t - g.saiu < prazo(g)); for (const id of [...this.on.keys()]) if (!this.pessoa(id) && !this.on.get(id).L) this.on.delete(id);
     const antes = d.dono; if (this.semDono()) this.passaDono(); return n !== d.gente.length || antes !== d.dono;
   }
   /* A que horas é preciso voltar a olhar para isto, se não acontecer nada até lá. */
   marcaHora() {
     const t = this.x.agora(); if (this.fase !== "sala") return this.x.acorda(this.fase === "prepara" ? Math.max(t + 50, this.limite) : 0);
-    const l = this.alguem ? this.d.gente.filter(g => !this.ligada(g.id)).flatMap(g => [g.saiu + FORA].concat(g.id === this.d.dono ? g.saiu + DONO : [])).filter(q => q > t) : [this.d.vazia + VAZIA]; l.push(this.d.criada + VELHA); this.x.acorda(Math.max(t + 50, Math.min(...l)));
+    const l = this.alguem ? this.d.gente.filter(g => !this.ligada(g.id)).flatMap(g => [g.saiu + prazo(g)].concat(g.id === this.d.dono ? g.saiu + DONO : [])).filter(q => q > t) : [this.d.vazia + VAZIA]; l.push(this.d.criada + VELHA); this.x.acorda(Math.max(t + 50, Math.min(...l)));
   }
   acordou() {
     const t = this.x.agora(); if (this.fase === "prepara" && t >= this.limite) return this.parte(); if (this.fase !== "sala") return;
