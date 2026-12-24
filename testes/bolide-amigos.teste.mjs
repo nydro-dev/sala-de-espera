@@ -108,6 +108,27 @@ test("convites e surpresas: sala que já fechou, cheia ou a correr; aberta noutr
   assert.deepEqual(faltas, []); assert.deepEqual(erros.filter(e => !/Failed to load resource/.test(e)), []); /* esses são os 404 e a falta de rede de propósito */
 });
 
+test("o ecrã não se apaga enquanto se espera pelos amigos, e só até se sair", async () => {
+  /* A licença para o manter aceso, a fingir, demora o seu tempo a chegar. Cada uma que se peça e não se devolva deixa o ecrã aceso para sempre. */
+  const licencas = p => p.addInitScript(() => { const l = window.licencas = new Set(); navigator.wakeLock.request = () => new Promise(f => setTimeout(() => { const q = new EventTarget(); q.release = async () => { if (l.delete(q)) q.dispatchEvent(new Event("release")); }; l.add(q); f(q); }, 80)); });
+  const s = servidor(), { p, erros } = await abre({ api: s.api, antes: async p => { await licencas(p); await s.liga(p); }, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), quantas = async n => { await p.waitForTimeout(400); assert.equal(await p.evaluate(() => licencas.size), n); };
+  await quantas(0); await p.getByRole("button", { name: "Abrir uma sala" }).click(); await p.locator(".bo-convite").waitFor(); for (let j = 0; j < 5; j++) s.sala.todos(); await quantas(1);
+  await p.locator('.bo-modos [data-a="tempo"]').click(); await quantas(0); await p.locator('.bo-modos [data-a="amigos"]').click(); for (let j = 0; j < 5; j++) s.sala.todos(); await quantas(1);
+  await esconde(p, true); await p.evaluate(() => licencas.forEach(q => q.release())); await quantas(0); await esconde(p, false); await quantas(1); /* escondida a app, o telemóvel fica com ela */
+  await p.evaluate(() => { location.hash = "#/"; }); await p.locator(".bo").waitFor({ state: "detached" }); await quantas(0); assert.deepEqual(erros, []);
+});
+
+test("a corrida pode começar sem se ter tocado em nada: o som e a inclinação ligam-se ao primeiro toque", async () => {
+  /* como no iPhone: fora de um toque ou de uma tecla, o navegador não deixa haver som nem usar a inclinação */
+  const preso = p => p.addInitScript(() => { const A = AudioContext, { resume } = A.prototype, nao = () => Promise.reject(new DOMException("é preciso um toque", "NotAllowedError")); let toque = false; for (const n of ["touchend", "pointerup", "keydown"]) addEventListener(n, () => { toque = true; setTimeout(() => { toque = false; }, 0); }, true);
+    A.prototype.resume = function () { return toque ? resume.call(this) : nao(); }; window.AudioContext = class extends A { constructor() { super(); if (!toque) this.suspend(); } }; window.perguntas = 0; DeviceOrientationEvent.requestPermission = () => toque ? (window.perguntas++, new Promise(f => setTimeout(() => f("granted"), 100))) : nao(); });
+  const s = servidor(), H = s.daVera(), b = s.sala.entra({ nome: "Rui", conta: 7 }).bilhete, { p, erros } = await abre({ api: s.api, antes: async p => { await preso(p); await s.liga(p); }, guardado: { ...conta(7), settings: { sala3d: "nao", sound: true }, "bolide:sala": { codigo: CODIGO, b, nome: "Rui", em: Date.parse(HOJE + "T10:00:00Z") }, bolide: { opc: { volante: "inclinar" }, vezes: 5, tipo: "amigos" } } });
+  const som = q => p.waitForFunction(q => Sala.audio().state === q, q, { timeout: 5000 }), volante = () => p.evaluate(() => { dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: 0, gamma: 24 })); return [J().opc.volante, J().pede().vol > .2]; });
+  await p.locator(".bo-pessoa.eu").getByText("Rui").waitFor(); s.sala.texto(H, { t: "comeca" }); await p.locator('.bo[data-modo="partida"]').waitFor({ timeout: 60000 }); await som("suspended"); assert.deepEqual(await volante(), ["inclinar", false]);
+  await p.touchscreen.tap(180, 300); await som("running"); await p.waitForTimeout(250); assert.deepEqual(await volante(), ["inclinar", true]); assert.equal(await p.evaluate(() => perguntas), 1, "pergunta-se uma vez só");
+  await p.evaluate(() => Sala.audio().suspend()); await som("suspended"); await p.keyboard.press("ArrowUp"); await som("running"); assert.deepEqual(erros, []);
+});
+
 test("cabe tudo na corrida com amigos: a pausa e o resultado, em todos os ecrãs, a mandar e à espera", async () => {
   const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos", sala: { voltas: 1, carros: 10, nivel: "facil", partida: "frente" } } } }), faltas = [], percorre = await ecras(p, c, faltas, () => s.anda(150, p)), poe = (q, t) => p.locator(q).evaluate((n, t) => { n.textContent = t; }, t);
   await p.getByRole("button", { name: "Abrir uma sala" }).click(); await p.locator(".bo-convite").waitFor(); s.povoa(GENTE); await p.waitForFunction(() => document.querySelectorAll(".bo-pessoa").length === 10); await s.para(p); await p.getByRole("button", { name: "Começar" }).click(); await s.ate(async () => (await como(p)).modo === "corre", "a partida, sem esperar por quem não está", 40, p);

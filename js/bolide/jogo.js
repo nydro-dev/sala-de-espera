@@ -48,7 +48,7 @@ export async function abre(sitio, G) {
     <p class="sr" role="status" data-v="fala"></p>`), q = s => R.querySelector(s), D = {};
   for (const [k, s] of Object.entries({ tela: ".bo-tela", toque: ".bo-toque", leme: ".bo-leme", setaE: ".bo-setas .e", setaD: ".bo-setas .d", pTrava: ".bo-pedal.trava", pAcel: ".bo-pedal.acel", mTrava: ".bo-metade.trava", mAcel: ".bo-metade.acel", nivel: ".bo-nivel i", rel: ".bo-rel b", ult: ".bo-rel small", dif: ".bo-dif", mapa: ".bo-mapa canvas", mE: ".bo-mapa .e", mF: ".bo-mapa .f", vel: ".bo-vel b", mud: ".bo-vel em", rpm: ".bo-vel span i", dica: ".bo-dica", nome: ".bo-nome", aviso: ".bo-aviso", conta: ".bo-conta", placa: ".bo-placa", capa: ".bo-capa h3", sub: ".bo-sub", pistas: ".bo-pistas", fita: ".bo-fita canvas", fE: ".bo-fita i", dados: ".bo-dados", perg: ".bo-pergunta", tabela: ".bo-tabela", acoes: ".bo-acoes", carrega: ".bo-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }; /* só mexe na página quando o texto muda */
-  const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, luzAtiva = null, vigia = null;
+  const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, luzAtiva = null, aPedirLuz = false, vigia = null;
   /* O circuito em que se está: P é a pista, N o que se guarda dela (a melhor volta e a medalha) e refs as voltas de referência. */
   let pista = "", P = null, N = null, refs = null; const refsDe = {}, chave = () => ID + ":volta" + (pista === PISTAS[0].id ? "" : ":" + pista); /* a volta do primeiro circuito fica onde sempre esteve */
   function escolhe(id) { pista = id; B.usa(id); P = B.ideal(); N = daPista(M, id); refs = refsDe[id] || (refsDe[id] = {}); }
@@ -60,9 +60,12 @@ export async function abre(sitio, G) {
   const emFesta = () => R.classList.contains("festa"); /* a passar a meta de uma corrida, antes de se ver o resultado */
   function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma" || emFesta()); acorda(vela()); }
   function poeOpc() { R.dataset.ajuda = opc.ajuda; R.dataset.volante = opc.volante; R.dataset.mao = opc.mao; R.dataset.camara = opc.camara; }
-  /* O ecrã não se apaga a meio de uma volta, nem enquanto se espera pelos amigos. */
+  /* O ecrã não se apaga a meio de uma volta, nem enquanto se espera pelos amigos. A licença para isso demora a chegar e só se pede uma de cada vez: uma que se esquecesse deixava o ecrã aceso para sempre. */
   const vela = () => aCorrer() || segue() || comAmigos() && Z.acordado;
-  async function acorda(on) { try { if (on && !luzAtiva && navigator.wakeLock) { luzAtiva = await navigator.wakeLock.request("screen"); luzAtiva.addEventListener("release", () => { luzAtiva = null; }); if (!vela()) acorda(false); } else if (!on && luzAtiva) { const l = luzAtiva; luzAtiva = null; await l.release(); } } catch (e) { luzAtiva = null; } }
+  async function acorda(on) {
+    if (!navigator.wakeLock || aPedirLuz || on === !!luzAtiva) return; if (!on) { const l = luzAtiva; luzAtiva = null; l.release().catch(() => 0); return; }
+    aPedirLuz = true; try { const l = luzAtiva = await navigator.wakeLock.request("screen"); l.addEventListener("release", () => { if (luzAtiva === l) luzAtiva = null; }); } catch (e) { /* com pouca bateria, o telemóvel pode não a dar */ } aPedirLuz = false; if (!vela()) acorda(false);
+  }
 
   poeModo("carrega"); poeOpc(); escolhe(pistaDe(M));
   const quadroNovo = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), dp = Math.min(2, devicePixelRatio || 1);
@@ -121,7 +124,7 @@ export async function abre(sitio, G) {
   }
 
   /* ---------- Comandos: polegar, botões, inclinação, teclado e comando de jogos ---------- */
-  const leme = { id: null, x: 0, v: 0, y: 0 }, dedos = new Map(), tc = {}, inc = { v: 0, ok: false, pediu: false }; let kv = 0, pedeRepor = false, comandoJogo = false, gA = {};
+  const leme = { id: null, x: 0, v: 0, y: 0 }, dedos = new Map(), tc = {}, inc = { v: 0, ok: false, pediu: false, espera: null }; let kv = 0, pedeRepor = false, comandoJogo = false, gA = {};
   const alcance = () => ({ suave: 84, normal: 62, direta: 44 })[opc.resposta] || 62, curva = v => { const a = Math.min(1, Math.abs(v)); return (v < 0 ? -1 : 1) * (a * .62 + a * a * .38); };
   function solta() { leme.id = null; leme.v = 0; dedos.clear(); for (const k in tc) tc[k] = false; kv = 0; pinta(); }
   function pinta() {
@@ -154,10 +157,13 @@ export async function abre(sitio, G) {
   for (const n of ["touchstart", "touchmove"]) D.toque.addEventListener(n, e => { if (aCorrer() || modo === "retoma") e.preventDefault(); }, { passive: false }); D.toque.addEventListener("contextmenu", e => e.preventDefault());
   /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação. */
   function inclina(e) { if (e.beta == null) return; const b = e.beta * RAD, g = e.gamma * RAD, a = (screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0) * RAD, x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a), t = Math.asin(lim(x, -1, 1)) / RAD, z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
-  async function pedeInclinar() { const O = window.DeviceOrientationEvent; if (!O) return false; try { if (O.requestPermission && !inc.pediu && await O.requestPermission() !== "granted") return false; } catch (e) { return false; } if (!inc.pediu) { inc.pediu = true; addEventListener("deviceorientation", inclina); } return true; }
+  /* O iPhone só deixa perguntar isto num toque. Enquanto não há resposta, não se pergunta outra vez. */
+  async function pergunta() { const O = window.DeviceOrientationEvent; if (!O) return false; try { if (O.requestPermission && await O.requestPermission() !== "granted") return false; } catch (e) { return false; } if (fim) return false; inc.pediu = true; addEventListener("deviceorientation", inclina); return true; }
+  const pedeInclinar = () => inc.pediu ? Promise.resolve(true) : inc.espera || (inc.espera = pergunta().finally(() => { inc.espera = null; })),
+    inclinar = () => pedeInclinar().then(ok => { if (ok || opc.volante !== "inclinar") return; toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); });
   const TECLAS = { ArrowLeft: "e", KeyA: "e", ArrowRight: "d", KeyD: "d", ArrowUp: "acel", KeyW: "acel", ArrowDown: "trava", KeyS: "trava", Space: "trava" };
   function tecla(e) {
-    if (modal.isOpen || e.metaKey || e.ctrlKey || e.altKey) return; const on = e.type === "keydown", k = TECLAS[e.code]; if (k && !on) tc[k] = false; const pára = () => { e.preventDefault(); e.stopPropagation(); };
+    if (modal.isOpen || e.metaKey || e.ctrlKey || e.altKey) return; const on = e.type === "keydown", k = TECLAS[e.code]; if (k && !on) tc[k] = false; const pára = () => { e.preventDefault(); e.stopPropagation(); }; if (on) destranca();
     if (aCorrer()) { if (k) { R.dataset.via = "teclas"; tc[k] = on; pára(); } else if (on && !e.repeat) { const f = { Escape: pausa, KeyP: pausa, KeyR: outraVez, KeyC: trocaCamara, Backspace: () => { pedeRepor = true; } }[e.code]; if (f) { pára(); f(); } } }
     else if (on && !e.repeat && modo === "pausa") { const f = { Escape: continua, KeyP: continua, KeyR: segue() ? null : parte }[e.code]; if (f) { pára(); f(); } }
   }
@@ -186,10 +192,12 @@ export async function abre(sitio, G) {
   function entre(o, a, c, f) { for (const k of CI) o[k] = a[k] + (c[k] - a[k]) * f; let ds = c.s - a.s; if (ds > P.L / 2) ds -= P.L; else if (ds < -P.L / 2) ds += P.L; o.s = ((a.s + ds * f) % P.L + P.L) % P.L; o.dist = c.dist - (1 - f) * ds; o.ac = c.ac; o.tr = c.tr; o.desliza = c.desliza; o.piso = c.piso; return o; }
   let auto = 0, C = B.lancado(), log = null, e0 = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, sessao = [], gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tPlaca = 0, tFora = 0, tLista = 0, mudou = false, drs = false, difH = null, antesDaPausa = "corre"; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
   const fazSom = () => { const a = Sala.audio && Sala.audio(); if (a && !sm) { try { sm = som(a); } catch (e) { sm = null; } } return a ? sm : null; }, ligaSom = () => { const x = fazSom(); if (sm) sm.volume(!!x); };
+  /* Com amigos, a corrida pode começar sem se ter tocado em nada desde que a página abriu, e o navegador só deixa haver som, e o iPhone usar a inclinação, a partir de um toque ou de uma tecla. */
+  const destranca = () => { if (!aCorrer()) return; Sala.audio(); if (opc.volante === "inclinar" && !inc.pediu) inclinar(); };
   /* Na sala com amigos não parte cada um por si: quem manda na sala pede a corrida, e ela chega a todos (amigos.js). */
   function parte() { if (comAmigos() || segue()) return Z.parte(); arranca(() => contra() ? K.nova() : B.lancado()); }
   function arranca(carro) {
-    if (opc.volante === "inclinar") pedeInclinar().then(ok => { if (!ok) { toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); } });
+    if (opc.volante === "inclinar") comAmigos() ? pedeInclinar() : inclinar();
     if (modo === "menu") sessao = []; solta(); ligaSom(); if (K) K.larga(); C = carro(); R.dataset.tipo = viva() ? "corrida" : "tempo"; R.classList.toggle("rede", !!viva() && !!K.X.rede); copia(A, C); cx.poe(C.v); log = e0 = null; fan = null; ps = []; sobra = tPart = contou = tParado = 0; difH = null; tFixa = 0; s.fantasma(0, null); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); s.guia(0, 0, 0); escondePlaca(); poe(D.dif, ""); D.dif.className = "bo-dif"; poe(D.aviso, ""); R.classList.remove("parado");
     const te = matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window); if (!R.dataset.via) R.dataset.via = te ? "teclas" : "toque"; tDica = M.vezes < 4 || mudou ? viva() ? 5 : 11 : 0; mudou = false; dica(); M.vezes++; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
   }
@@ -353,9 +361,10 @@ export async function abre(sitio, G) {
 
   /* ---------- Ligações ---------- */
   R.addEventListener("click", e => {
-    if (comAmigos() && opc.volante === "inclinar") pedeInclinar(); /* o iPhone só deixa pedir isto num toque, e na sala quem parte pode não ter carregado em nada */
+    if (comAmigos() && opc.volante === "inclinar") pedeInclinar(); /* de preferência antes da corrida, e não a meio */
     const b = e.target.closest("[data-a]"); if (b) ({ pausa, camara: trocaCamara, tempo: () => escolheTipo("tempo"), corrida: () => escolheTipo("corrida"), amigos: () => escolheTipo("amigos"), repor() { pedeRepor = true; tParado = 0; R.classList.remove("parado"); } })[b.dataset.a]();
   });
+  for (const n of ["pointerup", "touchend"]) R.addEventListener(n, destranca, true);
   const escondido = () => { if (document.hidden) { pausa(); if (sm) sm.volume(false); /* a passar a meta já não há pausa, e o motor ficava a tocar */ } else { ult = performance.now(); acorda(vela()); } if (Z) Z.escondido(document.hidden); }, ligouComando = () => { comandoJogo = true; }, perdeu = e => { e.preventDefault(); pausa(); toast("O 3D parou. Sai do jogo e volta a entrar.", 6000); };
   addEventListener("keydown", tecla, true); addEventListener("keyup", tecla, true); addEventListener("blur", pausa); document.addEventListener("visibilitychange", escondido); addEventListener("gamepadconnected", ligouComando); D.tela.addEventListener("webglcontextlost", perdeu);
   let tRes = 0; vigia = new ResizeObserver(() => { cancelAnimationFrame(tRes); tRes = requestAnimationFrame(() => { if (!fim) tamanho(); }); }); vigia.observe(R);
