@@ -108,6 +108,19 @@ test("convites e surpresas: sala que já fechou, cheia ou a correr; aberta noutr
   assert.deepEqual(faltas, []); assert.deepEqual(erros.filter(e => !/Failed to load resource/.test(e)), []); /* esses são os 404 e a falta de rede de propósito */
 });
 
+test("a mesma conta em dois aparelhos: ou corre aqui outra pessoa, com outro nome, ou se passa o lugar para aqui", async () => {
+  const s = servidor(), { p, c, erros } = await abre({ api: s.api, antes: s.liga, parado: true, guardado: { ...conta(8), bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), caixa = p.locator("dialog[open]"), faltas = [], percorre = await ecras(p, c, faltas), gente = () => s.sala.d.gente.map(g => [g.n, g.conta]);
+  const convite = async (texto = "Se neste vai correr outra pessoa, escreve o nome dela.") => { await p.getByRole("button", { name: "Tenho um código" }).click(); await p.locator("#bo-cod").fill(CODIGO); await caixa.getByRole("button", { name: "Seguinte" }).click(); await caixa.getByText("A tua conta já está nesta sala, noutro aparelho. " + texto).waitFor(); };
+  const H = s.daVera(); await convite(); await percorre("a mesma conta", cabeNaCaixa); await caixa.getByRole("button", { name: "Entrar" }).click(); assert.equal(await caixa.locator(".msg").textContent(), "Escreve um nome, ou passa o teu lugar para aqui.");
+  await p.locator("#bo-quem").fill("Avó"); await caixa.getByRole("button", { name: "Entrar" }).click(); await p.locator(".bo-pessoa.eu").getByText("Avó").waitFor(); assert.deepEqual(gente(), [["Vera", 8], ["Avó", 0]]); assert.ok(H.id, "a Vera continua no outro aparelho"); assert.equal((await guardado(p, "settings")).name || "", "", "o nome deste aparelho não muda");
+  /* depois de muito tempo fora o lugar perde-se: volta-se a pedir um, e continua a não ser o da Vera */
+  s.sala.d.gente.pop(); s.ligacoes.at(-1).ws.close({ code: 1011 }); await p.waitForFunction(() => J().Z.sala && J().Z.sala.gente.length === 2 && J().Z.sala.eu === 3); await p.evaluate(async c => (await import("/js/bolide/convite.js")).entra(c, "Vera"), CODIGO); assert.deepEqual(gente(), [["Vera", 8], ["Avó", 0]]); assert.equal((await guardado(p, "bolide:sala")).nome, "Avó"); assert.ok(H.id);
+  await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); await convite(); await caixa.getByRole("button", { name: "Passar para aqui" }).click(); await p.locator(".bo-pessoa.eu").getByText("Vera").waitFor(); assert.deepEqual(gente(), [["Vera", 8]]); assert.equal(H.id, 0, "no outro aparelho fica o aviso");
+  /* na sala cheia já não cabe outra pessoa, mas o lugar continua a ser de quem é */
+  await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); s.daVera(); s.povoa(GENTE); await convite("Está cheia, mas podes passar o teu lugar para aqui."); await percorre("a mesma conta, sala cheia", cabeNaCaixa); assert.equal(await p.locator("#bo-quem").count(), 0); await caixa.getByRole("button", { name: "Passar para aqui" }).click(); await p.locator(".bo-pessoa.eu").getByText("Vera").waitFor(); assert.equal(s.sala.d.gente.length, 10);
+  assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+});
+
 test("o ecrã não se apaga enquanto se espera pelos amigos, e só até se sair", async () => {
   /* A licença para o manter aceso, a fingir, demora o seu tempo a chegar. Cada uma que se peça e não se devolva deixa o ecrã aceso para sempre. */
   const licencas = p => p.addInitScript(() => { const l = window.licencas = new Set(); navigator.wakeLock.request = () => new Promise(f => setTimeout(() => { const q = new EventTarget(); q.release = async () => { if (l.delete(q)) q.dispatchEvent(new Event("release")); }; l.add(q); f(q); }, 80)); });
