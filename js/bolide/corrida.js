@@ -6,7 +6,7 @@ import { cor } from "./rivais.js";
 const LC = SalaLogica.corrida, { DT } = SalaLogica.bolide, { el, esc, settings, sound, vibrate, ui, fx } = Sala, lim = (v, a, b) => v < a ? a : v > b ? b : v;
 const VOLTAS = [1, 3, 5, 10], CARROS = [2, 4, 6, 8, 10], PARTIDAS = [["frente", "À frente"], ["meio", "A meio"], ["tras", "Em último"]];
 const LUZ1 = .9, LUZ = .6, FESTA = 2.8; /* segundos até à primeira luz, entre luzes, e a ver o carro passar a meta antes do resultado */
-const ord = n => n + ".º", voltas = n => n === 1 ? "1 volta" : n + " voltas", sorte = () => 1 + Math.floor(Math.random() * 2147483645);
+const oNome = q => (/^d[ao] /.test(q.curto) ? q.nome : q.curto), ord = n => n + ".º", voltas = n => n === 1 ? "1 volta" : n + " voltas", sorte = () => 1 + Math.floor(Math.random() * 2147483645);
 export const ADVERSARIOS = LC.RIVAIS;
 
 /* J: o que o jogo.js empresta. Devolve o que ele chama a cada passo, a cada imagem e em cada ecrã. */
@@ -19,7 +19,7 @@ export function corridas(J) {
 
   let X = null, V = null, sobra = 0, tL = 0, larga = 0, acesas = 0, tHud = 0, tFaixa = 0, posVista = 0, tMuda = 0, festa = 0, tClasse = 0, novo = false; /* X: a corrida; V: a que passa atrás do menu */
   /* ---------- Mostradores ---------- */
-  const torre = el("ol", { class: "bo-torre" }, "<li><b></b><i></i><span></span><em></em></li>".repeat(3)), linhas = [...torre.children], luzes = el("div", { class: "bo-luzes" }, "<i></i>".repeat(5)), faixa = el("div", { class: "bo-faixa" }, "<b></b><span></span>"), lados = ["e", "d"].map(l => el("i", { class: "bo-perto " + l })), nomes = [0, 1, 2].map(() => el("b", { class: "bo-nome r" })), cone = el("i", { class: "bo-cone" }, "Cone"), chega = el("div", { class: "bo-chegada", "aria-hidden": "true" }, "<b></b><span></span>"), caixa = el("div", { class: "bo-corrida" });
+  const torre = el("ol", { class: "bo-torre" }, "<li><b></b><i></i><span></span><em></em></li>".repeat(3)), linhas = [...torre.children], luzes = el("div", { class: "bo-luzes" }, "<i></i>".repeat(5)), faixa = el("div", { class: "bo-faixa" }, "<b></b><span></span>"), lados = ["e", "d"].map(l => el("i", { class: "bo-perto " + l })), nomes = [0, 1, 2].map(() => el("b", { class: "bo-nome r" })), cone = el("i", { class: "bo-cone" }, "Cone de ar"), chega = el("div", { class: "bo-chegada", "aria-hidden": "true" }, "<b></b><span></span>"), caixa = el("div", { class: "bo-corrida" });
   const pontos = LC.RIVAIS.map(q => { const n = el("i", { class: "r" }); n.style.background = cor(q); return n; }), mapa = raiz.querySelector(".bo-mapa"); mapa.querySelector(".f").before(...pontos); raiz.querySelector(".bo-hud").append(torre, luzes, faixa, ...lados, ...nomes); raiz.querySelector(".bo-vel").append(cone); D.placa.after(chega); D.tabela.after(caixa);
   function avisa(t, sub = "", tom = "", dura = 2.6) { poe(faixa.children[0], t); poe(faixa.children[1], sub); faixa.className = "bo-faixa on " + tom; tFaixa = dura; }
 
@@ -33,7 +33,7 @@ export function corridas(J) {
   const interpola = (X, f) => { for (const k of X.carros) entre(k.E, k.a, k.c, f); return X.vistos; };
 
   /* Segundos entre o carro a e o b, que vai atrás dele: há quanto tempo passou a por onde está b. */
-  function fosso(a, b) { const d = a.prog - b.prog, P = X.P; if (d >= P.L) return "+" + voltas(Math.floor(d / P.L)); const perto = d / Math.max(12, b.c.v), t = LC.atraso(X, a, b.c); return (t >= 0 && t < perto * 3 + 2 ? t : perto).toFixed(1); }
+  function fosso(a, b) { const d = a.prog - b.prog, P = X.P; if (d >= P.L) return Math.floor(d / P.L) + " v."; const perto = d / Math.max(12, b.c.v), t = LC.atraso(X, a, b.c); return (t >= 0 && t < perto * 3 + 2 ? t : perto).toFixed(1); }
 
   function trata(q) {
     if (q.tipo === "toque" && (q.a.eu || q.b.eu)) { const sm = J.som(); if (sm) sm.pancada(1.5 + q.forca * 1.4); if (q.forca > 1.5) vibrate(q.forca > 5 ? 40 : 18); }
@@ -44,20 +44,23 @@ export function corridas(J) {
   /* ---------- O que se vê enquanto se corre ---------- */
   function mostra() {
     const { eu, ordem: l, P } = X, C = eu.c, a = lim(eu.pos - 2, 0, Math.max(0, l.length - 3));
-    poe(D.rel, ord(eu.pos)); poe(D.ult, X.voltas > 1 ? "Volta " + Math.min(X.voltas, eu.feitas + 1) + " de " + X.voltas : "Uma volta");
+    poe(D.rel, ord(eu.pos)); poe(D.ult, X.voltas > 1 ? "Volta " + Math.min(X.voltas, eu.feitas + 1) + "/" + X.voltas : "Uma volta");
     linhas.forEach((n, j) => { const k = l[a + j]; n.hidden = !k; if (!k) return; const [p, c, nome, t] = n.children; n.className = k.eu ? "eu" : ""; poe(p, String(k.pos)); if (n._c !== k.quem.id) { n._c = k.quem.id; c.style.background = cor(k.quem.id); } poe(nome, k.quem.curto); poe(t, k.eu || X.t < 1.5 ? "" : k.fim ? "chegou" : k.pos < eu.pos ? fosso(k, eu) : fosso(eu, k)); });
     let e = 0, d = 0; for (const k of X.carros) {
-      if (k.eu) continue; J.ponto(k.ponto, k.c.s); const ds = LC.entre(P, C, k.c), dd = k.c.d - C.d; if (ds > 2 || ds < -16 || dd > 7 || dd < -7 || dd > -1 && dd < 1) continue; const f = 1 - Math.max(0, -ds - 3) / 13; if (dd < 0) e = Math.max(e, f); else d = Math.max(d, f); /* quem vem de lado, onde a câmara não chega */
+      if (k.eu) continue; J.ponto(k.ponto, k.c.s); if (X.t < 3) continue; const ds = LC.entre(P, C, k.c), dd = k.c.d - C.d; if (ds > 2 || ds < -16 || dd > 7 || dd < -7 || dd > -1 && dd < 1) continue; const f = 1 - Math.max(0, -ds - 3) / 13; if (dd < 0) e = Math.max(e, f); else d = Math.max(d, f); /* quem vem de lado, onde a câmara não chega */
     }
     lados[0].style.opacity = e.toFixed(1); lados[1].style.opacity = d.toFixed(1); raiz.classList.toggle("cone", eu.ar > .4 && C.v > 40);
     /* mudar de lugar só conta quando assenta: lado a lado, trocava-se a cada instante */
-    if (X.t < 4) posVista = eu.pos; else if (eu.pos !== posVista) { if ((tMuda += .1) > .7) { const sobe = eu.pos < posVista, n = Math.abs(eu.pos - posVista), o = l[sobe ? eu.pos : eu.pos - 2]; posVista = eu.pos; tMuda = 0; if (o && !X.vencedor) { avisa(n > 1 ? (sobe ? "+" : "−") + n + " lugares" : sobe ? "Passaste " + o.quem.curto : o.quem.curto + " passou-te", "", sobe ? "bom" : "mau", 2); const sm = J.som(); if (sm) sm.apito(sobe ? 1175 : 330, .1, .09); } } } else tMuda = 0;
+    if (X.t < 4) posVista = eu.pos; else if (eu.pos !== posVista) { if ((tMuda += .1) > .7) { const sobe = eu.pos < posVista, n = Math.abs(eu.pos - posVista), o = l[sobe ? eu.pos : eu.pos - 2]; posVista = eu.pos; tMuda = 0; if (o && !X.vencedor) { avisa(n > 1 ? (sobe ? "+" : "−") + n + " lugares" : sobe ? "Passaste o " + oNome(o.quem) : "O " + oNome(o.quem) + " passou-te", "", sobe ? "bom" : "mau", 2); const sm = J.som(); if (sm) sm.apito(sobe ? 1175 : 330, .1, .09); } } } else tMuda = 0;
   }
   function hud(dt) {
     if (tFaixa > 0 && (tFaixa -= dt) <= 0) faixa.className = "bo-faixa"; tHud -= dt; if (tHud <= 0 || !dt) { tHud = .1; mostra(); }
     /* os nomes por cima dos três mais próximos, à frente */
-    let j = 0; for (const n of nomes) n._k = null; const s = J.cena(), l = X.carros.filter(k => !k.eu).map(k => { const j = LC.RIVAIS.indexOf(k.quem), p = s.onde(j); return p && p[2] > 7 && p[2] < 90 ? [k, p] : null; }).filter(Boolean).sort((a, b) => a[1][2] - b[1][2]).slice(0, 3);
-    for (const [k, p] of l) { const n = nomes[j++]; n._k = k; if (n._q !== k.quem.id) { n._q = k.quem.id; n.style.setProperty("--m", cor(k.quem.id)); } poe(n, k.quem.curto); n.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px) translate(-50%,-100%)"; n.style.opacity = (lim((p[2] - 7) / 5, 0, 1) * lim((90 - p[2]) / 25, 0, 1)).toFixed(2); }
+    let j = 0; const s = J.cena(), l = []; if (X.t > .5) for (const k of X.carros) { const p = k.eu ? null : s.onde(LC.RIVAIS.indexOf(k.quem)); if (p && p[2] > 7 && p[2] < 90) l.push([k, p, k.quem.curto.length * 4 + 9]); } l.sort((a, b) => a[1][2] - b[1][2]);
+    for (let q = 0; q < l.length && j < 3; q++) {
+      const [k, p, w] = l[q]; if (l.some((o, z) => z < q && o[3] && Math.abs(o[1][0] - p[0]) < o[2] + w && Math.abs(o[1][1] - p[1]) < 23)) continue; l[q][3] = true; /* o nome de quem vai mais longe não se escreve por cima do de quem vai mais perto */
+      const n = nomes[j++]; if (n._q !== k.quem.id) { n._q = k.quem.id; n.style.setProperty("--m", cor(k.quem.id)); } poe(n, k.quem.curto); n.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px) translate(-50%,-100%)"; n.style.opacity = (lim((p[2] - 7) / 5, 0, 1) * lim((90 - p[2]) / 25, 0, 1)).toFixed(2);
+    }
     for (; j < 3; j++) nomes[j].style.opacity = "0";
   }
 
@@ -65,7 +68,7 @@ export function corridas(J) {
      Cinco luzes, uma de cada vez; quando se apagam, é partir. Ninguém sabe quando: quem joga está preso até lá, por isso não há falsas partidas. */
   function nova() {
     X = monta(); tL = acesas = tHud = tMuda = festa = 0; larga = LUZ1 + LUZ * 4 + .7 + Math.random() * 1.3; posVista = X.eu.pos; for (const p of pontos) p.hidden = !X.carros.some(k => k.ponto === p); [...luzes.children].forEach(n => { n.className = ""; }); luzes.className = "bo-luzes"; raiz.classList.remove("festa"); chega.className = "bo-chegada";
-    avisa(X.eu.pos === 1 ? "Partes à frente" : "Partes em " + ord(X.eu.pos), X.N.nome + ", " + voltas(X.voltas), "", larga - .3); D.fala.textContent = "Partes em " + ord(X.eu.pos) + " de " + X.carros.length + "."; mostra(); return X.eu.c;
+    avisa(X.eu.pos === 1 ? "Partes à frente" : "Partes em " + ord(X.eu.pos), "Arranca quando as luzes se apagarem", "", larga - .2); D.fala.textContent = "Partes em " + ord(X.eu.pos) + " de " + X.carros.length + "."; mostra(); return X.eu.c;
   }
   /* a cada imagem, na grelha; devolve verdadeiro quando se pode partir */
   function grelha(dt) {
@@ -100,7 +103,7 @@ export function corridas(J) {
   function escolhas() {
     lista = null; caixa.innerHTML = ""; const muda = (k, v, outra) => { if (G[k] === v) return; G[k] = v; guarda(); sound.tap(); if (outra) V = null; marca(); }, grupos = [];
     const marca = () => { for (const [k, l] of grupos) for (const [n, v] of l) n.setAttribute("aria-checked", String(G[k] === v)); };
-    const niveis = el("div", { class: "bo-niveis", role: "radiogroup", "aria-label": "Dificuldade" }), l = LC.NIVEIS.map((n, j) => { const r = melhorEm(n.id), b = el("button", { type: "button", role: "radio" }, '<i class="n' + (j + 1) + '"></i><b>' + n.nome + "</b><small>" + (r ? (r.pos === 1 ? "Ganhaste" : "Melhor: " + ord(r.pos)) : "Por correr") + "</small>"); if (r && r.pos === 1) b.classList.add("ganhou"); b.onclick = () => muda("nivel", n.id, true); niveis.appendChild(b); return [b, n.id]; }); grupos.push(["nivel", l]); caixa.appendChild(niveis);
+    const niveis = el("div", { class: "bo-niveis", role: "radiogroup", "aria-label": "Dificuldade" }), l = LC.NIVEIS.map((n, j) => { const r = melhorEm(n.id), b = el("button", { type: "button", role: "radio" }, '<i class="n' + (j + 1) + '"></i><b>' + n.nome + "</b><small>" + (r ? (r.pos === 1 ? "Ganhaste" : ord(r.pos) + " lugar") : "Por correr") + "</small>"); if (r && r.pos === 1) b.classList.add("ganhou"); b.onclick = () => muda("nivel", n.id, true); niveis.appendChild(b); return [b, n.id]; }); grupos.push(["nivel", l]); caixa.appendChild(niveis);
     for (const [k, nome, op] of [["voltas", "Voltas", VOLTAS.map(v => [v, v])], ["carros", "Carros", CARROS.map(v => [v, v])], ["partida", "Partida", PARTIDAS]]) { const d = el("div", { class: "bo-escolha", role: "radiogroup", "aria-label": nome }, "<span>" + nome + "</span><div></div>"), z = d.querySelector("div"); grupos.push([k, op.map(([v, t]) => { const b = el("button", { type: "button", role: "radio" }, String(t)); b.onclick = () => muda(k, v, k !== "voltas"); z.appendChild(b); return [b, v]; })]); caixa.appendChild(d); }
     marca();
   }
@@ -108,8 +111,8 @@ export function corridas(J) {
     if (modo === "menu") { poe(D.perg, "Escolhe a dificuldade"); escolhas(); return; }
     const eu = X.eu, sobe = LC.NIVEIS[LC.NIVEIS.indexOf(X.N) + 1]; poe(D.perg, "Classificação"); classe(); poe(D.sub, X.N.nome + ", " + voltas(X.voltas) + (modo === "fim" ? ", " + X.carros.length + " carros" : ""));
     if (modo === "pausa") { D.dados.textContent = X.t ? "Vais em " + ord(eu.pos) + (X.voltas > 1 ? ", na volta " + Math.min(X.voltas, eu.feitas + 1) : "") : ""; return; }
-    poe(D.capa, eu.pos === 1 ? "Vitória" : ord(eu.pos) + " lugar"); D.dados.textContent = "A tua melhor volta: " + tempo(eu.melhor * 1000) + (X.melhor.quem === eu ? ", a mais rápida da corrida" : "") + (novo && eu.pos > 1 && melhorEm(X.N.id).vezes > 1 ? ". É o teu melhor lugar neste nível." : "");
-    J.bt("Outra vez", J.parte, "primary", J.ICO.outra); if (eu.pos === 1 && sobe) J.bt("Subir a " + sobe.nome, () => { G.nivel = sobe.id; guarda(); J.parte(); }, "", J.ICO.sobe); J.bt("Menu", J.menu, "", J.ICO.opcoes); J.bt("Partilhar", partilha, "", ui.ICON.share);
+    poe(D.capa, eu.pos === 1 ? "Vitória" : ord(eu.pos) + " lugar"); D.dados.textContent = "Melhor volta: " + tempo(eu.melhor * 1000) + (X.melhor.quem === eu ? ", a mais rápida" : "") + (novo && eu.pos > 1 && melhorEm(X.N.id).vezes > 1 ? ". Nunca tinhas ficado tão à frente." : "");
+    const acima = eu.pos === 1 && sobe; if (acima) J.bt("Subir a " + sobe.nome, () => { G.nivel = sobe.id; guarda(); J.parte(); }, "primary", J.ICO.sobe); J.bt("Outra vez", J.parte, acima ? "" : "primary", J.ICO.outra); J.bt("Menu", J.menu, "", J.ICO.opcoes); J.bt("Partilhar", partilha, "", ui.ICON.share);
   }
   function partilha() {
     const eu = X.eu, n = X.carros.length, l = ["Dificuldade: " + X.N.nome.toLowerCase(), voltas(X.voltas) + " em " + tempo(eu.fim * 1000), "Melhor volta: " + tempo(eu.melhor * 1000)];

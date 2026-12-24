@@ -55,7 +55,8 @@ export async function abre(sitio, G) {
   sitio.appendChild(R); raiz.classList.add("bo-cheio");
   /* K: as corridas contra o computador (corrida.js), depois de se escolherem; contra(): é isso que está escolhido; K.X é a corrida que está a decorrer, se houver */
   let K = null; const aCorrer = () => modo === "corre" || modo === "partida", contra = () => M.tipo === "corrida" && !!K, viva = () => K && K.X;
-  function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma"); acorda(aCorrer()); }
+  const emFesta = () => R.classList.contains("festa"); /* a passar a meta de uma corrida, antes de se ver o resultado */
+  function poeModo(m) { modo = m; R.dataset.modo = m; raiz.classList.toggle("bo-corre", aCorrer() || m === "retoma" || emFesta()); acorda(aCorrer()); }
   function poeOpc() { R.dataset.ajuda = opc.ajuda; R.dataset.volante = opc.volante; R.dataset.mao = opc.mao; R.dataset.camara = opc.camara; }
   /* O ecrã não se apaga a meio de uma volta. */
   async function acorda(on) { try { if (on && !luzAtiva && navigator.wakeLock) { luzAtiva = await navigator.wakeLock.request("screen"); if (!aCorrer()) acorda(false); } else if (!on && luzAtiva) { const l = luzAtiva; luzAtiva = null; await l.release(); } } catch (e) { luzAtiva = null; } }
@@ -99,7 +100,8 @@ export async function abre(sitio, G) {
   }
   /* No menu o carro aparece no bocado de ecrã que o painel deixa livre. A conduzir de pé, sobe o que for preciso para não ficar atrás da velocidade. */
   const enquadra = () => {
-    if (modo !== "menu" && (modo !== "fim" || R.classList.contains("festa"))) { const v = alto > larg && modo !== "fim" ? D.vel.parentNode.offsetTop : 0; return s.desvia(0, v ? Math.max(0, .745 - (v - 6) / alto) : 0); }
+    if (modo === "fim" && emFesta()) return s.desvia(0, alto > larg ? -.06 : -.17); /* a faixa da chegada fica por cima do carro */
+    if (modo !== "menu" && modo !== "fim") { const v = alto > larg ? D.vel.parentNode.offsetTop : 0; return s.desvia(0, v ? Math.max(0, .745 - (v - 6) / alto) : 0); }
     if (alto >= larg) return s.desvia(0, .25); const livre = larg - R.querySelector(".bo-lado").offsetWidth; livre > 760 ? s.desvia(.5 - (livre + 470) / 2 / larg, .04) : s.desvia(.5 - livre * .56 / larg, .22);
   };
   /* Se o aparelho não aguenta, desenha com menos pontos; se isso não ajudar, o limite é outro (poupança de bateria) e volta atrás. */
@@ -155,7 +157,7 @@ export async function abre(sitio, G) {
   function comandoDeJogo() {
     if (!comandoJogo || !navigator.getGamepads) return null; let g = null; for (const x of navigator.getGamepads()) if (x && x.connected && x.axes.length) { g = x; break; } if (!g) return null;
     const b = j => g.buttons[j] ? g.buttons[j].value || +g.buttons[j].pressed : 0, novoB = j => { const a = b(j) > .5, r = a && !gA[j]; gA[j] = a; return r; }, x = g.axes[0] || 0, d = b(15) - b(14), v = Math.abs(x) > .09 ? (x - Math.sign(x) * .09) / .91 : 0;
-    const parado = modo === "menu" || modo === "fim" && !R.classList.contains("festa"); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(2) && aCorrer()) parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
+    const parado = modo === "menu" || modo === "fim" && !emFesta(); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(2) && aCorrer()) parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
     return { v: d ? d : curva(v), tr: Math.max(b(6), b(4)), ac: Math.max(b(7), b(5), modo === "corre" ? b(0) : 0) };
   }
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
@@ -180,7 +182,7 @@ export async function abre(sitio, G) {
   function parte() {
     if (opc.volante === "inclinar") pedeInclinar().then(ok => { if (!ok) { toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); } });
     if (modo === "menu") sessao = []; solta(); ligaSom(); if (K) K.larga(); R.dataset.tipo = contra() ? "corrida" : "tempo"; C = contra() ? K.nova() : B.lancado(); copia(A, C); cx.poe(C.v); log = e0 = null; fan = null; ps = []; sobra = tPart = contou = tParado = 0; difH = null; tFixa = 0; s.fantasma(0, null); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); s.guia(0, 0, 0); escondePlaca(); poe(D.dif, ""); D.dif.className = "bo-dif"; poe(D.aviso, ""); R.classList.remove("parado");
-    const te = matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window); if (!R.dataset.via) R.dataset.via = te ? "teclas" : "toque"; tDica = M.vezes < 4 || mudou ? 11 : 0; mudou = false; dica(); M.vezes++; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
+    const te = matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window); if (!R.dataset.via) R.dataset.via = te ? "teclas" : "toque"; tDica = M.vezes < 4 || mudou ? viva() ? 5 : 11 : 0; mudou = false; dica(); M.vezes++; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
   }
   function dica() {
     const m = opc.ajuda === "manual", f = opc.ajuda === "facil", v = opc.volante, i = v === "inclinar"; R.classList.toggle("ensina", tDica > 0);
@@ -224,7 +226,7 @@ export async function abre(sitio, G) {
 
   /* Contra-relógio ou corrida contra o computador. O que é das corridas (adversários, classificação, luzes) só se carrega à primeira. */
   async function chama() { if (K) return; const m = await import("./corrida.js"); if (!s.rivais) await s.corrida(m.ADVERSARIOS); if (!fim && !K) K = m.corridas({ R, D, M, ICO, guarda, poe, copia, entre, tempo, bt, parte, menu, pista: () => pista, P: () => P, som: () => sm, cena: () => s, ponto(n, d) { if (fm) poePonto(n, fm, d); },
-    acaba() { solta(); poeModo("fim"); conta(""); s.guia(0, 0, 0); s.muda("longe"); enquadra(); espera = 0; }, resultado() { if (sm) sm.volume(false); painel(); enquadra(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); } }); }
+    acaba() { solta(); poeModo("fim"); conta(""); s.guia(0, 0, 0); s.muda("longe"); enquadra(); espera = 0; }, resultado() { if (sm) sm.volume(false); poeModo("fim"); painel(); enquadra(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); } }); }
   async function escolheTipo(t) {
     if (!["menu", "pausa"].includes(modo) || t === R.dataset.tipo && modo === "menu") return; sound.tap(); if (t === "corrida") try { await chama(); } catch (e) { console.error(e); toast(navigator.onLine === false ? "Falta a internet para abrir as corridas pela primeira vez." : "Não foi possível abrir as corridas.", 4000); return; }
     if (fim || !["menu", "pausa"].includes(modo)) return; M.tipo = t; guarda(); menu(); const b = R.querySelector('.bo-modos [aria-pressed="true"]'); if (b && R.dataset.via === "teclas") b.focus();
@@ -259,7 +261,7 @@ export async function abre(sitio, G) {
   function quadro(agora) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
-    if (modo === "fim") { const festa = R.classList.contains("festa"); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt); const e = K.X && K.X.eu.E; if (festa && sm && e) sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); return; }
+    if (modo === "fim") { const festa = emFesta(); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt); const e = K.X && K.X.eu.E; if (festa && sm && e) sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida" && viva()) { C.ac = comandos(C).ac; if (K.grelha(dt)) { poeModo("corre"); conta("Vai!"); } }
