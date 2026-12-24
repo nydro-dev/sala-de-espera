@@ -41,7 +41,7 @@ export class Sala {
     if (!g) {
       if (o.conta && d.tirados.includes(o.conta)) return { erro: "tirado" }; this.arruma(); if (this.cheia) return { erro: "cheia" }; if (d.gente.length >= MAX) { const f = this.ausentes().sort((a, b) => a.saiu - b.saiu)[0]; d.gente = d.gente.filter(q => q !== f); } const usadas = d.gente.map(q => q.c), livre = CORES.includes(o.cor) && !usadas.includes(o.cor) ? o.cor : CORES.find(c => !usadas.includes(c));
       let nome = o.nome, k = 2; while (d.gente.some(q => q.n.toLowerCase() === nome.toLowerCase())) nome = o.nome.slice(0, 13) + " " + k++;
-      g = { id: d.prox++, b: this.x.bilhete(), n: nome, c: livre, conta: o.conta || 0, p: 0, v: 0, saiu: agora, visto: false }; d.gente.push(g); this.guarda();
+      g = { id: d.prox++, b: this.x.bilhete(), n: nome, c: livre, conta: o.conta || 0, p: 0, saiu: agora, visto: false }; d.gente.push(g); this.guarda();
     }
     return { id: g.id, bilhete: g.b, codigo: d.codigo };
   }
@@ -83,7 +83,7 @@ export class Sala {
 
   /* ---------- Mensagens ---------- */
   manda(x) { const s = typeof x === "string" || x instanceof Uint8Array ? x : JSON.stringify(x); for (const o of this.on.values()) if (o.L) o.L.envia(s); }
-  estado() { const d = this.d; return { t: "sala", codigo: d.codigo, fase: this.fase, dono: d.dono, opc: d.opc, r: d.r, gente: d.gente.filter(g => g.visto).map(g => { const o = this.ligada(g.id); return { id: g.id, n: g.n, c: g.c, p: g.p, v: g.v, l: o ? 1 : 0, f: o && o.fora ? 1 : 0 }; }) }; }
+  estado() { const d = this.d; return { t: "sala", codigo: d.codigo, fase: this.fase, dono: d.dono, opc: d.opc, r: d.r, gente: d.gente.filter(g => g.visto).map(g => { const o = this.ligada(g.id); return { id: g.id, n: g.n, c: g.c, p: g.p, l: o ? 1 : 0, f: o && o.fora ? 1 : 0 }; }) }; }
   todos() { const e = this.estado(); for (const [id, o] of this.on) if (o.L) o.L.envia(Object.assign({ eu: id }, e)); }
   texto(L, m) {
     const id = L.id, o = this.on.get(id), g = this.pessoa(id); if (!o || !g) return; o.ouvida = this.x.agora(); const d = this.d, dono = d.dono === id;
@@ -157,7 +157,7 @@ export class Sala {
   tabela(fim) { const R = this.R, ms = t => Math.round(t * SEG); return JSON.stringify({ t: "tabela", r: this.cfg.r, fim: fim ? 1 : 0, l: R.ordem.map(k => [k.n, k.feitas, ms(k.tVolta), ms(k.melhor), ms(k.fim), k.auto ? 1 : 0]) }); }
   termina() {
     const R = this.R, d = this.d; this.x.relogio(false); this.fase = "sala";
-    if (R) { this.acerta(); const t = this.tabela(true); d.ultima = t; if (R.vencedor) { d.ordem = R.ordem.filter(k => k.gente).map(k => k.quem.id); for (const k of R.gente) { const g = this.pessoa(k.quem.id); if (g) { g.p += k.fim ? PONTOS[k.pos - 1] || 0 : 0; if (k.pos === 1 && k.fim) g.v++; } } } this.manda(t); }
+    if (R) { this.acerta(); const t = this.tabela(true); d.ultima = t; if (R.vencedor) { d.ordem = R.ordem.filter(k => k.gente).map(k => k.quem.id); for (const k of R.gente) { const g = this.pessoa(k.quem.id); if (g && k.fim) g.p += PONTOS[k.pos - 1] || 0; } } this.manda(t); }
     this.R = null; this.arruma(); this.guarda(); this.todos();
   }
 }

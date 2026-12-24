@@ -138,9 +138,9 @@ export function amigos(J) {
   }
   /* Uma pessoa da sala. Na sua linha escolhe-se a pintura; quem manda pode tirar alguém. */
   function pessoa(g) {
-    const sou = g.id === eu(), dela = g.id === sala.dono, conta = !g.l ? "Fora da sala" : g.f ? "Ausente" : sala.r && (g.p || g.v) ? g.p + (g.p === 1 ? " ponto" : " pontos") + (g.v ? ", " + g.v + (g.v === 1 ? " vitória" : " vitórias") : "") : "", t = conta || (sou ? "Mudar a pintura" : dela ? "Manda na sala" : "Pronto a correr"), faz = sou ? pinturas : manda() ? () => tira(g) : null;
+    const sou = g.id === eu(), dela = g.id === sala.dono, conta = !g.l ? ["Fora", " da sala"] : g.f ? ["Ausente"] : g.p ? [g.p, g.p === 1 ? " ponto" : " pontos"] : null, t = conta ? conta.join("") : sou ? "Mudar a pintura" : dela ? "Manda na sala" : "Pronto a correr", faz = sou ? pinturas : manda() ? () => tira(g) : null;
     const b = el(faz ? "button" : "div", Object.assign({ class: "bo-pessoa" + (sou ? " eu" : "") + (g.l && !g.f ? "" : " ausente") + (conta ? "" : " novo"), "data-k": "p" + g.id }, faz ? { type: "button", "aria-label": g.n + (dela && t !== "Manda na sala" ? ", manda na sala" : "") + ", " + t.toLowerCase() + "." + (!sou ? " Tirar da sala" : t !== "Mudar a pintura" ? " Mudar a pintura" : "") } : {}), carro(g.c) + "<b></b><small></small>" + (dela ? BANDEIRA : ""));
-    b.children[1].textContent = g.n; b.children[2].textContent = t; if (faz) b.onclick = () => { sound.tap(); faz(); }; return b;
+    b.children[1].textContent = g.n; b.children[2].textContent = conta ? conta[0] : t; if (conta && conta[1]) b.children[2].appendChild(el("span", {}, conta[1])); /* com muita gente num ecrã baixo só cabe o princípio */ if (faz) b.onclick = () => { sound.tap(); faz(); }; return b;
   }
   function tira(g) { modal.open({ title: "Tirar " + g.n + " da sala?", body: "<p>Perde o lugar e os pontos.</p>", actions: [{ label: "Cancelar" }, { label: "Tirar", primary: true, onClick: () => envia({ t: "tira", id: g.id }) }] }); }
   function pinturas() {

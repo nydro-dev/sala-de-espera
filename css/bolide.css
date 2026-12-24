@@ -410,6 +410,15 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="alto"] .bo-escolha button{min-height:34px}
   .bo[data-lado="alto"] .bo-classe li{min-height:28px}
 }
+/* mais de seis pessoas num ecrã baixo: uma linha para cada uma, só com o que há a dizer dela */
+@media (max-height:740px){
+  .muita{gap:4px 6px}
+  .muita .bo-pessoa{grid-template:1fr/36px minmax(0,1fr) auto;align-items:center;min-height:clamp(26px,7.800vh,38px);border-radius:12px}
+  .muita .bo-mini{grid-row:1}
+  .muita b{font-size:1rem}
+  .muita :is(.novo small,small span){display:none}
+  .muita .bo-manda{top:0}
+}
 @media (max-height:680px){
   .bo[data-lado="alto"] .bo-linha{min-height:37px}
   .bo[data-lado="alto"][data-tipo="corrida"] .bo-corrida{gap:5px}
@@ -462,19 +471,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="largo"] .bo-acoes .bo-espera{flex:1 0 100%;padding:0 2px;font-size:.95rem;line-height:1.300}
   .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn{flex:1 1 auto;padding:0 5px;font-size:min(.92rem,2.250vw)}
   .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn.primary{flex-grow:3;min-height:46px;font-size:min(1.050rem,2.400vw)}
-  .bo[data-lado="largo"] .bo-convite{min-height:42px}
-  .bo[data-lado="largo"] .bo-convite .btn{min-height:34px}
+  .bo[data-lado="largo"] .bo-convite{min-height:44px;padding-right:2px}
   .bo[data-lado="largo"] .bo-texto{font-size:1rem}
-  /* mais de seis pessoas: uma linha para cada uma, só com o que há a dizer dela */
-  .bo[data-lado="largo"] .muita{gap:4px 6px}
-  .bo[data-lado="largo"] .muita .bo-pessoa{grid-template:1fr/36px minmax(0,1fr) auto;align-items:center;min-height:26px;border-radius:11px}
-  .bo[data-lado="largo"] .muita .bo-mini{grid-row:1}
-  .bo[data-lado="largo"] .muita b{font-size:1rem}
-  .bo[data-lado="largo"] .muita .novo small{display:none}
-  .bo[data-lado="largo"] .muita .bo-manda{top:0}
-  .bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-acoes svg{display:none}
-  .bo[data-lado="largo"] .bo-classe li{font-size:1rem}
-  .bo[data-lado="largo"] .bo-classe i{height:14px}
 }
 @media (max-height:359px){
   .bo[data-lado="largo"] .bo-pergunta{display:none}
@@ -510,6 +508,11 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 }
 @media (max-width:374px),(max-width:600px) and (orientation:landscape){
   .bo-linha{gap:6px;padding:0 8px}
+  .bo-convite>span{display:none}
+  .bo-convite b{font-size:1.250rem}
+  .bo-pessoa{grid-template-columns:36px minmax(0,1fr);column-gap:6px;padding:3px 5px 5px 6px}
+  .bo-pessoa b{font-size:1rem}
+  .bo-pessoa small{font-size:.8rem}
   .bo[data-lado="largo"] .bo-pistas button{gap:2px 6px;padding-inline:9px}
 }
 /* os telemóveis mais estreitos de todos, com 320 px */
@@ -527,6 +530,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo-linha em{display:none}
   .bo-acoes{gap:6px}
   .bo-acoes .btn{gap:3px;padding:0;font-size:.86rem}
+  .bo-pessoa small{font-size:.74rem}
 }
 @media (min-width:1100px) and (min-height:640px){
   .bo-capa h3{font-size:6.500rem}

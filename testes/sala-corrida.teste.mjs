@@ -21,7 +21,7 @@ test("quatro telemóveis e seis carros do computador: todos veem a mesma corrida
 
 test("os pontos somam-se, na corrida seguinte quem ficou atrás parte à frente, e quem chega a meio entra nela", () => {
   const m = mundo({ carros: 4 }), [rui, ana] = cheia(m, 2, ["casa"]); m.anda(1500); m.comeca(); m.segundos(20); const ze = m.entra("Zé", { arte: .8 }); m.anda(1500); assert.equal(ze.sala.fase, "corre"); assert.equal(ze.a.eu, null, "o Zé só vê"); assert.ok(ze.a.R.k > 1000 && Math.hypot(...["x", "z"].map(q => ze.a.R.gente[0].c[q] - rui.a.R.gente[0].c[q])) < 5, "e vê os carros onde vão");
-  m.ate(() => m.sala.fase === "sala", "fim da 1.ª"); m.anda(1000); const l = igual(m), lugar = p => 1 + l.findIndex(q => q[0] === p.a.eu.n), p1 = lugar(rui), p2 = lugar(ana), P = [25, 18, 15, 12]; assert.deepEqual(rui.sala.gente.map(g => [g.p, g.v]), [[P[p1 - 1], +(p1 === 1)], [P[p2 - 1], +(p2 === 1)], [0, 0]]);
+  m.ate(() => m.sala.fase === "sala", "fim da 1.ª"); m.anda(1000); const l = igual(m), lugar = p => 1 + l.findIndex(q => q[0] === p.a.eu.n), p1 = lugar(rui), p2 = lugar(ana), P = [25, 18, 15, 12]; assert.deepEqual(rui.sala.gente.map(g => g.p), [P[p1 - 1], P[p2 - 1], 0]);
   m.comeca(); const g = m.sala.cfg.gente.map(q => q.n); assert.equal(g.length, 3); assert.deepEqual(g.filter(q => q !== "Zé"), p1 < p2 ? ["Ana", "Rui"] : ["Rui", "Ana"]); m.anda(3000); assert.equal(ze.a.eu.nome || ze.a.eu.quem.nome, "Zé"); m.ate(() => m.sala.fase === "sala", "fim da 2.ª"); m.anda(1000); igual(m); assert.equal(rui.sala.gente.reduce((s, q) => s + q.p, 0) > 25 + 12, true);
 });
 

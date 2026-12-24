@@ -34,3 +34,15 @@ export const ECRAS = [...TELEMOVEIS, [740, 360, 0, 0, 0, 0], [812, 375, 0, 50, 2
 export async function noEcra(p, cdp, [width, height, top, right, bottom, left]) {
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left } }); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
 }
+/* Percorre todos os ecrãs e junta às faltas o que ve(e) lá encontrar de errado; e: os limites do que se vê (x, y, X, Y), se está deitado e a fase. */
+export async function ecras(p, c, faltas) {
+  const cdp = await c.newCDPSession(p); return async (fase, ve) => { for (const e of ECRAS) { const [w, h, cima, dir, baixo, esq] = e; await noEcra(p, cdp, e); await p.evaluate(() => new Promise(f => { let k = 0; const g = () => ++k > 3 ? f() : requestAnimationFrame(g); g(); })); for (const x of await p.evaluate(ve, { x: esq, y: cima, X: w - dir, Y: h - baixo, deitado: w > h, fase })) faltas.push(`${fase} ${w}x${h}: ${x}`); } };
+}
+/* O painel das corridas (a escolha, a sala, a pausa e o resultado): tudo dentro do ecrã, inteiro, sem se tapar um ao outro nem aos botões do canto. Se a lista de pessoas não couber, rola, e os botões ficam sempre à vista. */
+export const cabeNoPainel = e => {
+  const f = [], q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth), r = n => n.getBoundingClientRect(), nome = n => n.textContent || n.getAttribute("aria-label"), toca = (a, b, m = .6) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m, l = [".bo-pistas button", ".bo-modos button", ".bo-niveis button", ".bo-escolha button", ".bo-escolha span", ".bo-convite", ".bo-pessoa", ".bo-texto", ".bo-classe li", ".bo-espera", ".bo-acoes .btn"].flatMap(q);
+  const rola = q(".bo-painel, .bo-lado").find(n => n.scrollHeight > n.clientHeight + 1 && getComputedStyle(n).overflowY === "auto"), corre = n => rola && n.matches(".bo-pessoa") && l.filter(o => o.matches(".bo-pessoa")).length > 2;
+  l.forEach((n, j) => { const b = r(n); if (b.left < e.x - 1 || b.right > e.X + 1 || !corre(n) && (b.top < e.y - 1 || b.bottom > e.Y + 1)) f.push(nome(n) + " sai do ecrã"); if (n.scrollWidth > n.clientWidth + 2 || [...n.querySelectorAll("b, span, small, em")].some(t => t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).display !== "inline")) f.push(nome(n) + " cortado"); for (const t of q(".topbar .icon-btn")) if (toca(b, r(t), 0)) f.push(nome(n) + " por baixo de um botão do canto"); for (const o of l.slice(j + 1)) if (toca(b, r(o)) && !corre(n) && !corre(o)) f.push(nome(n) + " por cima de " + nome(o)); });
+  if (rola && l.some(corre)) { rola.scrollTop = 1e5; const ult = r(l.filter(n => n.matches(".bo-pessoa")).at(-1)), prim = r(q(".bo-acoes")[0]); if (ult.bottom > prim.top + 1) f.push("a última pessoa fica atrás dos botões mesmo no fim da lista"); rola.scrollTop = 0; }
+  for (const n of q(".bo-niveis button, .bo-pessoa, .bo-convite .btn")) if (r(n).height < (n.closest(".muita") ? 26 : 40)) f.push(nome(n) + " baixo demais para o dedo"); return f;
+};
