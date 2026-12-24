@@ -1,4 +1,4 @@
-/* Bólide — o carro: um monolugar feito de raiz, com azulejo nos flancos. Também serve de fantasma e de cabina.
+/* Bólide — o carro: um monolugar feito de raiz, com azulejo nos flancos. Também serve de fantasma e de cabina, e é o mesmo dos adversários (rivais.js).
    Referencial do carro: x para a frente, y para cima, z para a direita; a origem está no chão, a meio dos eixos. */
 import * as T from "../vendor/three.js";
 import { U, LUZ } from "./luz.js";
@@ -10,17 +10,23 @@ export const EIXO = 1.72, RODA = .36;
 const lim01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const EF = [2.17, .27], ET = [-2.38, .985]; /* onde rodam as lâminas que se abrem: a da frente e a de trás */
 
+/* Que linhas e que colunas ficam de uma malha vista de longe: todas (p = 1), uma em cada duas ou três. Os dois extremos de cada ponta ficam sempre. */
+const todas = n => Array.from({ length: n }, (_, j) => j), linhas = (n, p) => p < 2 || n < 5 ? todas(n) : todas(n).filter(j => j < 2 || j > n - 3 || (j - 1) % p === 0), colunas = (n, p, m) => { const k = Math.max(m, Math.round(n / p)); return k >= n ? todas(n) : todas(k).map(j => Math.round(j * n / k)); };
+const miudo = p => Math.hypot(...[0, 1, 2].map(j => Math.max(...p.map(q => q[j] || 0)) - Math.min(...p.map(q => q[j] || 0)))) < .3; /* ao longe não se vê */
 class Peca {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; }
+  /* q: pormenor. 0 é o carro inteiro; 1 e 2 são para o ver a uns metros e ao longe */
+  constructor(q = 0) { this.q = q; this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; }
   v(p, n, c, m, u = 0, w = 0) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); this.c.push(c[0], c[1], c[2], m); this.u.push(u, w); return this.p.length / 3 - 1; }
-  /* Uma malha de linhas × colunas de pontos, com normais suaves; cor e material fixos ou por ponto. fecha: as colunas dão a volta. */
+  /* Uma malha de linhas × colunas de pontos, com normais suaves; cor e material fixos ou por ponto. fecha: as colunas dão a volta.
+     Com menos pormenor ficam menos pontos, mas as normais continuam a ser as da forma inteira: a luz é a mesma e a troca não se nota. */
   malha(g, cor, m, o = {}) {
-    const L = g.length, C = g[0].length, k = this.p.length / 3, fecha = o.fecha, P = (a, b) => g[Math.min(L - 1, Math.max(0, a))][fecha ? (b + C) % C : Math.min(C - 1, Math.max(0, b))];
-    for (let a = 0; a < L; a++) for (let b = 0; b < C; b++) {
+    const L = g.length, C = g[0].length, k = this.p.length / 3, fecha = o.fecha, P = (a, b) => g[Math.min(L - 1, Math.max(0, a))][fecha ? (b + C) % C : Math.min(C - 1, Math.max(0, b))], q0 = o.fixa ? 0 : this.q, la = linhas(L, [1, 2, 3][q0]), cb = fecha ? colunas(C, [1, 2, 4][q0], 4) : linhas(C, [1, 2, 3][q0]), c1 = cb.length; if (q0 > 1 && miudo(g.flat())) return this;
+    for (const a of la) for (const b of cb) {
       const e = P(a + 1, b), f = P(a - 1, b), r = P(a, b + 1), l = P(a, b - 1), x1 = e[0] - f[0], y1 = e[1] - f[1], z1 = e[2] - f[2], x2 = r[0] - l[0], y2 = r[1] - l[1], z2 = r[2] - l[2]; let n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2]; const q = Math.hypot(...n) || 1, s = o.vira ? -1 : 1; n = n.map(t => t / q * s);
       const p = P(a, b), c = typeof cor === "function" ? cor(p, n, a, b) : cor, uv = o.uv ? o.uv(p, a, b) : [p[0], p[1]]; this.v(p, n, c, c.m === undefined ? m : c.m, uv[0], uv[1]);
     }
-    for (let a = 0; a < L - 1; a++) for (let b = 0; b < (fecha ? C : C - 1); b++) { if (o.fura && o.fura(a, b)) continue; const q = k + a * C + b, r = k + a * C + (b + 1) % C, s = q + C, t = r + C; if (o.vira) this.i.push(q, r, t, q, t, s); else this.i.push(q, s, t, q, t, r); }
+    const meio = (l, j, n) => l[j] + ((l[j + 1] === undefined ? n : l[j + 1]) - l[j] - 1 >> 1);
+    for (let a = 0; a < la.length - 1; a++) for (let b = 0; b < (fecha ? c1 : c1 - 1); b++) { if (o.fura && o.fura(meio(la, a, L), meio(cb, b, C))) continue; const q = k + a * c1 + b, r = k + a * c1 + (b + 1) % c1, s = q + c1, t = r + c1; if (o.vira) this.i.push(q, r, t, q, t, s); else this.i.push(q, s, t, q, t, r); }
     return this;
   }
   /* Uma casca de secções ao longo de x: { x, y, z, a: meia largura, s: para cima, d: para baixo, e: quanto é quadrada, u: quanto recolhe por baixo } */
@@ -30,6 +36,7 @@ class Peca {
     return this.malha(g, cor, m, Object.assign({ fecha: true, vira: secs[0].x > secs[secs.length - 1].x }, o));
   }
   tubo(pts, r, cor, m, N = 7, achata = 1, liga = false) {
+    if (this.q > 1 && (r[0] || r) < .02) return this;
     const g = pts.map((p, i) => {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = Math.hypot(...t) || 1; t.forEach((_, j) => t[j] /= q);
       let u = Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; let e = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]]; const w = Math.hypot(...e); e = e.map(v => v / w); u = [e[1] * t[2] - e[2] * t[1], e[2] * t[0] - e[0] * t[2], e[0] * t[1] - e[1] * t[0]]; const R = Array.isArray(r) ? r[i] : r;
@@ -43,7 +50,7 @@ class Peca {
   }
   /* Uma chapa vertical de contorno livre em (x, y), com a espessura g em z */
   chapa(pts, z, g, cor, m) {
-    const k = this.p.length / 3, N = pts.length; for (const s of [1, -1]) for (const p of pts) this.v([p[0], p[1], (p[2] === undefined ? z : p[2]) + s * g / 2], [0, 0, s], cor, m, p[0], p[1]);
+    if (this.q > 1 && g < .012) return this; const k = this.p.length / 3, N = pts.length; for (const s of [1, -1]) for (const p of pts) this.v([p[0], p[1], (p[2] === undefined ? z : p[2]) + s * g / 2], [0, 0, s], cor, m, p[0], p[1]);
     for (let j = 1; j < N - 1; j++) { this.i.push(k, k + j + 1, k + j, k + N, k + N + j, k + N + j + 1); }
     let ar = 0; for (let j = 0; j < N; j++) { const a = pts[j], b = pts[(j + 1) % N]; ar += a[0] * b[1] - b[0] * a[1]; } if (ar > 0) { const f = this.i.length - 6 * (N - 2); for (let j = f; j < this.i.length; j += 3) { const t = this.i[j + 1]; this.i[j + 1] = this.i[j + 2]; this.i[j + 2] = t; } }
     for (let j = 0; j < N; j++) { const a = pts[j], b = pts[(j + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = [(b[1] - a[1]) / l * Math.sign(ar), -(b[0] - a[0]) / l * Math.sign(ar), 0], za = a[2] === undefined ? z : a[2], zb = b[2] === undefined ? z : b[2], e = [this.v([a[0], a[1], za + g / 2], q, cor, m), this.v([b[0], b[1], zb + g / 2], q, cor, m), this.v([b[0], b[1], zb - g / 2], q, cor, m), this.v([a[0], a[1], za - g / 2], q, cor, m)]; if (ar > 0) this.i.push(e[0], e[2], e[1], e[0], e[3], e[2]); else this.i.push(e[0], e[1], e[2], e[0], e[2], e[3]); }
@@ -55,11 +62,11 @@ class Peca {
     return this.malha(q, typeof cor[0] === "number" ? cor : (p, n, a) => cor(p, a), m, { fecha: true, vira: !!deitada === false });
   }
   bloco(x0, x1, y0, y1, z0, z1, cor, m, uv) {
-    const F = [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]]];
+    if (this.q > 1 && miudo([[x0, y0, z0], [x1, y1, z1]])) return this; const F = [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]]];
     for (const f of F) { const k = [0, 1, 2, 3].map(j => this.v(f[j], f[4], cor, m, uv ? [uv[0], uv[2], uv[2], uv[0]][j] : f[j][0], uv ? [uv[1], uv[1], uv[3], uv[3]][j] : f[j][1])); this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); } return this;
   }
   /* Torno à volta de z: perfil [raio, z, cor, material] */
-  torno(perfil, N) { return this.malha(perfil.map(q => Array.from({ length: N }, (_, j) => { const a = j / N * 2 * Math.PI; return [q[0] * Math.cos(a), q[0] * Math.sin(a), q[1]]; })), (p, n, a) => Object.assign(perfil[a][2].slice(), { m: perfil[a][3] }), 0, { fecha: true, vira: true, uv: p => [p[0], p[1]] }); }
+  torno(perfil, N) { return this.malha(perfil.map(q => Array.from({ length: N }, (_, j) => { const a = j / N * 2 * Math.PI; return [q[0] * Math.cos(a), q[0] * Math.sin(a), q[1]]; })), (p, n, a) => Object.assign(perfil[a][2].slice(), { m: perfil[a][3] }), 0, { fecha: true, vira: true, fixa: true, uv: p => [p[0], p[1]] }); }
   /* Repete em espelho (z → −z) tudo o que se juntou desde a marca */
   marca() { return [this.p.length / 3, this.i.length]; }
   espelha([v0, i0]) { const v1 = this.p.length / 3, i1 = this.i.length, k = v1 - v0; for (let j = v0; j < v1; j++) { this.p.push(this.p[j * 3], this.p[j * 3 + 1], -this.p[j * 3 + 2]); this.n.push(this.n[j * 4], this.n[j * 4 + 1], -this.n[j * 4 + 2], 0); this.c.push(...this.c.slice(j * 4, j * 4 + 4)); this.u.push(this.u[j * 2], this.u[j * 2 + 1]); } for (let j = i0; j < i1; j += 3) this.i.push(this.i[j] + k, this.i[j + 2] + k, this.i[j + 1] + k); return this; }
@@ -70,8 +77,8 @@ class Peca {
 const mist = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /* Um monolugar dos de agora: bico baixo pousado na asa, chassis alto à frente, flancos com a boca em cima, cavados por baixo e a descer para trás,
    tomada de ar por cima da cabeça, barbatana, difusor largo e asas que se abrem. */
-function corpo(tinta) {
-  const f = new Peca(), t = new Peca(), { base, clara, viva } = tinta, S = (x, y, a, s, d, e, z, u) => ({ x, y, a, s, d, e, z, u });
+function corpo(tinta, q0 = 0) {
+  const f = new Peca(q0), t = new Peca(q0), { base, clara, viva } = tinta, S = (x, y, a, s, d, e, z, u) => ({ x, y, a, s, d, e, z, u });
   const pele = p => { const c = p[1] < .12 + lim01((1.9 - p[0]) / 1.2) * .1; return Object.assign((c ? preto : base).slice(), { m: c ? CARBONO : PINTURA }); };
   const secs = [S(2.83, .192, .04, .012, .012, 2), S(2.81, .194, .082, .028, .026, 2.3), S(2.72, .206, .106, .044, .04, 2.6), S(2.5, .258, .124, .06, .062, 2.8), S(2.2, .342, .143, .08, .092, 3), S(1.95, .405, .158, .098, .12, 3.2), S(1.7, .452, .174, .116, .15, 3.4), S(1.4, .484, .195, .131, .19, 3.5), S(1.1, .5, .226, .142, .245, 3.6), S(.8, .503, .264, .152, .3, 3.6), S(.6, .5, .292, .159, .33, 3.7), S(.4, .49, .314, .163, .34, 3.8), S(.2, .48, .331, .163, .35, 3.9), S(0, .475, .34, .163, .36, 3.9), S(-.2, .47, .341, .169, .365, 3.8), S(-.42, .47, .33, .187, .37, 3.6)];
   const N = 36, C0 = 10, C1 = 15, fura = (a, b) => a > C0 && a <= C1 && b >= 5 && b <= 12; /* a boca da cabina */
@@ -81,7 +88,7 @@ function corpo(tinta) {
   /* por dentro: um poço escuro */
   f.malha([.6, .3, 0, -.44].map(x => [[x, .635, -.268], [x, .34, -.25], [x, .3, 0], [x, .34, .25], [x, .635, .268]]), fosco, TECIDO, { vira: true }); f.bloco(.58, .62, .3, .64, -.27, .27, fosco, TECIDO);
   /* halo, de carbono */
-  const H = [[-.66, .7, .27], [-.47, .795, .29], [-.2, .872, .292], [.05, .902, .264], [.27, .91, .2], [.42, .905, .11], [.475, .902, 0]], halo = H.concat(H.slice(0, -1).reverse().map(q => [q[0], q[1], -q[2]])); f.tubo(halo, .026, preto, TINTA, 10, .8); const pil = new Peca(); pil.tubo([[.74, .63, 0], [.655, .74, 0], [.56, .845, 0], [.475, .898, 0]], [.03, .019, .017, .023], preto, TINTA, 9, 1);
+  const H = [[-.66, .7, .27], [-.47, .795, .29], [-.2, .872, .292], [.05, .902, .264], [.27, .91, .2], [.42, .905, .11], [.475, .902, 0]], halo = H.concat(H.slice(0, -1).reverse().map(q => [q[0], q[1], -q[2]])); f.tubo(halo, .026, preto, TINTA, 10, .8); const pil = new Peca(q0); pil.tubo([[.74, .63, 0], [.655, .74, 0], [.56, .845, 0], [.475, .898, 0]], [.03, .019, .017, .023], preto, TINTA, 9, 1);
   /* espelhos, a sonda da velocidade do ar e as câmaras do bico */
   let k = f.marca(); f.casca([S(.63, .735, .05, .02, .02, 2.4, .64), S(.59, .735, .104, .037, .035, 2.8, .64), S(.53, .735, .116, .043, .041, 3, .64), S(.505, .735, .114, .042, .04, 3, .64)], 14, viva, TINTA, {}); f.bloco(.499, .504, .701, .77, .537, .743, [140, 160, 180], VIDRO); f.tubo([[.56, .7, .62], [.58, .62, .5], [.6, .59, .3]], .01, preto, CARBONO, 5, 2); f.tubo([[.54, .7, .72], [.46, .6, .69]], .008, preto, CARBONO, 5, 2); f.casca([S(2.36, .345, .012, .012, .012, 2, .168), S(2.34, .345, .026, .02, .02, 2.4, .168), S(2.2, .37, .024, .018, .018, 2.4, .17)], 8, preto, TINTA, {}); f.espelha(k); f.tubo([[1.86, .53, 0], [1.87, .6, 0], [1.96, .605, 0]], .006, cinza, METAL, 5);
   /* suspensão da frente: triângulos largos e finos, tirante e direção */
@@ -93,7 +100,7 @@ function corpo(tinta) {
   k = f.marca(); const lamina = (g, [dx, c, y, inc], cor, m, px, py) => g.asa([0, .13, .22, .34, .46, .58, .7, .82, .92].map(z => { const w = Math.max(0, z - .15) / .77, q = 1 - .1 * w, sobe = z < .2 ? .016 : .012 * w; return { z, x: 2.9 - dx - .27 * w * w - px, y: y + sobe + (dx ? .035 * (1 - w) : 0) - py, c: c * q, i: inc * (.6 + .4 * w) }; }), cor, m, .1, .13);
   lamina(f, [0, .24, .07, .05], preto, CARBONO, 0, 0); lamina(f, [.22, .17, .102, .22], base, TINTA, 0, 0); f.espelha(k);
   k = f.marca(); f.folha([[.03, .915, 2.64, 2.06], [.1, .945, 2.63, 2.05], [.2, .957, 2.52, 2.045], [.29, .95, 2.36, 2.05], [.335, .935, 2.24, 2.07]], .013, base, PINTURA); f.folha([[.028, .915, 2.62, 2.1], [.03, 1.0, 2.5, 2.09]], .011, preto, CARBONO, true); f.espelha(k); f.bloco(2.56, 2.66, .085, .2, -.112, -.098, preto, CARBONO); f.bloco(2.56, 2.66, .085, .2, .098, .112, preto, CARBONO);
-  const ab = new Peca(); k = ab.marca(); lamina(ab, [.37, .145, .15, .44], clara, TINTA, EF[0], EF[1]); lamina(ab, [.48, .105, .208, .68], viva, TINTA, EF[0], EF[1]); ab.espelha(k);
+  const ab = new Peca(q0); k = ab.marca(); lamina(ab, [.37, .145, .15, .44], clara, TINTA, EF[0], EF[1]); lamina(ab, [.48, .105, .208, .68], viva, TINTA, EF[0], EF[1]); ab.espelha(k);
 
   /* ---------- Atrás da cabina: tampa do motor, tomada de ar, barbatana ---------- */
   const capa = p => { const c = p[0] < -2.12 || p[1] < .2; return Object.assign((c ? preto : base).slice(), { m: c ? CARBONO : PINTURA }); };
@@ -123,20 +130,20 @@ function corpo(tinta) {
   t.folha([[.992, .462, -2.07, -2.39], [.974, .497, -2.01, -2.44], [.91, .516, -1.965, -2.475], [.72, .518, -1.975, -2.48], [.58, .508, -2.03, -2.465], [.44, .486, -2.09, -2.425], [.34, .455, -2.13, -2.39]], .014, base, PINTURA); t.chapa([[-2.478, .64], [-2.478, .92], [-2.462, .92], [-2.462, .64]], .5165, .012, [255, 30, 20], LUZINHA); t.espelha(k);
   t.chapa([[-2.2, .43], [-2.06, .6], [-1.985, .74], [-1.955, .83], [-1.975, .872], [-2.03, .885], [-2.14, .872], [-2.14, .85], [-2.04, .855], [-2.015, .835], [-2.03, .76], [-2.12, .6], [-2.3, .43]], 0, .022, preto, CARBONO);
   t.casca([S(-2.06, .885, .012, .012, .012, 2), S(-2.09, .888, .026, .024, .024, 2.2), S(-2.24, .905, .024, .022, .024, 2.2), S(-2.3, .92, .01, .01, .01, 2)], 10, viva, TINTA, {}); /* o motor da asa */
-  const lp = new Peca(); lp.asa([-.475, -.36, -.2, 0, .2, .36, .475].map(z => ({ z, x: -2.255 - ET[0], y: .82 + (Math.abs(z) > .4 ? .01 : 0) - ET[1], c: .21, i: .92 })), viva, TINTA, .1, .1, true);
+  const lp = new Peca(q0); lp.asa([-.475, -.36, -.2, 0, .2, .36, .475].map(z => ({ z, x: -2.255 - ET[0], y: .82 + (Math.abs(z) > .4 ? .01 : 0) - ET[1], c: .21, i: .92 })), viva, TINTA, .1, .1, true);
   /* escape, válvulas, luz de trás */
   t.tubo([[-2.14, .535, 0], [-2.34, .55, 0]], .052, cinza, METAL, 14); t.tubo([[-2.335, .55, 0], [-2.31, .55, 0]], .043, fosco, TECIDO, 12); k = t.marca(); t.tubo([[-2.14, .56, .07], [-2.31, .575, .078]], .017, cinza, METAL, 8); t.espelha(k); t.casca([S(-2.4, .37, .052, .055, .062, 3), S(-2.49, .365, .046, .075, .08, 4), S(-2.5, .365, .042, .07, .076, 4)], 14, preto, CARBONO, {}); t.bloco(-2.508, -2.5, .3, .425, -.03, .03, [255, 30, 20], LUZINHA);
   return { frente: f.geo(), tras: t.geo(), pilar: pil.geo(), abreF: ab.geo(), abreT: lp.geo() };
 }
 /* O piloto: só o capacete e os ombros */
-function piloto(tinta) {
-  const g = new Peca(), S = (x, y, a, s, d, e) => ({ x, y, a, s, d, e }), cor = p => p[0] > .06 && p[1] > .7 && p[1] < .775 ? Object.assign([16, 18, 26], { m: VIDRO }) : p[1] > .82 ? tinta.viva : Math.abs(p[1] - .8) < .02 ? tinta.clara : tinta.base;
+function piloto(tinta, q0) {
+  const g = new Peca(q0), S = (x, y, a, s, d, e) => ({ x, y, a, s, d, e }), cor = p => p[0] > .06 && p[1] > .7 && p[1] < .775 ? Object.assign([16, 18, 26], { m: VIDRO }) : p[1] > .82 ? tinta.viva : Math.abs(p[1] - .8) < .02 ? tinta.clara : tinta.base;
   g.casca([.155, .14, .1, .05, 0, -.05, -.09, -.12, -.13].map(x => { const r = Math.sqrt(Math.max(0, 1 - (x - .012) * (x - .012) / .0208)); return S(x - .1, .735, .118 * r + .003, .132 * r + .003, .125 * r + .003, 2.2); }), 22, p => cor([p[0] + .1, p[1], p[2]]), TINTA, {}); g.casca([S(.02, .5, .15, .09, .1, 2.5), S(-.12, .53, .24, .1, .15, 2.6), S(-.3, .53, .24, .1, .15, 2.6)], 16, tinta.clara, TECIDO, {}); return g.geo();
 }
 /* Uma roda, com o lado de fora em +z */
-function roda(larg, tinta) {
-  const g = new Peca(), R = RODA, h = larg / 2, b = [36, 36, 38], f = [244, 176, 24], P = [[.06, -h * .7, fosco, METAL], [.2, -h * .75, fosco, METAL], [.225, -h * .96, b, BORRACHA], [.3, -h, b, BORRACHA], [.345, -h * .93, b, BORRACHA], [R - .003, -h * .76, b, BORRACHA], [R, -h * .4, b, BORRACHA], [R, h * .4, b, BORRACHA], [R - .003, h * .76, b, BORRACHA], [.345, h * .93, b, BORRACHA], [.322, h * .985, b, BORRACHA], [.318, h * .99, f, BORRACHA], [.3, h, f, BORRACHA], [.296, h, b, BORRACHA], [.236, h * .97, b, BORRACHA], [.232, h * .93, [120, 122, 128], METAL], [.224, h * .9, [120, 122, 128], METAL], [.22, h * .8, tinta.base, JANTE], [.05, h * .72, tinta.base, JANTE], [.045, h * .8, tinta.viva, METAL], [0, h * .8, tinta.viva, METAL]];
-  return g.torno(P, 30).geo();
+function roda(larg, tinta, q0 = 0) {
+  const g = new Peca(), R = RODA, h = larg / 2, b = [36, 36, 38], f = [244, 176, 24], P = q0 ? [[.06, -h * .75, fosco, METAL], [.3, -h, b, BORRACHA], [R, -h * .7, b, BORRACHA], [R, h * .7, b, BORRACHA], [.332, h * .96, b, BORRACHA], [.31, h, q0 > 1 ? [76, 60, 34] : f, BORRACHA], [.29, h, b, BORRACHA], [.225, h * .93, b, BORRACHA], [.22, h * .8, tinta.base, JANTE], [0, h * .76, tinta.base, JANTE]].filter((_, j) => q0 < 2 || ![1, 4, 6, 7].includes(j)) : [[.06, -h * .7, fosco, METAL], [.2, -h * .75, fosco, METAL], [.225, -h * .96, b, BORRACHA], [.3, -h, b, BORRACHA], [.345, -h * .93, b, BORRACHA], [R - .003, -h * .76, b, BORRACHA], [R, -h * .4, b, BORRACHA], [R, h * .4, b, BORRACHA], [R - .003, h * .76, b, BORRACHA], [.345, h * .93, b, BORRACHA], [.322, h * .985, b, BORRACHA], [.318, h * .99, f, BORRACHA], [.3, h, f, BORRACHA], [.296, h, b, BORRACHA], [.236, h * .97, b, BORRACHA], [.232, h * .93, [120, 122, 128], METAL], [.224, h * .9, [120, 122, 128], METAL], [.22, h * .8, tinta.base, JANTE], [.05, h * .72, tinta.base, JANTE], [.045, h * .8, tinta.viva, METAL], [0, h * .8, tinta.viva, METAL]];
+  return g.torno(P, [30, 14, 8][q0]).geo();
 }
 /* O volante com as luvas; o ecrã usa a textura do painel (uv 0 a 1) */
 function volante(tinta) {
@@ -153,51 +160,87 @@ const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .04
 /* ---------- O material ---------- */
 let letras = null;
 /* As letras e a senha da pintura, em três máscaras: vermelho a tinta, verde o papel da senha, azul os dois riscos. A senha é a do logótipo. */
+function folha(alt) { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 1024; c.height = alt; x.fillStyle = "#000"; x.fillRect(0, 0, 1024, alt); x.textAlign = "center"; x.textBaseline = "alphabetic"; return x; }
+const textura = x => { const t = new T.CanvasTexture(x.canvas); t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
+function senha(x, cx, cy, n) {
+  x.save(); x.translate(cx, cy); x.scale(2.32, 2.32); x.translate(-50, -50); let d = "M26 16.5"; const p = "h1.5a2.5 2.5 0 0 0 5 0h1.5", q = "h-1.5a2.5 2.5 0 0 0 -5 0h-1.5"; for (let j = 0; j < 6; j++) d += p; d += "v67"; for (let j = 0; j < 6; j++) d += q; x.fillStyle = "#0f0"; x.fill(new Path2D(d + "z")); x.strokeStyle = "#0ff"; x.lineWidth = 2.8; x.stroke(new Path2D("M32 26.5H68M32 73.5H68")); x.fillStyle = "#ff0"; x.font = (n > 9 ? 44 : 52) + "px Cartaz, Georgia, serif"; x.fillText(n, 50, n > 9 ? 65 : 68); x.restore();
+}
 function letra() {
-  if (letras) return letras; const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 1024; c.height = 512; x.fillStyle = "#000"; x.fillRect(0, 0, 1024, 512); x.textAlign = "center"; x.textBaseline = "alphabetic";
+  if (letras) return letras; const x = folha(512);
   const escreve = (txt, cx, y, larg, tipo, estica, cor) => { x.save(); x.fillStyle = cor; let t = 170; x.font = tipo.replace("$", t); t = t * larg / estica / x.measureText(txt).width; x.font = tipo.replace("$", t.toFixed(1)); x.translate(cx, y); x.scale(estica, 1); x.fillText(txt, 0, 0); x.restore(); };
-  escreve("Sala de Espera", 512, 114, 980, "$px Cartaz, Georgia, serif", 1, "#f00"); escreve("SALA DE ESPERA", 512, 272, 920, "$px Cartaz, Georgia, serif", 1.02, "#f00");
-  x.save(); x.translate(100, 426); x.scale(2.32, 2.32); x.translate(-50, -50); let d = "M26 16.5"; const p = "h1.5a2.5 2.5 0 0 0 5 0h1.5", q = "h-1.5a2.5 2.5 0 0 0 -5 0h-1.5"; for (let j = 0; j < 6; j++) d += p; d += "v67"; for (let j = 0; j < 6; j++) d += q; x.fillStyle = "#0f0"; x.fill(new Path2D(d + "z")); x.strokeStyle = "#0ff"; x.lineWidth = 2.8; x.stroke(new Path2D("M32 26.5H68M32 73.5H68")); x.fillStyle = "#ff0"; x.font = "52px Cartaz, Georgia, serif"; x.fillText("1", 50, 68); x.restore();
-  letras = new T.CanvasTexture(c); letras.minFilter = T.LinearMipmapLinearFilter; letras.anisotropy = 4; return letras;
+  escreve("Sala de Espera", 512, 114, 980, "$px Cartaz, Georgia, serif", 1, "#f00"); escreve("SALA DE ESPERA", 512, 272, 920, "$px Cartaz, Georgia, serif", 1.02, "#f00"); senha(x, 100, 426, "1");
+  return letras = textura(x);
+}
+/* A folha dos adversários: nove senhas, os nomes das equipas para os flancos e os dos pilotos para a asa de trás (ver SENHA, NOME e ASA). l: [{ senha, equipa, tipo, curto }] */
+export function folhaDe(l) {
+  const x = folha(1024), linha = (txt, j, y, alt, tipo, corpo, max) => { x.save(); x.beginPath(); x.rect(j % 2 * 512, y, 512, alt); x.clip(); x.fillStyle = "#f00"; x.font = tipo.replace("$", corpo); const w = x.measureText(txt).width; x.translate(j % 2 * 512 + 256, y + alt * .5 + corpo * .35); x.scale(Math.min(max, 488 / w), 1); x.fillText(txt, 0, 0); x.restore(); };
+  l.forEach((q, j) => { senha(x, j % 5 * 204 + 100, (j / 5 | 0) * 182 + 91, String(q.senha)); linha(q.equipa, j, 364 + (j / 2 | 0) * 72, 72, q.tipo, 66, 1.3); linha(q.curto.toUpperCase(), j, 724 + (j / 2 | 0) * 60, 60, "800 $px Jost, sans-serif", 62, 2.6); }); return textura(x);
 }
 const linear = c => new T.Vector3(...c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }));
-export function materialCarro(tex, tinta = PINTURAS.casa) {
+/* Vários carros de uma vez: cada um traz, por instância, onde está (iX, iY e iZ são as linhas da matriz), como mexe as peças (iMov: ângulo das rodas, volante, asas, qual é),
+   o que se vê nele (iEst: rodas a girar, travões em brasa, luz de trás) e as três cores da equipa. A placa gráfica roda as rodas e abre as asas. */
+const VERTICES = /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; attribute vec4 aCor, iX, iY, iZ, iMov, iEst, iBase, iClara, iViva; attribute vec2 aUv; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM, vQual; flat varying vec3 uBase, uClara, uViva; flat varying vec4 vEst;
+      vec3 clara(vec3 c) { return c * c * (c * .305306011 + .682171111) + c * .012522878; }
+      vec2 gira(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+      void main() {
+        int cod = int(aCor.a * 255. + .5), peca = cod / 16; vM = float(cod - peca * 16); vec3 p = position, n = normal; vL = position; vU = aUv; vQual = iMov.w; vEst = vec4(iEst.xyz, iY.w);
+        if (peca == 1 || peca == 2) { vec2 e = peca == 1 ? vec2(${EF}) : vec2(${ET}); float a = iMov.z * (peca == 1 ? .34 : .84); p.xy = e + gira(p.xy - e, a); n.xy = gira(n.xy, a); }
+        else if (peca > 2) { vec3 e = vec3(peca < 5 ? ${EIXO} : -${EIXO}, ${RODA}, peca == 3 ? .83 : peca == 4 ? -.83 : 0.); p -= e; p.xy = gira(p.xy, -iMov.x); n.xy = gira(n.xy, -iMov.x); if (peca < 5) { p.xz = gira(p.xz, iMov.y); n.xz = gira(n.xz, iMov.y); } p += e; }
+        vec4 w = vec4(p, 1.); vP = vec3(dot(iX, w), dot(iY, w), dot(iZ, w)); vN = vec3(dot(iX.xyz, n), dot(iY.xyz, n), dot(iZ.xyz, n));
+        int marca = aCor.g + aCor.b < .001 ? int(aCor.r * 255. + .5) : 0; vC = marca == 1 ? iBase.rgb : marca == 2 ? iClara.rgb : marca == 3 ? iViva.rgb : aCor.rgb; uBase = clara(iBase.rgb); uClara = clara(iClara.rgb); uViva = clara(iViva.rgb);
+        vec2 q = (vP.xz - uSombraT.xy) * uSombraT.zw; vS = texture2D(uSombra, q).r; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+      }`;
+/* O que muda no resto da pintura: de onde vêm as cores e o estado, e onde está na folha das letras a senha, o nome no flanco e o que se lê na asa de trás. */
+const UM = /* glsl */`uniform vec3 uBase, uClara, uViva; uniform float uGira, uTrava, uLuzes, uAltura, uAlfa; const float FOLHA = 512.;
+      #define SENHA vec4(0., 326., 200., 182.)
+      #define NOME vec4(0., 0., 1024., 160.)
+      #define ASA vec2(vU.x, (187. + vU.y * 160.) / 512.)
+`, VARIOS = /* glsl */`flat varying vec3 uBase, uClara, uViva; flat varying vec4 vEst; flat varying float vQual; const float FOLHA = 1024., uAlfa = 1.;
+      #define uGira vEst.x
+      #define uTrava vEst.y
+      #define uLuzes vEst.z
+      #define uAltura vEst.w
+      #define SENHA vec4(mod(vQual, 5.) * 204., floor(vQual / 5.) * 182., 200., 182.)
+      #define NOME vec4(mod(vQual, 2.) * 512., 364. + floor(vQual / 2.) * 72., 512., 72.)
+      #define ASA vec2((mod(vQual, 2.) + vU.x) * .5, (240. - floor(vQual / 2.) * 60. + vU.y * 60.) / 1024.)
+`;
+export function materialCarro(tex, tinta = PINTURAS.casa, folha = null) {
   return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uDecal: { value: tex }, uGira: { value: 0 }, uTrava: { value: 0 }, uLuzes: { value: 0 }, uAltura: U.uCarroY, uAlfa: { value: 1 }, uLetra: { value: letra() }, uBase: { value: linear(tinta.base) }, uClara: { value: linear(tinta.clara) }, uViva: { value: linear(tinta.viva) } }),
-    vertexShader: /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; attribute vec4 aCor; attribute vec2 aUv; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
+    uniforms: Object.assign({}, U, { uDecal: { value: tex }, uGira: { value: 0 }, uTrava: { value: 0 }, uLuzes: { value: 0 }, uAltura: U.uCarroY, uAlfa: { value: 1 }, uLetra: { value: folha || letra() }, uBase: { value: linear(tinta.base) }, uClara: { value: linear(tinta.clara) }, uViva: { value: linear(tinta.viva) } }),
+    vertexShader: folha ? VERTICES : /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; attribute vec4 aCor; attribute vec2 aUv; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
       void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vL = position; vN = mat3(modelMatrix) * normal; vC = aCor.rgb; vM = aCor.a * 255.; vU = aUv; vec2 q = (p.xz - uSombraT.xy) * uSombraT.zw; vS = texture2D(uSombra, q).r; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: LUZ + /* glsl */`uniform sampler2D uDecal, uLetra; uniform vec3 uBase, uClara, uViva; uniform float uGira, uTrava, uLuzes, uAltura, uAlfa; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
+    fragmentShader: LUZ + (folha ? VARIOS : UM) + /* glsl */`uniform sampler2D uDecal, uLetra; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
       float azul(vec2 p) { /* azulejo: flor de quatro pétalas, cantos e a junta */
         vec2 f = fract(p) - .5, a = abs(f); float r = length(f), t = atan(f.y, f.x), w = fwidth(p.x) + fwidth(p.y) + 1e-3, pet = .3 + .12 * cos(t * 4.), l = smoothstep(w, -w, abs(r - pet) - .028); l = max(l, smoothstep(w, -w, r - .085)); vec2 k = .5 - a; float c = length(k); l = max(l, smoothstep(w, -w, abs(c - .2) - .026)); l = max(l, smoothstep(w, -w, c - .08)); return mix(l, .32, smoothstep(.25, .7, w)); }
       float uSelo; float ate(float x, float a) { return clamp((x - a) / (fwidth(x) + 1e-4) + .5, 0., 1.); } /* 0 antes de a, 1 depois, com a beira de um píxel */
       float faixa2(float x, float a, float b) { return ate(x, a) * (1. - ate(x, b)); }
       vec3 selo(vec3 c, vec3 p, vec2 q, vec4 r, vec3 tinta) { /* q: 0 a 1 dentro do selo; r: onde está na folha, em píxeis */
-        vec2 u = vec2(r.x + q.x * r.z, 512. - r.y - q.y * r.w) / vec2(1024., 512.); float n = log2(max(length(dFdx(p)), length(dFdy(p))) * r.w / max(.02, uSelo) + 1e-3);
+        vec2 u = vec2(r.x + q.x * r.z, FOLHA - r.y - q.y * r.w) / vec2(1024., FOLHA); float n = log2(max(length(dFdx(p)), length(dFdy(p))) * r.w / max(.02, uSelo) + 1e-3);
         vec3 m = textureLod(uLetra, u, max(n - .4, 0.)).rgb * step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.); c = mix(c, vec3(.96, .93, .84), m.g); c = mix(c, vec3(.54, .06, .026), m.b); return mix(c, tinta, m.r);
       }
       vec3 pintura(vec3 p) { /* a pintura da equipa: azul de azulejo, setas creme e amarelas, a senha n.º 1 e o nome nos flancos */
         float l = abs(p.z), sd = p.z < 0. ? -1. : 1.; vec3 c = uBase, creme = uClara, tinta = vec3(.006, .011, .04);
         if (l > .9 && p.x > 1.9) { /* lados da asa da frente */ float d = p.y - .13 - (2.6 - p.x) * .22; c = mix(uBase, creme, ate(d, .0)); return mix(c, uViva, ate(d, .018)); }
-        if (l > .43 && p.x < -1.93) { /* lados da asa de trás */ float d = p.x * .5 + p.y; c = mix(vec3(.012), creme, ate(d, -.62)); c = mix(c, uBase, ate(d, -.6)); uSelo = .3; vec2 q = vec2((p.x + 2.22) * sd, p.y - .76); return selo(c, p, vec2(q.x / .33 + .5, .5 - q.y / .3), vec4(0., 326., 200., 182.), tinta); }
+        if (l > .43 && p.x < -1.93) { /* lados da asa de trás */ float d = p.x * .5 + p.y; c = mix(vec3(.012), creme, ate(d, -.62)); c = mix(c, uBase, ate(d, -.6)); uSelo = .3; vec2 q = vec2((p.x + 2.22) * sd, p.y - .76); return selo(c, p, vec2(q.x / .33 + .5, .5 - q.y / .3), SENHA, tinta); }
         if (l > .69 && p.x > .4 && p.y < .45) return mix(uBase, uViva, ate(p.y, .325)); /* pranchas */
         if (p.x > .56) { /* bico: ponta amarela em seta, risca creme ao longo do chassis e a senha em cima */
           float o = p.x + l * 1.15; float h = p.y - mix(.545, .3, clamp((p.x - .8) / 1.6, 0., 1.)); c = mix(c, creme, faixa2(h, -.016, .016) * ate(-p.x, -2.42)); c = mix(c, creme, ate(o, 2.56)); c = mix(c, uViva, ate(o, 2.62));
           if (p.y > .5 && p.x > .78) { /* por cima do chassis, para quem vai no halo: a senha, esticada por se ver de raspão, entre duas riscas que apontam em frente */
             float w = l - .185 + (p.x - .78) * .052; c = mix(c, creme, faixa2(w, -.012, .0) * ate(p.x, .8)); c = mix(c, uViva, faixa2(w, -.032, -.02) * ate(p.x, .8));
-            uSelo = .4; if (p.x > 1.24 && p.x < 1.74) return selo(c, p, vec2(p.z / .2 + .5, .5 - (p.x - 1.49) / .44), vec4(0., 326., 200., 182.), tinta);
+            uSelo = .4; if (p.x > 1.24 && p.x < 1.74) return selo(c, p, vec2(p.z / .2 + .5, .5 - (p.x - 1.49) / .44), SENHA, tinta);
           }
-          uSelo = .27; vec2 q = vec2(-p.z, p.x - 2.13); return p.x > 1.95 && p.x < 2.32 ? selo(c, p, vec2(q.x / .297 + .5, .5 + q.y / .27), vec4(0., 326., 200., 182.), tinta) : c;
+          uSelo = .27; vec2 q = vec2(-p.z, p.x - 2.13); return p.x > 1.95 && p.x < 2.32 ? selo(c, p, vec2(q.x / .297 + .5, .5 + q.y / .27), SENHA, tinta) : c;
         }
         float o = p.x + 2.1 * (l - .25), tr = ate(-o, .27); vec3 fundo = mix(uBase * .5, uBase * 1.45 + .012, azul(vU * 5.2) * .8); /* atrás das setas, azulejo azul sobre azul */
         if (l < .3 && p.x < -.38) tr = 1.;
         c = mix(c, fundo, tr); if (l > .24) { c = mix(c, creme, faixa2(o, -.17, 0.)); c = mix(c, uViva, faixa2(o, -.27, -.2)); }
         if (l > .3) { /* flancos: o nome, e em baixo o risco vermelho antes do carbono */
           float b = p.y - .2 - max(0., p.x + .1) * .32; c = mix(c, vec3(.54, .06, .026), ate(-b, -.022)); c = mix(c, vec3(.012), ate(-b, 0.)); uSelo = .165; float x = p.x + .33; vec2 q = vec2(x * sd, p.y - .462 - x * .125);
-          return l > .5 ? selo(c, p, vec2(q.x / 1.0 + .5, .5 - q.y / .165), vec4(0., 0., 1024., 160.), creme) : c;
+          return l > .5 ? selo(c, p, vec2(q.x / 1.0 + .5, .5 - q.y / .165), NOME, creme) : c;
         }
         if (p.x < -.38) { /* tampa do motor: tomada de ar amarela, senha grande e a ponta da barbatana */
           float d = p.x - p.y * .5; c = mix(c, creme, ate(d, -1.08)); c = mix(c, uViva, ate(d, -1.045)); c = mix(c, creme, ate(-p.x - p.y * .55, 1.27)); c = mix(c, uViva, ate(-p.x - p.y * .55, 1.3));
-          uSelo = .33; vec2 q = vec2((p.x + 1.2) * sd, p.y - .7); return selo(c, p, vec2(q.x / .363 + .5, .5 - q.y / .33), vec4(0., 326., 200., 182.), tinta);
+          uSelo = .33; vec2 q = vec2((p.x + 1.2) * sd, p.y - .7); return selo(c, p, vec2(q.x / .363 + .5, .5 - q.y / .33), SENHA, tinta);
         }
         return c;
       }
@@ -205,7 +248,7 @@ export function materialCarro(tex, tinta = PINTURAS.casa) {
         int m = int(vM + .5); vec3 c = clara(vC), N = normalize(vN), V = normalize(vP - cameraPosition), e = vec3(0.); float bri = .9, dur = 300., f0 = .045, esp = 1.;
         if (m == ${PINTURA} || m == ${FLANCO}) c = pintura(vL);
         else if (m == ${AZULEJO}) c = mix(c, vec3(.78, .8, .84), azul(vU * 5.2) * .9);
-        else if (m == ${LETRA}) { c = mix(uViva, vec3(.006, .011, .04), texture2D(uLetra, vec2(vU.x, (187. + vU.y * 160.) / 512.)).r); e = c * .3; }
+        else if (m == ${LETRA}) { c = mix(uViva, vec3(.006, .011, .04), texture2D(uLetra, ASA).r); e = c * .3; }
         else if (m == ${CARBONO}) { bri = .35; dur = 60.; vec2 q = vU * 90.; c *= .8 + .4 * step(.5, fract((floor(q.x) + floor(q.y)) * .5)) * (1. - smoothstep(.2, .7, fwidth(q.x))); }
         else if (m == ${BORRACHA}) { bri = .12; dur = 9.; esp = .25; c *= .8 + .5 * texture2D(uRuido, vL.xy * 1.4).r; }
         else if (m == ${METAL}) { f0 = .5; dur = 70.; }
@@ -226,6 +269,20 @@ const materialFantasma = cor => new T.ShaderMaterial({
   vertexShader: `attribute vec4 aCor; varying vec3 vP, vN; varying float vC; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; vC = dot(aCor.rgb, vec3(.33)); gl_Position = projectionMatrix * viewMatrix * p; }`,
   fragmentShader: LUZ + `uniform vec3 uCor; uniform float uForca; varying vec3 vP, vN; varying float vC; void main() { vec3 V = normalize(vP - cameraPosition), N = normalize(vN); float f = pow(1. - abs(dot(V, N)), 2.), l = distance(vP, cameraPosition), a = mix(.58, 1., f) * smoothstep(3.5, 9., l) * uForca; if (a < .1) discard; vec3 c = uCor * uCor * (.22 + .5 * vC + f * 1.5) * (uCorSol * .3 * max(dot(N, uSol), 0.) + uCeu * .8 + .25); gl_FragColor = vec4(fim(neblina(c, vP)), a); }`
 });
+
+/* ---------- O carro inteiro numa só malha, para os adversários ----------
+   A peça a que cada ponto pertence vai com o material (material + 16 × peça) e as cores da equipa vão por marcas, trocadas na placa gráfica pelas de cada carro. */
+const MARCAS = { base: [1, 0, 0], clara: [2, 0, 0], viva: [3, 0, 0] };
+export function inteiro(q) {
+  const F = corpo(MARCAS, q), rf = roda(.3, MARCAS, q), rt = roda(.4, MARCAS, q), l = [[F.frente, 0, 0, 0, 0, 1], [F.tras, 0, 0, 0, 0, 1], [F.pilar, 0, 0, 0, 0, 1], [piloto(MARCAS, q), 0, 0, 0, 0, 1], [F.abreF, 1, EF[0], EF[1], 0, 1], [F.abreT, 2, ET[0], ET[1], 0, 1], [rf, 3, EIXO, RODA, .83, 1], [rf, 4, EIXO, RODA, -.83, -1], [rt, 5, -EIXO, RODA, .79, 1], [rt, 5, -EIXO, RODA, -.79, -1]];
+  let nv = 0, ni = 0; for (const [g] of l) { nv += g.attributes.position.count; ni += g.index.count; }
+  const p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), c = new Uint8Array(nv * 4), u = new Float32Array(nv * 2), i = new Uint16Array(ni); let v = 0, k = 0;
+  for (const [g, peca, x, y, z, s] of l) { /* s: −1 nas rodas da esquerda, que são as da direita de costas */
+    const a = g.attributes, P = a.position.array, N = a.normal.array, I = g.index.array; for (let j = 0; j < I.length; j++) i[k++] = I[j] + v; u.set(a.aUv.array, v * 2); c.set(a.aCor.array, v * 4);
+    for (let j = 0; j < a.position.count; j++, v++) { p[v * 3] = P[j * 3] * s + x; p[v * 3 + 1] = P[j * 3 + 1] + y; p[v * 3 + 2] = P[j * 3 + 2] * s + z; n[v * 4] = N[j * 4] * s; n[v * 4 + 1] = N[j * 4 + 1]; n[v * 4 + 2] = N[j * 4 + 2] * s; c[v * 4 + 3] += 16 * peca; }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(n, 4, true)); g.setAttribute("aCor", new T.BufferAttribute(c, 4, true)); g.setAttribute("aUv", new T.BufferAttribute(u, 2)); g.setIndex(new T.BufferAttribute(i, 1)); return g;
+}
 
 /* ---------- Montagem ---------- */
 let formas = null;

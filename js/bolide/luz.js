@@ -60,14 +60,16 @@ export const SOMBRA = /* glsl */`
 uniform sampler2D uSombra; uniform vec4 uSombraT, uCarro; uniform float uCarroY;
 float caixa(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 float sombraGrande(vec2 p) { vec2 u = (p - uSombraT.xy) * uSombraT.zw; return u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ? 0. : texture2D(uSombra, u).r; }
-vec2 sombraCarro(vec3 p) { /* x: o sol que o carro tapa; y: a luz do céu que não chega ao chão, por baixo dele e à volta de cada pneu */
-  vec2 q = p.xz - uCarro.xy; if (dot(q, q) > 60. || abs(p.y - uCarroY) > 3.) return vec2(0.);
-  vec2 k = uSol.xz / max(uSol.y, .22), a = q + k * .3; a = vec2(dot(a, uCarro.zw), dot(a, vec2(-uCarro.w, uCarro.z))); vec2 b = q + k * .75; b = vec2(dot(b, uCarro.zw), dot(b, vec2(-uCarro.w, uCarro.z)));
+vec2 mancha(vec2 a, vec2 b, vec2 c) { /* x: o sol que o carro tapa; y: a luz do céu que não chega ao chão, por baixo dele e à volta de cada pneu. No referencial do carro: c é o ponto do chão; a e b, o que lhe faz sombra à altura da carroçaria e da asa de trás */
   float s = min(caixa(a - vec2(.1, 0.), vec2(2.5, .34), .25), caixa(a + vec2(.65, 0.), vec2(1.15, .78), .3)); s = min(s, caixa(a - vec2(2.42, 0.), vec2(.34, .96), .15));
   vec2 w = vec2(a.x, abs(a.y)); s = min(s, min(caixa(w - vec2(1.72, .83), vec2(.38, .17), .1), caixa(w - vec2(-1.72, .8), vec2(.38, .21), .1)));
   float d = 1. - smoothstep(-.16, .2, s); d = max(d, (1. - smoothstep(-.12, .3, caixa(b + vec2(2.25, 0.), vec2(.24, .5), .1))) * .85);
-  vec2 c = vec2(dot(q, uCarro.zw), dot(q, vec2(-uCarro.w, uCarro.z))); w = vec2(c.x, abs(c.y)); float junto = 1. - smoothstep(-.35, .35, caixa(c + vec2(.25, 0.), vec2(2.35, .75), .4)), pneu = 1. - smoothstep(-.08, .3, min(caixa(w - vec2(1.72, .83), vec2(.2, .16), .1), caixa(w - vec2(-1.72, .8), vec2(.22, .2), .1)));
+  w = vec2(c.x, abs(c.y)); float junto = 1. - smoothstep(-.35, .35, caixa(c + vec2(.25, 0.), vec2(2.35, .75), .4)), pneu = 1. - smoothstep(-.08, .3, min(caixa(w - vec2(1.72, .83), vec2(.2, .16), .1), caixa(w - vec2(-1.72, .8), vec2(.22, .2), .1)));
   return vec2(max(d * .92, max(junto, pneu) * .8), max(junto * .7, pneu));
+}
+vec2 sombraCarro(vec3 p) {
+  vec2 q = p.xz - uCarro.xy; if (dot(q, q) > 60. || abs(p.y - uCarroY) > 3.) return vec2(0.); vec2 k = uSol.xz / max(uSol.y, .22), a = q + k * .3, b = q + k * .75, z = vec2(-uCarro.w, uCarro.z);
+  return mancha(vec2(dot(a, uCarro.zw), dot(a, z)), vec2(dot(b, uCarro.zw), dot(b, z)), vec2(dot(q, uCarro.zw), dot(q, z)));
 }
 `;
 

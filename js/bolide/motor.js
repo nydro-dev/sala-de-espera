@@ -101,8 +101,33 @@ export class Motor {
   }
 }
 
+/* Os carros à volta, numa corrida: os quatro mais próximos (dos outros já não se dava por eles), cada um com um motor como o de quem joga, posto no
+   sítio de onde vem e mais baixo e abafado com a distância. VOZ é o que a página manda de cada um. quem: o número do carro, ou -1 se não há;
+   ganho: a força, até 1; lado: de -1, à esquerda, a 1, à direita; corte: até que frequência (Hz) se ouve. */
+export const VOZES = 4, VOZ = ["quem", "rpm", "carga", "troca", "ganho", "lado", "corte"];
+const NADA = .003;
+export class Pelotao {
+  constructor(sr) {
+    this.sr = sr; this.E = new Float32Array(128); this.D = new Float32Array(128);
+    this.v = Array.from({ length: VOZES }, (_, j) => { const m = new Motor(sr), d = new Float32Array(VOZ.length); m.sem += j * 7919 + 1; m.fase = j * .21; d[0] = -1; return { m, d, quem: -1, g: 0, l: 0, k: .3, y: 0, z: 0 }; }); /* com o mesmo acaso, dois motores soavam a um só */
+  }
+  recebe(d) { const N = VOZ.length; if (d.length !== VOZES * N || !d.every(Number.isFinite)) return; this.v.forEach((v, j) => { v.d.set(d.subarray(j * N, j * N + N)); if (v.d[0] === v.quem) this.da(v); }); }
+  da(v) { v.m.recebe([v.d[1], v.d[2], 0, 0, 0, 0, 0, 0, 0, 1, v.d[3]]); }
+  /* Junta n amostras (até 128) às que já lá estão. */
+  enche(E, D, n) {
+    const B = n / this.sr; let ha = false;
+    for (const v of this.v) {
+      const [quem, rpm, , , ganho, lado, corte] = v.d; if (quem !== v.quem && v.g < NADA) { v.quem = quem; v.l = lado; if (quem >= 0) { this.da(v); v.m.p[0] = rpm; } } /* só muda de carro depois de se calar */
+      const alvo = quem < 0 || quem !== v.quem ? 0 : ganho, g0 = v.g, a0 = (v.l + 1) * Math.PI / 4; v.g += (alvo - v.g) * (1 - exp(-B / (alvo ? .05 : .02))); if (g0 < NADA && v.g < NADA) continue;
+      v.l += (lado - v.l) * (1 - exp(-B / .05)); v.k += (1 - exp(-PI2 * lim(corte, 200, this.sr * .4) / this.sr) - v.k) * (1 - exp(-B / .05)); const a1 = (v.l + 1) * Math.PI / 4, e0 = g0 * Math.cos(a0), d0 = g0 * Math.sin(a0), de = (v.g * Math.cos(a1) - e0) / n, dd = (v.g * Math.sin(a1) - d0) / n;
+      v.m.enche(this.E, this.D, n); ha = true; for (let i = 0; i < n; i++) { v.y += ((this.E[i] + this.D[i]) * .7 - v.y) * v.k; v.z += (v.y - v.z) * v.k; E[i] += v.z * (e0 + de * i); D[i] += v.z * (d0 + dd * i); }
+    }
+    if (ha) for (let i = 0; i < n; i++) { E[i] = teto(E[i]); D[i] = teto(D[i]); }
+  }
+}
+
 if (typeof registerProcessor === "function") registerProcessor("bolide-motor", class extends AudioWorkletProcessor {
-  constructor() { super(); this.m = new Motor(sampleRate); this.resta = 0; this.liga = false; this.port.onmessage = ({ data: d }) => { if (d === "fim") this.fim = true; else if (typeof d === "boolean") { this.liga = d; this.resta = .4; } else this.m.recebe(d); }; }
+  constructor() { super(); this.m = new Motor(sampleRate); this.p = null; this.resta = 0; this.liga = false; this.port.onmessage = ({ data: d }) => { if (d === "fim") this.fim = true; else if (typeof d === "boolean") { this.liga = d; this.resta = .4; } else if (d.length === CAMPOS.length) this.m.recebe(d); else (this.p = this.p || new Pelotao(sampleRate)).recebe(d); }; }
   /* em pausa, ao fim de um instante, deixa de fazer contas */
-  process(_, [[e, d]]) { if (this.fim) return false; if (this.liga || (this.resta -= e.length / sampleRate) > 0) this.m.enche(e, d || e, e.length); return true; }
+  process(_, [[e, d]]) { if (this.fim) return false; if (this.liga || (this.resta -= e.length / sampleRate) > 0) { this.m.enche(e, d || e, e.length); if (this.p && d) this.p.enche(e, d, e.length); } return true; }
 });

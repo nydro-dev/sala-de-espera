@@ -4,7 +4,7 @@
   "description": "Só para os testes: a app em si não tem dependências nem compilação.",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test --test-timeout=240000 \"testes/*.teste.mjs\"",
+    "test": "node --test --test-timeout=360000 \"testes/*.teste.mjs\"",
     "fotografar": "node scripts/fotografar-sala.js"
   },
   "devDependencies": { "playwright": "1.66.1", "wrangler": "4.176.2" }

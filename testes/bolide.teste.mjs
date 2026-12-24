@@ -1,9 +1,9 @@
 /* Bólide: a física repete-se ao milésimo, fora da pista não se ganha tempo, o servidor só aceita voltas verdadeiras, e o jogo
    abre, corre, faz pausa e guarda a volta com o telemóvel de pé e deitado. */
-import { test, before, after, afterEach } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { arranca, pagina } from "./ajuda.mjs";
+import { bancada, guardado, cores, noEcra, TELEMOVEIS, ECRAS } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
 import "../js/logic/bolide.js";
@@ -13,7 +13,7 @@ import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 /* A física corre em todos os circuitos e acaba no primeiro, que é o que os outros testes usam. */
 const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
-let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
+const { nova, abre } = bancada();
 
 /* Uma volta lançada do piloto automático, gravada como a app a grava. */
 function volta(arte) {
@@ -107,25 +107,10 @@ test("o motor baixa quando se levanta o pé, cala-se nas opções, e nada estala
   const m = new Motor(48000), e = new Float32Array(128); m.recebe([NaN, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite), "um número estragado não o cala para sempre");
 });
 
-/* O browser dos testes não tem placa gráfica, e o relógio a fingir pede imagens mais depressa do que ele as faz: ficavam centenas em fila.
-   Aqui o jogo faz tudo menos pintar, e só pinta quando se pede (window.pinta). */
-const semPintar = p => p.evaluate(() => { const G = WebGL2RenderingContext.prototype; for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) { const f = G[k]; G[k] = function (...a) { if (window.pinta) f.apply(this, a); }; } });
-
-const abre = async o => {
-  const { p, c, erros, pedidos } = await pagina(A.b, A.url, { ...o, guardado: { "seenHelp:bolide": true, ...o.guardado } }); abertas.push(c); await semPintar(p); if (o.deitado) await p.setViewportSize({ width: 812, height: 375 });
-  assert.deepEqual(pedidos.filter(u => /bolide\/|circuito|css\/bolide|three/.test(u)), [], "nada do 3D antes de abrir o jogo");
-  await p.evaluate(() => { window.J = () => Sala.gameById("bolide").jogo()._; location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
-  return { p, c, erros };
-}, guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:" + k)), k), avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); return { modo: J().modo, ms: J().M.melhor && J().M.melhor.ms, dist: J().C.dist }; }, [n, arte]);
+const avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); return { modo: J().modo, ms: J().M.melhor && J().M.melhor.ms, dist: J().C.dist }; }, [n, arte]);
 
 /* Escolhe outro circuito no menu e espera que fique montado. */
 const escolhe = async (p, id) => { await p.locator(`[data-pista="${id}"]`).click(); await p.locator(`.bo[data-modo="menu"] [data-pista="${id}"][aria-checked="true"]`).waitFor({ timeout: 90000 }); };
-
-/* Pinta uma imagem a sério e conta as cores diferentes que lá estão. */
-const cores = p => p.evaluate(() => {
-  const { s, C } = J(), q = document.createElement("canvas"), x = q.getContext("2d"), v = new Set(); q.width = 30; q.height = 60; window.pinta = true; s.desenha(C, 0, [], null); window.pinta = false;
-  x.drawImage(document.querySelector(".bo-tela"), 0, 0, 30, 60); const d = x.getImageData(0, 0, 30, 60).data; for (let i = 0; i < d.length; i += 4) v.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return v.size;
-});
 
 /* Onde está a câmara, a contar do carro: metros para trás, para o lado e para cima. Vale para qualquer curva e qualquer volta. */
 const camara = p => p.evaluate(() => { const { s, C } = J(), co = Math.cos(C.h), si = Math.sin(C.h); s.salta(); s.desenha(C, .6, [], null); const x = C.x - s.cam.position.x, z = C.z - s.cam.position.z; return [x * co + z * si, z * co - x * si, s.cam.position.y - s.eu.g.position.y]; });
@@ -156,13 +141,11 @@ test("deitado: dois dedos ao mesmo tempo, pausa e continuar, câmara, teclado e 
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); assert.deepEqual(erros, []); await c.close();
 });
 
-/* Um iPhone tem o entalhe e a barra do sistema a comer as margens (c: cima, d: direita, b: baixo, e: esquerda), e roda-se a meio da corrida. */
-const TELEMOVEIS = [[852, 393, 0, 59, 21, 59], [393, 852, 59, 0, 34, 0], [667, 375, 0, 0, 0, 0], [375, 553, 0, 0, 0, 0], [932, 430, 0, 59, 21, 59], [360, 640, 24, 0, 0, 0], [568, 320, 0, 0, 0, 0], [320, 568, 20, 0, 0, 0]];
 test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todos os telemóveis, de pé e deitado, dos dois lados e de todas as maneiras de virar", async () => {
   const { p, c, erros } = await abre({}), cdp = await c.newCDPSession(p), toque = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 1, x, y }] });
   await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, 0); const faltas = [], vistos = {};
   for (const [width, height, top, right, bottom, left] of TELEMOVEIS) {
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left } }); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+    await noEcra(p, cdp, [width, height, top, right, bottom, left]);
     for (const mao of ["esquerda", "direita"]) for (const volante of ["polegar", "botoes", "inclinar"]) for (const ajuda of ["manual", "normal", "facil"]) {
       const l = await p.evaluate(o => { J().usa(o); return [...document.querySelectorAll(".bo-leme, .bo-setas b, .bo-pedal, .bo-vel, .bo-mapa, .bo-bts")].map(n => { const r = n.getBoundingClientRect(); return { nome: n.className.replace(/bo-pedal | on/g, ""), x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w); }, { mao, volante, ajuda });
       const onde = [width + "x" + height, mao, volante, ajuda].join(" "), pontos = [], dedo = l.filter(r => /leme|^[ed]$|trava|acel/.test(r.nome));
@@ -182,12 +165,11 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   await toque("touchStart", onde[2][0] + 6, onde[2][1]); assert.ok(Math.abs((await agora()).vol) < .12); await toque("touchMove", onde[2][0] + 56, onde[2][1]); assert.ok((await agora()).vol > .4); await toque("touchEnd"); assert.deepEqual(erros, []);
 });
 
-/* O menu, a pausa e a dica das primeiras voltas em todos os ecrãs, dos mais pequenos ao computador. Com o entalhe de lado, o botão do segundo circuito ficava escondido atrás do painel. */
-const ECRAS = [...TELEMOVEIS, [740, 360, 0, 0, 0, 0], [812, 375, 0, 50, 21, 50], [852, 342, 0, 59, 21, 59], [874, 402, 0, 62, 21, 62], [956, 440, 0, 62, 21, 62], [600, 450, 0, 0, 0, 0], [1366, 768, 0, 0, 0, 0], [375, 812, 50, 0, 34, 0], [360, 800, 0, 0, 0, 0], [440, 956, 62, 0, 34, 0]];
+/* O menu, a pausa e a dica das primeiras voltas em todos os ecrãs. */
 test("cabe tudo: os circuitos, os tempos e os botões veem-se inteiros em todos os ecrãs, e a dica das primeiras voltas não tapa nada", async () => {
   const volta = medalha => ({ medalha, melhor: { ms: 86543, parciais: [27000, 55000] } }), { p, c, erros } = await abre({ guardado: { bolide: { pista: "linha", ...volta("Prata"), pistas: { linha: volta("Bronze") } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async (fase, ve) => { for (const [width, height, top, right, bottom, left] of ECRAS) {
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left } }); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+    await noEcra(p, cdp, [width, height, top, right, bottom, left]);
     await p.evaluate(() => new Promise(f => { let k = 0; const g = () => ++k > 4 ? f() : requestAnimationFrame(g); g(); })); for (const x of await p.evaluate(ve, { x: left, y: top, X: width - right, Y: height - bottom, deitado: width > height })) faltas.push(`${fase} ${width}x${height}: ${x}`);
   } };
   const painel = e => {
@@ -279,6 +261,6 @@ test("os comandos de origem: dois pedais no telemóvel, e no computador o carro 
 });
 
 test("sair enquanto carrega não deixa nada para trás", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { "seenHelp:bolide": true } }); abertas.push(c); await semPintar(p); await p.evaluate(() => { location.hash = "#/bolide"; }); await p.locator(".bo-carrega").waitFor(); await p.evaluate(() => { location.hash = ""; }); await p.waitForFunction(() => !document.querySelector(".bo"), null, { timeout: 60000 });
+  const { p, c, erros } = await nova({ guardado: { "seenHelp:bolide": true } }); await p.evaluate(() => { location.hash = "#/bolide"; }); await p.locator(".bo-carrega").waitFor(); await p.evaluate(() => { location.hash = ""; }); await p.waitForFunction(() => !document.querySelector(".bo"), null, { timeout: 60000 });
   assert.equal(await p.evaluate(() => /bo-/.test(document.documentElement.className) || !!Sala.gameById("bolide").jogo()), false); await p.locator('.mn-tile[data-g="dobra"]').waitFor(); assert.deepEqual(erros, []); await c.close();
 });
