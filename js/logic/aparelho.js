@@ -1,0 +1,54 @@
+/* Sala de Espera — Bólide, o lado do aparelho numa corrida com amigos: a mesma corrida de corrida.js, acertada com as horas do servidor e com as notícias dos outros.
+   Aqui não há ecrã nem rede: quem usa isto (js/bolide/amigos.js ou os testes) diz que horas são (ms, por um relógio que nunca anda para trás), entrega o que chega e manda o que sai.
+   O outro lado é corridas/sala.js; o que vai pela rede explica-se em rede.js. */
+(function (raiz) {
+  "use strict";
+  const LG = raiz.SalaLogica, B = LG.bolide, C = LG.corrida, N = LG.rede, { DT } = B, SEG = 1000;
+
+  /* x: { agora(), envia(texto ou bytes), novas(tipo, dados) } */
+  function aparelho(x) {
+    const horas = N.horas(); let cfg = null, R = null, eu = null, t0 = 0, segura = 0, vez = 1, so = null, forca = false, cedo = [], confirmado = false, final = false, dados = null;
+    const la = () => x.agora() + horas.dif, alvo = () => t0 ? (la() - t0) * 60 / SEG : -1e9; /* alvo: em que passo a corrida deve ir agora */
+
+    /* A corrida que o servidor mandou preparar: a mesma grelha em todos os aparelhos, porque sai da mesma semente. meu: o id de quem joga aqui (se não entra nesta corrida, só vê). */
+    function monta(c, meu) {
+      if (cfg && cfg.r === c.r) return R; cfg = c; t0 = 0; vez = 1; forca = false; cedo = []; confirmado = final = false; dados = null; B.usa(c.pista);
+      R = C.nova({ nivel: c.nivel, voltas: c.voltas, semente: c.semente, lugar: c.lugar, rivais: c.rivais, gente: c.gente.map(g => ({ id: g.id, nome: g.n, curto: g.n, c: g.c })), meu }); eu = R.eu; so = eu ? N.sombra(eu.n) : null;
+      for (const k of R.carros) if (k !== eu) k.longe = N.longe(k, true); return R;
+    }
+    function larga() { if (R && R.fase === "grelha") C.larga(R); }
+
+    /* Um passo, com o comando de quem joga (sem ele, o carro guia-se sozinho). Manda o que os outros precisam de saber. */
+    function passo(m) {
+      const n = eu ? eu.feitas : 0; C.passo(R, m); if (!eu) return; if (eu.feitas > n) x.envia(JSON.stringify({ t: "volta", r: cfg.r, n: eu.feitas, s: Math.round(eu.tVolta * SEG) / SEG }));
+      if (so.passo(R, eu, eu.cod, N.acompanhado(R, eu), eu.salto || forca)) { forca = false; x.envia(N.doCarro(vez, so.bytes)); }
+    }
+
+    /* ---------- O que chega ---------- */
+    function bytes(b) {
+      const v = new DataView(b), t = v.byteLength ? v.getUint8(0) : 0;
+      if (t === N.HORA && v.byteLength === 17) horas.acerta(v.getFloat64(1), v.getFloat64(9), x.agora());
+      else if (t === N.CARROS && R) { B.usa(cfg.pista); for (const e of N.leCarros(v, R.k)) { const k = R.carros[e.n]; if (k && k.longe) k.longe.chega(e); } }
+      else if (t === N.TOMA && eu && v.byteLength === 2 + N.TAM) { /* o computador conduziu por quem joga; agora o carro volta para aqui, no sítio onde vai */
+        B.usa(cfg.pista); const e = N.le(v, 2, R.k); if (!e) return; const passos = Math.min(R.k - e.q, 240); N.poe(eu.c, e); for (let j = 0; j < passos; j++) B.passo(eu.c, B.decifra(e.m)); if (dados) aplica(dados, true); vez = v.getUint8(1); forca = true; eu.imune = Math.max(eu.imune, 1.5); eu.preso = 0; x.novas("toma", eu);
+      }
+    }
+    function partida(m) { if (!cfg || m.r !== cfg.r) return; t0 = m.t0; segura = m.segura; }
+    /* A classificação do servidor. Do carro daqui, só conta o que cá ainda não se sabe: a última volta pode ainda ir a caminho. */
+    function aplica(m, tudo) {
+      if (!R || m.r !== cfg.r) return; dados = m; let v = null, mais = null; for (const [n, feitas, passou, melhor, fim, auto] of m.l) {
+        const k = R.carros[n]; if (!k) continue; const antes = k.fim; k.auto = !!auto; if (k !== eu || tudo || feitas > k.feitas || fim && !k.fim) { k.feitas = feitas; k.tVolta = passou / SEG; k.melhor = melhor / SEG; k.fim = fim / SEG; } if (k === eu && fim) { confirmado = true; k.fim = fim / SEG; }
+        if (k.fim && !antes) R.avisos.push({ tipo: "fim", a: k }); if (k.fim && k.feitas >= R.voltas && (!v || k.fim < v.fim)) v = k; if (k.melhor && (!mais || k.melhor < mais.melhor)) mais = k;
+      }
+      if (v) R.vencedor = v; if (mais) R.melhor = { quem: mais, tempo: mais.melhor, volta: 0 }; if (m.fim) { final = true; m.l.forEach(([n], j) => { const k = R.carros[n]; if (k) { R.ordem[j] = k; k.pos = j + 1; } }); R.fase = "fim"; } else C.ordena(R);
+    }
+
+    return {
+      horas, monta, larga, passo, bytes, partida, aplica, la, alvo, get R() { return R; }, get eu() { return eu; }, get cfg() { return cfg; }, get t0() { return t0; }, get segura() { return segura; }, get confirmado() { return confirmado; }, get final() { return final; }, get vez() { return vez; },
+      pergunta() { x.envia(new Uint8Array(N.pergunta(x.agora()))); }, larguei() { R = eu = cfg = null; t0 = 0; }
+    };
+  }
+
+  LG.aparelho = aparelho;
+  if (typeof module !== "undefined" && module.exports) module.exports = aparelho;
+})(typeof globalThis !== "undefined" ? globalThis : this);
