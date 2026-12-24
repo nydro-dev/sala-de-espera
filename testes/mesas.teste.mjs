@@ -1,4 +1,4 @@
-/* Mesas de Sueca e Bisca com amigos: a partida sem rede, o servidor a sério (base local do wrangler) e a app em vários browsers. */
+/* Mesas de Sueca, Bisca e Dominó com amigos: a partida sem rede, o servidor a sério (base local do wrangler) e a app em vários browsers. */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { arranca, pagina } from "./ajuda.mjs";
 import "../js/logic/base.js";
 import "../js/logic/sueca.js";
 import "../js/logic/bisca.js";
+import "../js/logic/domino.js";
 import "../js/logic/mesa.js";
 const { rng, mesa: M } = globalThis.SalaLogica;
 const PORTA = 8801, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "sala-mesas-")), estado = path.join(dir, "estado"), site = path.join(dir, "site");
@@ -45,6 +46,30 @@ test("cada lugar só recebe as cartas que pode ver", () => {
       if (real.saidas.length === 40) break; R.joga(real, R.simples(real, r));
     }
   }
+});
+
+test("Dominó: cada lugar só recebe as pedras que pode ver, e no fim veem-se todas", () => {
+  const R = M.REGRAS.domino, certa = x => x[0] <= x[1] ? x : x[1] + x[0];
+  for (const n of [4, 2]) for (let q = 0; q < 10; q++) {
+    const r = rng("dom" + n + q), ini = R.dar(q % 2 ? q % n : -1, r, n), real = M.refaz(R, ini, []), tirou = ini.maos.map(() => new Set());
+    while (true) {
+      for (let p = 0; p < n; p++) {
+        const v = M.vista(R, ini, real.saidas, p), eu = M.refaz(R, v, real.saidas), sabe = new Set([...real.linha.map(certa), ...real.maos[p], ...ini.maos[p], ...tirou[p], ini.saida]);
+        assert.deepEqual([...eu.maos[0]].sort(), [...real.maos[p]].sort()); assert.equal((R.vez(eu) + p) % n, R.vez(real)); assert.deepEqual(eu.linha, real.linha); assert.deepEqual(p % 2 ? [eu.pontos[1], eu.pontos[0]] : eu.pontos, real.pontos);
+        const vistas = [...v.maos.flat(), ...v.monte].filter(x => x !== "?"); if (real.fim) { assert.equal(vistas.length, 28); assert.equal((eu.fim.sai + p) % n, real.fim.sai); } else for (const x of vistas) assert.ok(sabe.has(x), "chegou uma pedra que não devia: " + x);
+      }
+      if (real.fim) break; const p = R.vez(real), t = R.joga(real, R.simples(real, r)); if (t && t.tiradas) tirou[p].add(t.tiradas[0].c);
+    }
+  }
+});
+
+test("Dominó: passar não gasta o tempo de ninguém, e a partida vai até aos 100", () => {
+  const R = M.REGRAS.domino, r = rng("passa"), d = { l: [{ c: 1 }, null, { c: 2 }, null], d: null, placar: [0, 0] }; M.preenche(d); let t = M.daMao(R, d, 0, r);
+  for (let mao = 0; mao < 60; mao++) {
+    while (!d.fim) { assert.ok(t > 0); const p = M.vezDe(R, d), j = M.refaz(R, d.d.ini, d.d.saidas); assert.ok([0, 2].includes(p)); assert.equal(R.forcada(j), ""); d.d.saidas.push(R.simples(j, r)); t = M.avanca(R, d, 0, r); }
+    if (M.acabou(R, d)) break; const sai = R.seguinte(M.refaz(R, d.d.ini, d.d.saidas)); t = M.daMao(R, d, 0, r); assert.equal(d.d.ini.abre, sai);
+  }
+  assert.ok(Math.max(...d.placar) >= 100); assert.equal(t, 0); M.daMao(R, d, 0, r); assert.deepEqual(d.antes, [0, 0]); assert.equal(d.d.ini.saida, "66");
 });
 
 test("a partida anda sozinha quando é preciso, e para quando não está ninguém", () => {
@@ -99,13 +124,13 @@ test("servidor: convites, lugares, jogadas a sério e recusas", async () => {
 });
 
 const transborda = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll("#modal-body")].map(b => b.scrollWidth - b.clientWidth)));
-const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true, "seenHelp:sueca": true, "seenHelp:bisca": true });
+const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true, "seenHelp:sueca": true, "seenHelp:bisca": true, "seenHelp:domino": true });
 const foto = async (p, n) => { if (process.env.FOTOS) await p.screenshot({ path: path.join(process.env.FOTOS, n + ".png") }); };
 /* Joga em todas as páginas até aparecer o resultado da mão em cada uma. */
 async function ateAoFim(ps, segundos = 100, meio) {
   const t0 = Date.now(); let k = 0;
   while (Date.now() - t0 < segundos * 1000) {
-    const f = await Promise.all(ps.map(p => p.evaluate(() => { if (document.querySelector("#modal[open] .result")) return true; const l = document.querySelector(".su-carta:not(:disabled)"); if (l) l.click(); return false; })));
+    const f = await Promise.all(ps.map(p => p.evaluate(() => { if (document.querySelector("#modal[open] .result")) return true; const l = document.querySelector(".su-carta:not(:disabled),.do-pedra:not(:disabled)"); if (l) l.click(); const a = document.querySelector(".do-alvo"); if (a) a.click(); return false; })));
     if (f.every(Boolean)) return; if (++k === 25 && meio) await meio(); await new Promise(r => setTimeout(r, 120));
   }
   throw new Error("a mão não acabou: " + JSON.stringify(await Promise.all(ps.map(p => p.evaluate(() => document.querySelector(".su-convite")?.textContent)))));
@@ -135,11 +160,24 @@ test("na app: Sueca entre dois aparelhos, com link, personagens, conversa e outr
 test("na app: Bisca a dois, chamada pela lista de amigos, com uma falha de rede pelo meio", async () => {
   const a = await conta("Ana Bisca"), b = await conta("Bento Bisca"); await junta(a, b);
   const pa = await pagina(A.b, URL0, { largura: 1280, parado: true, guardado: entra(a) }), pb = await pagina(A.b, URL0, { largura: 320, parado: true, guardado: entra(b) }), p = pa.p, q = pb.p;
-  await p.locator("#m-amigos").click(); await p.getByRole("button", { name: "Jogar à Sueca ou à Bisca" }).click(); await p.locator(".am-jogos button", { hasText: "Bisca a dois" }).click(); await p.locator(".am-esc").click(); await foto(p, "nova-1280"); await p.getByRole("button", { name: "Pôr a mesa" }).click(); await p.locator(".ms-cod").waitFor();
+  await p.locator("#m-amigos").click(); await p.getByRole("button", { name: "Jogar às cartas ou ao Dominó" }).click(); await p.locator(".am-jogos button", { hasText: "Bisca a dois" }).click(); await p.locator(".am-esc").click(); await foto(p, "nova-1280"); await p.getByRole("button", { name: "Pôr a mesa" }).click(); await p.locator(".ms-cod").waitFor();
   await q.evaluate(() => Sala.amigos.atualiza(true)); await q.locator("#m-amigos small", { hasText: "Chamam-te para a mesa" }).waitFor(); await q.locator("#m-amigos").click(); await q.getByText("Ana Bisca chama-te", { exact: true }).waitFor(); assert.ok(await transborda(q) <= 0); await foto(q, "chamada-320");
   await q.getByRole("button", { name: "Sentar-me à mesa de Bisca" }).click(); await q.getByText("À espera que Ana Bisca comece").waitFor(); assert.ok(await transborda(q) <= 0);
   await p.getByText("Estão todos.").waitFor(); await p.getByRole("button", { name: "Começar" }).click();
   await ateAoFim([p, q], 110, async () => { await foto(p, "bisca-1280"); await foto(q, "bisca-320"); await pb.c.setOffline(true); await new Promise(r => setTimeout(r, 3000)); await pb.c.setOffline(false); });
   const t = await Promise.all([p, q].map(x => x.locator("#modal .big").textContent())); assert.deepEqual(t[0].split("a ").map(Number), t[1].split("a ").map(Number).reverse());
   for (const e of [pa.erros, pb.erros]) assert.deepEqual(e.filter(x => !/Failed to load|ERR_INTERNET/.test(x)), []); await pa.c.close(); await pb.c.close();
+});
+
+for (const n of [4, 2]) test("na app: Dominó a " + n + ", entre dois aparelhos, até contar as pintas", async () => {
+  const a = await conta("Ana Dom " + n), b = await conta("Bento Dom " + n), m = await a.me({ acao: "criar", jogo: "domino", n }); await b.me({ acao: "entrar", codigo: m.codigo }); if (n === 4) await a.me({ acao: "rodar", id: m.id });
+  const pa = await pagina(A.b, URL0, { parado: true, guardado: entra(a) }), pb = await pagina(A.b, URL0, { largura: 1280, tema: "dark", parado: true, guardado: entra(b) }), p = pa.p, q = pb.p;
+  for (const x of [p, q]) await x.evaluate(id => { location.hash = "#/domino/m" + id; }, m.id); await p.locator(".ms-cod").waitFor(); await foto(p, "domino-espera-" + n); await p.getByRole("button", { name: "Começar" }).click(); await q.locator(".do-pedra").first().waitFor();
+  await ateAoFim([p, q], 110, async () => { await foto(p, "domino-375-" + n); await foto(q, "domino-1280-" + n); });
+  await foto(p, "domino-fim-" + n); const da = (await a.mesa(m.id)).d, db = (await b.mesa(m.id)).d; assert.ok(da.fim && db.fim); const v = Math.max(...da.placar);
+  for (const x of [p, q]) { assert.equal(parseInt((await x.locator("#modal .big").textContent()).replace("+", "")), v); assert.equal(await x.locator(".do-abertas").count(), n - 1); assert.equal(await x.locator(".do-abertas i:empty").count(), 0); }
+  await p.getByRole("button", { name: "Dar outra vez" }).click(); await q.getByRole("button", { name: "Dar outra vez" }).click(); await p.waitForFunction(() => document.querySelectorAll('.do-pedra[data-p]').length >= 7);
+  /* Uma pedra que não se tem não entra. */
+  await a.me({ acao: "jogar", id: m.id, mao: 2, k: (await a.mesa(m.id)).d.jogada.saidas.length, carta: "77D" }, (await a.mesa(m.id)).d.fim ? 409 : ver((await a.mesa(m.id)).d).vez === 0 ? 422 : 409);
+  assert.deepEqual([...pa.erros, ...pb.erros], []); await pa.c.close(); await pb.c.close();
 });

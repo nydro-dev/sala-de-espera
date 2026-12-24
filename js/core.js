@@ -102,6 +102,8 @@
     /* Azulejo na mão, carta na mesa e a campainha do elétrico. */
     loica() { noise(.03, .3, 3200); tone(1900, 0, .07, "sine", .04); },
     carta(v) { noise(.07, v || .5, 1300); },
+    /* Pedra de dominó no mármore. */
+    pedra(v) { noise(.035, (v || .6) * .9, 4200); tone(1250, 0, .045, "sine", .07 * (v || 1), 820); tone(310, .004, .07, "sine", .08 * (v || 1), 190); },
     sino() { [1318, 2640, 3950].forEach((f, k) => { tone(f, 0, .45, "sine", .06 / (k + 1)); tone(f, .13, .6, "sine", .06 / (k + 1)); }); },
     boom() { noise(.6, .55); tone(110, 0, .45, "sine", .2, 40); },
     /* Caixa de música: notas [frequência, início, duração, volume]. Devolve a função que a cala. */
@@ -840,7 +842,7 @@
     const DIA = { id: "dia", label: "Do dia" }, ALL = { id: "*", label: "Todas" };
     const OL = Sala.online, olOk = x => !!(OL && OL.supports(x.id));
     /* No separador Online, só os modos que o servidor sabe confirmar (js/online.js). */
-    /* A Sueca e a Bisca não têm ranking: só aparecem nas estatísticas. */
+    /* A Sueca, a Bisca e o Dominó não têm ranking: só aparecem nas estatísticas. */
     const lista = () => ready.filter(x => mode === "stats" || (!x.soStats && (mode !== "online" || olOk(x))));
     const olDiffs = () => { const m = OL ? OL.modes(g.id) : []; return g.diffs.filter(x => m.includes(x.id)).concat(m.includes("dia") && !g.diffs.some(x => x.id === "dia") ? [DIA] : []); };
     const diffsOf = () => mode === "online" ? olDiffs() : (mode === "stats" && g.diffs.length > 1 ? [ALL] : []).concat(g.diffs, g.daily && !g.diffs.some(x => x.id === "dia") ? [DIA] : []);

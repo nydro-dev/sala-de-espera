@@ -84,11 +84,11 @@
 .pn-nota{margin:14px 0 0;color:var(--muted);font-size:.88rem}
 
 /* ---------- Sueca (prefixo su-): a mesa ocupa o ecrã todo ---------- */
-:is(.game[data-g="sueca"],.game[data-g="bisca"]){max-width:none;padding:0;gap:0;position:relative;min-height:100dvh;background:#0c3529}
-:is(.game[data-g="sueca"],.game[data-g="bisca"]) .topbar{position:absolute;inset:0 0 auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));color:#F6F4EC;pointer-events:none}
-:is(.game[data-g="sueca"],.game[data-g="bisca"]) .topbar .icon-btn{pointer-events:auto;background:rgba(4,20,15,.62);color:#F6F4EC}
-:is(.game[data-g="sueca"],.game[data-g="bisca"]) .game-body{display:block}
-:is(.game[data-g="sueca"],.game[data-g="bisca"]) .stats,:is(.game[data-g="sueca"],.game[data-g="bisca"]) .controls{display:none}
+:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]){max-width:none;padding:0;gap:0;position:relative;min-height:100dvh;background:#0c3529}
+:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .topbar{position:absolute;inset:0 0 auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));color:#F6F4EC;pointer-events:none}
+:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .topbar .icon-btn{pointer-events:auto;background:rgba(4,20,15,.62);color:#F6F4EC}
+:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .game-body{display:block}
+:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .stats,:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .controls{display:none}
 .su-mesa{position:relative;width:100%;height:100vh;height:100svh;min-height:560px;padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden;color:#F6F4EC;background:radial-gradient(90% 60% at 50% 44%,#2f8a63,#1b5f45 45%,#0c3529 85%);user-select:none;-webkit-user-select:none}
 .su-mesa::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 42% at 50% 42%,rgba(255,226,160,.30),transparent),radial-gradient(130% 90% at 50% 45%,transparent 52%,rgba(0,0,0,.6));pointer-events:none}
 .su-pano{position:absolute;left:50%;top:43%;width:min(86vw,58svh);transform:translate(-50%,-50%) rotate(45deg);opacity:.13;mix-blend-mode:luminosity}

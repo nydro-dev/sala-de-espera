@@ -1,4 +1,4 @@
-/* Mesas de Sueca e Bisca com amigos. As regras da partida estão em js/logic/mesa.js; guardar e mostrar, em server/lib/mesas.js.
+/* Mesas de Sueca, Bisca e Dominó com amigos. As regras da partida estão em js/logic/mesa.js; guardar e mostrar, em server/lib/mesas.js.
    GET ?codigo=MESA-...  - de quem é a mesa (sem sessão, para mostrar antes de criar conta)
    GET ?id=&v=           - a mesa, logo que passe da versão v. O pedido fica à espera até cerca de 9 segundos (esperar não gasta
                            CPU), por isso as jogadas chegam em menos de um segundo com poucos pedidos; sem novidades, { igual: true }.
@@ -93,7 +93,7 @@ export async function onRequestPost({ request, env }) {
   if (b.acao === "jogar") return muda((m, p, t) => {
     const d = m.d; if (!d.d || d.fim || b.mao !== d.mao || b.k !== d.d.saidas.length) return { erro: falha(409, "Essa jogada já passou.") };
     const j = M.refaz(m.R, d.d.ini, d.d.saidas); if (m.R.vez(j) !== p) return { erro: falha(409, "Não é a tua vez.") };
-    if (!m.R.legais(j.maos[p], j.vaza).includes(b.carta)) return { erro: falha(422, "Essa carta não se pode jogar agora.") };
+    if (!M.jogadas(m.R, j).includes(b.carta)) return { erro: falha(422, d.d.ini.linha ? "Essa pedra não se pode jogar agora." : "Essa carta não se pode jogar agora.") };
     d.d.saidas.push(b.carta); delete d.l[p].a; return M.avanca(m.R, d, t, acaso);
   });
   /* Outra mão: dá-se quando todos os presentes a pedirem, ou ao fim do prazo. */

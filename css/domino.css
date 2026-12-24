@@ -1,0 +1,62 @@
+/* Dominó (prefixo do-): pedras de osso numa mesa de mármore, clara de dia e escura no tema escuro.
+   O que é comum às mesas (pessoas, convite, balões, mesas com amigos) está em css/sala.css. */
+.game[data-g="domino"]{--do-tinta:#101B36;--do-halo:rgba(240,238,232,.9);--do-chip:rgba(255,253,246,.86);background:#d9d6cd}
+.do-mesa{color:var(--do-tinta);background:#dcd9d0 url(../img/marmore-dia.webp) center/max(100%,1000px) auto}
+.do-mesa::before{background:radial-gradient(62% 44% at 50% 45%,rgba(255,240,205,.55),transparent),radial-gradient(130% 95% at 50% 45%,transparent 55%,rgba(58,46,30,.42))}
+:root[data-theme="dark"] .game[data-g="domino"]{--do-tinta:#F6F4EC;--do-halo:rgba(8,12,20,.85);--do-chip:rgba(8,14,26,.82);background:#141a24}
+:root[data-theme="dark"] .do-mesa{background-image:url(../img/marmore-noite.webp)}
+:root[data-theme="dark"] .do-mesa::before{background:radial-gradient(62% 44% at 50% 45%,rgba(255,214,140,.17),transparent),radial-gradient(130% 95% at 50% 45%,transparent 50%,rgba(0,0,0,.6))}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .game[data-g="domino"]{--do-tinta:#F6F4EC;--do-halo:rgba(8,12,20,.85);--do-chip:rgba(8,14,26,.82);background:#141a24}
+  :root:not([data-theme="light"]) .do-mesa{background-image:url(../img/marmore-noite.webp)}
+  :root:not([data-theme="light"]) .do-mesa::before{background:radial-gradient(62% 44% at 50% 45%,rgba(255,214,140,.17),transparent),radial-gradient(130% 95% at 50% 45%,transparent 50%,rgba(0,0,0,.6))}
+}
+.game[data-g="domino"] .topbar{color:var(--do-tinta)}
+.do-mesa .su-pessoa{width:104px;text-shadow:0 0 4px var(--do-halo),0 0 8px var(--do-halo)}
+.do-mesa .su-pessoa>svg{width:54px;height:54px}
+.do-mesa .su-convite{background:var(--do-chip);color:var(--do-tinta);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+
+/* A pedra: 50×100, reduzida pela mesa. O bordo de baixo é o ébano a que o osso vem agarrado. */
+.do-pedra,.do-alvo{position:absolute;left:-25px;top:-50px;width:50px;height:100px;padding:0;border:0;border-radius:8px;touch-action:manipulation}
+.do-pedra{background:linear-gradient(120deg,#fffdf4,#f6edd8 60%,#eadfc4);box-shadow:inset 0 0 0 1px #cdbf9f,inset 2px 2px 2px #fff,0 0 0 1.500px #2a2320,0 5px 9px 1px rgba(20,14,8,.5)}
+.do-pedra.costas{background:linear-gradient(120deg,#2c3754,#141d36);box-shadow:inset 0 0 0 1px #46557c,0 0 0 1.500px #0a1020,0 5px 9px 1px rgba(20,14,8,.5)}
+.do-pedra svg{display:block;width:100%;height:100%}
+:root.anim .do-pedra{transition:transform .4s cubic-bezier(.22,.8,.3,1),opacity .35s,filter .2s}
+.su-parada .do-pedra{transition:none!important}
+.do-pedra.nao{filter:brightness(.66) saturate(.6)}
+.do-pedra:disabled{cursor:default}
+.do-pedra:focus-visible,.do-alvo:focus-visible{outline:5px solid #1E4FA3;outline-offset:3px}
+.do-pedra[aria-pressed="true"]{box-shadow:inset 0 0 0 1px #cdbf9f,0 0 0 5px #E9AE2B,0 12px 16px 2px rgba(20,14,8,.5)}
+.do-alvo{background:rgba(233,174,43,.5);box-shadow:inset 0 0 0 4px #b57f10}
+/* Zona de toque maior do que o desenho. */
+.do-alvo::after{content:"";position:absolute;inset:-22px}
+:root.anim .do-alvo::before{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:0 0 0 7px rgba(233,174,43,.6);animation:do-pulsa 1s ease-in-out infinite alternate}
+@keyframes do-pulsa{from{opacity:0}}
+
+.do-mao{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:100px;min-height:16px;margin-top:2px}
+.do-mao u{width:8px;height:15px;border-radius:2px;background:#1b2542;box-shadow:0 0 0 1px #55658f,0 2px 3px rgba(0,0,0,.35)}
+.do-conta{position:absolute;z-index:3;transform:translate(-50%,-50%);display:grid;grid-template-columns:auto auto;align-items:baseline;justify-content:center;column-gap:8px;width:112px;padding:5px 12px 9px;border-radius:14px;background:var(--do-chip);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.do-conta span{font-size:.92rem;font-weight:550}
+.do-conta b{font-size:1.4rem;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums}
+.do-conta i{grid-column:1/-1;height:5px;border-radius:3px;background:rgba(120,120,130,.35);overflow:hidden}
+.do-conta u{display:block;height:100%;border-radius:3px;background:#1E4FA3}
+.do-conta+.do-conta u{background:#C2452D}
+:root.anim .do-conta u{transition:width .5s}
+.do-monte{position:absolute;z-index:4;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:7px;font-size:.88rem;font-weight:600;white-space:nowrap;text-shadow:0 0 4px var(--do-halo),0 0 8px var(--do-halo)}
+.do-monte[hidden]{display:none}
+.do-monte i{width:23px;height:46px;border-radius:4px;background:linear-gradient(120deg,#2c3754,#141d36);box-shadow:0 0 0 1px #46557c,3px 3px 0 #0e1630,4px 4px 0 #46557c,7px 9px 9px rgba(0,0,0,.4)}
+.do-monte svg{display:block;width:100%;height:100%}
+/* Fim da mão: as pedras que ficaram, abertas ao pé de cada um. */
+.do-abertas{position:absolute;top:calc(100% - 19px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:116px;padding:6px;border-radius:12px;background:var(--do-chip);box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:9}
+.do-abertas i{width:15px;height:30px;border-radius:3px;background:#fbf4e2;box-shadow:0 0 0 1px #2a2320}
+.do-abertas svg{display:block;width:100%;height:100%}
+.do-abertas b{padding:0 4px;font-size:1.05rem;text-shadow:none}
+.do-abertas.vazia{display:none}
+.su-esq .do-abertas{left:0}.su-dir .do-abertas{right:0}
+.do-mesa.baixa .su-pessoa{width:92px}
+.do-mesa.baixa .do-abertas{max-width:92px}
+.do-mesa.baixa .do-conta{width:84px;padding:4px 8px 7px;column-gap:6px}
+.do-mesa.baixa .do-conta b{font-size:1.15rem}.do-mesa.baixa .do-conta span{font-size:.84rem}
+.do-mesa.baixa .su-topo .do-abertas{max-width:none;top:calc(100% - 6px)}
+.do-mesa.baixa .su-topo{grid-template-columns:auto auto;align-items:center;justify-content:center;width:190px;column-gap:8px}
+.do-mesa.baixa .su-topo>svg{grid-row:1/3}
