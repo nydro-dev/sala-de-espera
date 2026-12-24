@@ -23,7 +23,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-hud,.bo-toque,.bo-bts,.bo-painel{display:none}
 .bo:is([data-modo="partida"],[data-modo="corre"],[data-modo="retoma"]) :is(.bo-hud,.bo-toque){display:block}
 .bo:is([data-modo="partida"],[data-modo="corre"],[data-modo="retoma"]) .bo-bts{display:flex}
-.bo:is([data-modo="menu"],[data-modo="pausa"]) .bo-painel{display:flex}
+.bo:is([data-modo="menu"],[data-modo="pausa"],[data-modo="fim"]:not(.festa)) .bo-painel{display:flex}
 
 /* ---------- Mostradores ---------- */
 .bo-hud{position:absolute;inset:0;pointer-events:none}
@@ -213,6 +213,97 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.200rem}
 .bo-acoes .btn:nth-child(2):nth-last-child(2),.bo-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 3}
 
+/* ---------- Corridas contra o computador ---------- */
+.bo-torre,.bo-luzes,.bo-perto,.bo-faixa,.bo-corrida,.bo-chegada,.bo-mapa .r{display:none}
+/* o lugar e a volta; por baixo, quem vai à frente e quem vem atrás, a quantos segundos */
+.bo[data-tipo="corrida"] .bo-rel{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:164px;padding:6px 11px 7px}
+.bo[data-tipo="corrida"] .bo-rel b{min-width:0}
+.bo[data-tipo="corrida"] .bo-rel small{margin:0;opacity:1}
+.bo[data-tipo="corrida"] .bo-torre{display:block;position:absolute;left:calc(var(--e) + 14px);top:calc(var(--c) + 60px);width:164px;margin:0;padding:4px;border-radius:14px;background:var(--tinta);list-style:none}
+.bo-torre li{display:grid;grid-template-columns:1.150rem 5px minmax(0,1fr) auto;align-items:center;gap:6px;height:25px;padding:0 7px 0 3px;border-radius:10px;font-size:.92rem;line-height:1}
+.bo-torre li[hidden]{display:none}
+.bo-torre b{text-align:right;font-weight:700}
+.bo-torre i{height:15px;border-radius:2px}
+.bo-torre span{overflow:hidden;font-weight:600;white-space:nowrap}
+.bo-torre em{font-style:normal;font-weight:600}
+.bo-torre .eu{background:var(--papel);color:#101B36}
+.bo[data-tipo="corrida"] .bo-mapa .r{display:block;width:8px;height:8px;margin:-4px 0 0 -4px;box-shadow:0 0 0 1px rgba(246,244,236,.75)}
+.bo[data-tipo="corrida"] .bo-mapa .r[hidden],.bo[data-tipo="corrida"] .bo-mapa .f{display:none}
+.bo-nome.r{padding:3px 8px 4px 7px;border-left:5px solid var(--m);background:rgba(8,15,36,.74);color:var(--papel)}
+.bo-nome.r::after{border-top-color:rgba(8,15,36,.74)}
+/* os avisos da corrida: uma linha, ou duas, por baixo dos mostradores */
+.bo[data-tipo="corrida"] .bo-faixa{display:block;position:absolute;left:50%;top:calc(var(--c) + 158px);z-index:3;padding:7px 18px 9px;border-radius:14px;background:rgba(8,15,36,.80);text-align:center;white-space:nowrap;opacity:0;transform:translate(-50%,-8px)}
+.bo[data-tipo="corrida"] .bo-faixa.on{opacity:1;transform:translate(-50%,0)}
+.bo-faixa b{display:block;font-size:1.450rem;font-weight:750;line-height:1.200}
+.bo-faixa span{display:block;font-size:.98rem;font-weight:550;line-height:1.250}
+.bo-faixa span:empty{display:none}
+.bo[data-tipo="corrida"] .bo-faixa.bom{background:var(--bom);color:#06210F}
+.bo[data-tipo="corrida"] .bo-faixa.mau{background:#C2452D;color:#fff}
+:root.anim .bo-faixa{transition:opacity .16s,transform .24s cubic-bezier(.2,.9,.3,1.200)}
+/* as cinco luzes da partida */
+.bo[data-tipo="corrida"]:is([data-modo="partida"],[data-modo="corre"]) .bo-luzes{position:absolute;left:50%;top:calc(var(--c) + 158px);display:flex;gap:9px;padding:9px 11px;border-radius:16px;background:#0b0d12;box-shadow:0 0 0 2px rgba(246,244,236,.22);transform:translateX(-50%)}
+.bo-luzes i{width:31px;height:31px;border-radius:50%;background:#2b1214;box-shadow:inset 0 0 0 2px #47201f}
+.bo-luzes .on{background:radial-gradient(circle at 50% 38%,#FF8A70,#FF2A1A 46%);box-shadow:0 0 20px rgba(255,50,30,.85)}
+.bo[data-tipo="corrida"] .bo-luzes.fora{opacity:0}
+.bo-luzes.fora .on{background:#2b1214;box-shadow:inset 0 0 0 2px #47201f}
+:root.anim .bo-luzes.fora{transition:opacity .3s .5s}
+.bo[data-tipo="corrida"][data-modo="partida"] .bo-faixa{top:calc(var(--c) + 220px)}
+/* há um carro deste lado, onde não se vê */
+.bo[data-tipo="corrida"] .bo-perto{display:block;position:absolute;top:56%;width:30px;height:62px;opacity:0;background:#FF6A4D;clip-path:polygon(62% 0,100% 0,42% 50%,100% 100%,62% 100%,0 50%)}
+.bo-perto.e{left:calc(var(--e) + 12px)}
+.bo-perto.d{right:calc(var(--d) + 12px);transform:scaleX(-1)}
+:root.anim .bo-perto{transition:opacity .12s}
+/* atrás de outro carro o ar trava menos */
+.bo-cone{position:absolute;right:calc(100% + 7px);top:50%;opacity:0;padding:6px 9px 7px;border-radius:9px;background:var(--papel);color:#101B36;font-size:1rem;font-style:normal;font-weight:800;line-height:1;transform:translateY(-50%) scale(.7)}
+.bo.cone .bo-cone{opacity:1;transform:translateY(-50%)}
+.bo[data-lado="largo"] .bo-cone{inset:auto 0 calc(100% + 8px) auto;transform:scale(.7)}
+.bo[data-lado="largo"][data-via="teclas"] .bo-cone{left:0;bottom:calc(100% + 46px);text-align:center}
+.bo[data-lado="largo"].cone .bo-cone{transform:none}
+:root.anim .bo-cone{transition:opacity .12s,transform .18s cubic-bezier(.2,.9,.3,1.200)}
+/* a meta: uma faixa de xadrez de um lado ao outro */
+.bo.festa .bo-chegada.on{display:block;position:absolute;inset:24% 0 auto;z-index:4;padding:16px 14px 20px;background:rgba(8,15,36,.80);text-align:center}
+.bo-chegada::before,.bo-chegada::after{content:"";position:absolute;left:0;right:0;height:20px;background:conic-gradient(#F6F4EC 25%,#0A1228 0 50%,#F6F4EC 0 75%,#0A1228 0) 50% 0/20px 20px}
+.bo-chegada::before{bottom:100%}
+.bo-chegada::after{top:100%}
+.bo-chegada b{display:block;font:400 min(5.200rem,20vw)/1 var(--num)}
+.bo-chegada.um b{color:var(--ocre)}
+.bo-chegada span{display:block;margin-top:9px;font-size:1.200rem;font-weight:600;line-height:1.200}
+:root.anim .bo-chegada.on{animation:bo-meta .34s cubic-bezier(.2,.9,.3,1)}
+@keyframes bo-meta{from{transform:translateX(-100%)}}
+
+/* escolher a corrida: quatro níveis e três perguntas */
+.bo[data-tipo="corrida"] .bo-tabela{display:none}
+.bo[data-tipo="corrida"] .bo-corrida{display:grid;gap:7px;margin-top:-4px}
+.bo-niveis{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.bo-niveis button{position:relative;display:grid;align-content:center;gap:1px;min-height:52px;padding:4px 40px 5px 13px;border:0;border-radius:15px;background:rgba(246,244,236,.14);color:inherit;text-align:left;line-height:1.200}
+.bo-niveis b{font-size:1.080rem;font-weight:700}
+.bo-niveis small{font-size:.84rem;font-weight:500;white-space:nowrap;opacity:.92}
+.bo-niveis .ganhou small{font-weight:700}
+.bo-niveis .ganhou:not([aria-checked="true"]) small{color:var(--ocre);opacity:1}
+.bo-niveis i{position:absolute;right:13px;top:50%;width:19px;height:20px;margin-top:-10px;--v:rgba(128,140,170,.42);background-image:linear-gradient(currentColor,currentColor),linear-gradient(var(--l2,var(--v)) 0 0),linear-gradient(var(--l3,var(--v)) 0 0),linear-gradient(var(--l4,var(--v)) 0 0);background-position:0 100%,5px 100%,10px 100%,15px 100%;background-size:4px 7px,4px 11px,4px 15px,4px 20px;background-repeat:no-repeat}
+.bo-niveis :is(.n2,.n3,.n4){--l2:currentColor}
+.bo-niveis :is(.n3,.n4){--l3:currentColor}
+.bo-niveis .n4{--l4:currentColor}
+.bo-escolha{display:grid;grid-template-columns:4rem minmax(0,1fr);align-items:center;gap:8px}
+.bo-escolha span{font-weight:600}
+.bo-escolha div{display:flex;gap:3px;padding:3px;border-radius:15px;background:rgba(5,10,26,.72)}
+.bo-escolha button{flex:1 1 auto;min-width:0;min-height:38px;padding:0 3px;border:0;border-radius:12px;background:none;color:inherit;font-size:1rem;font-weight:600;white-space:nowrap}
+.bo :is(.bo-niveis,.bo-escolha) [aria-checked="true"]{background:var(--papel);color:#101B36}
+.bo-escolha [aria-checked="true"]{font-weight:700}
+/* a classificação, na pausa e no fim: aqui não se escolhe outra coisa, e o lugar é todo dela */
+.bo[data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) :is(.bo-modos,.bo-fita){display:none}
+.bo-classe{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.bo-classe li{display:grid;grid-template-columns:1.500rem 6px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:31px;padding:0 12px 0 6px;border-radius:10px;font-size:1.050rem;line-height:1.150}
+.bo-classe b{text-align:right;font-weight:700}
+.bo-classe i{height:18px;border-radius:2px}
+.bo-classe span{overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.bo-classe em{font-style:normal;font-weight:600}
+.bo-classe .eu{background:var(--papel);color:#101B36}
+.bo-classe .falta em{font-weight:500;opacity:.8}
+.bo[data-modo="fim"] .bo-capa h3{font-size:3.300rem}
+.bo[data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-capa{justify-content:flex-start}
+.bo[data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-dados{margin-top:6px}
+
 .bo[data-lado="alto"] .bo-dif{left:calc(50% + 15px)}
 .bo[data-lado="alto"] .bo-dif.grande{font-size:1.350rem;padding-inline:10px}
 
@@ -234,6 +325,20 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo[data-lado="largo"] .bo-aviso{top:calc(var(--c) + 66px)}
 .bo[data-lado="largo"] .bo-conta{top:calc(var(--c) + 134px)}
 .bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,23vh)}
+/* as corridas, deitado */
+.bo[data-lado="largo"] .bo-lado .bo-corrida{flex:0 1 auto;display:flex;flex-direction:column;gap:clamp(4px,1.500vh,9px);min-height:0}
+.bo[data-lado="largo"] .bo-corrida>*{flex:none}
+.bo[data-lado="largo"] .bo-corrida .bo-classe{flex:0 1 auto;display:flex;flex-direction:column;gap:1px;min-height:0}
+.bo[data-lado="largo"] .bo-classe li{flex:0 1 34px;min-height:0}
+.bo[data-lado="largo"][data-tipo="corrida"] .bo-faixa{top:calc(var(--c) + 12px)}
+.bo[data-lado="largo"][data-tipo="corrida"][data-modo="partida"] .bo-faixa{top:calc(var(--c) + 72px)}
+.bo[data-lado="largo"][data-tipo="corrida"] .bo-luzes{top:calc(var(--c) + 12px)}
+.bo[data-lado="largo"] .bo-perto{top:58%}
+.bo[data-lado="largo"] .bo-perto.e{left:max(calc(var(--e) + 12px),calc(50% - 210px))}
+.bo[data-lado="largo"] .bo-perto.d{right:max(calc(var(--d) + 12px),calc(50% - 210px))}
+.bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-pergunta{margin-top:auto}
+.bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-capa{justify-content:flex-end}
+.bo.festa[data-lado="largo"] .bo-chegada.on{top:22%}
 /* de pé num ecrã baixo, ou com as barras do navegador à mostra */
 @media (max-width:380px) and (max-height:820px){
   .bo[data-lado="alto"] .bo-painel{gap:8px}

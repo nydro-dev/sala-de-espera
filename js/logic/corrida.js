@@ -204,6 +204,6 @@
   const antes = (a, b) => a.fim && b.fim ? b.feitas - a.feitas || a.fim - b.fim : a.fim ? -1 : b.fim ? 1 : b.prog - a.prog;
   function ordena(R) { const l = R.ordem; for (let i = 1; i < l.length; i++) for (let j = i; j > 0 && antes(l[j - 1], l[j]) > 0; j--) { const t = l[j]; l[j] = l[j - 1]; l[j - 1] = t; if (R.k > 60) R.avisos.push({ tipo: "passa", a: l[j - 1], b: l[j] }); } for (let i = 0; i < l.length; i++) l[i].pos = i + 1; }
 
-  LG.corrida = { NIVEIS, RIVAIS, MAX, COMP, LARG, nova, larga, passo, entre, perfis };
+  LG.corrida = { NIVEIS, RIVAIS, MAX, COMP, LARG, nova, larga, passo, entre, atraso, perfis, guia: R => pensa(R, R.eu) }; /* guia: o que um adversário faria no lugar de quem joga */
   if (typeof module !== "undefined" && module.exports) module.exports = LG.corrida;
 })(typeof globalThis !== "undefined" ? globalThis : this);

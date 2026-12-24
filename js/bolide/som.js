@@ -15,10 +15,12 @@ export function caixa() {
     get luzes() { return lim((rpm - 10300) / (TOPO - 10450), 0, 1); }, /* as do volante só acendem quando a mudança está quase no fim */
     /* a mudança certa para uma velocidade, sem passar pelas outras: na partida e quando o carro volta à pista */
     poe(v) { for (m = 1; m < 8 && em(m, v) > TOPO * .97; m++); desde = 1; conta(v); },
+    /* na grelha, com a embraiagem carregada: o motor sobe até onde o acelerador o levar */
+    parado(ac, dt) { m = 1; rpm += ((ac > .1 ? 10400 : 5200) - rpm) * (1 - Math.exp(-dt * (ac > .1 ? 9 : 5))); return 0; },
     /* a cada imagem; devolve 1 quando sobe e -1 quando desce */
     anda(e, dt) {
       let t = 0; desde += dt; if (desde > .1) { if (m < 8 && em(m, e.v) > TOPO) t = 1; else if (m > 1 && (em(m - 1, e.v) < 11300 && (e.tr > .1 || e.ac < .2) || em(m, e.v) < 7600)) t = -1; }
-      if (t) { m += t; desde = 0; } conta(e.v); return t;
+      if (t) { m += t; desde = 0; } conta(e.v); if (m === 1 && e.ac > .4 && e.v < 20) rpm = Math.max(rpm, 9200 - e.v * 60); /* a arrancar, a embraiagem patina */ return t;
     }
   };
 }

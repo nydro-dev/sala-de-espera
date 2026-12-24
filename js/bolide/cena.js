@@ -15,7 +15,7 @@ export async function cena(tela, o = {}) {
   c.matrixWorldAutoUpdate = true; U.uRuido.value = ruido(rnd); poeHora(o.hora || "dia"); c.add(abobada()); const semente = sem;
   const painel = document.createElement("canvas"), px = painel.getContext("2d"); painel.width = 256; painel.height = 160; const tp = new T.CanvasTexture(painel); tp.generateMipmaps = false; tp.minFilter = T.LinearFilter;
   const eu = carro({ painel: tp }), fant = []; eu.g.rotation.order = "YZX"; c.add(eu.g); const fx = efeitos(rnd); c.add(fx.grupo);
-  let P = null, W = null, M = null, uG = null, zonas = [], TV = [], tvA = -1;
+  let P = null, W = null, M = null, uG = null, zonas = [], TV = [], tvA = -1, rv = null; /* rv: os adversários, quando há corrida (rivais.js) */
   const larga = g => g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) { for (const k in q.material.uniforms || {}) { const v = q.material.uniforms[k].value; if (v && v.isTexture && v !== U.uRuido.value) v.dispose(); } q.material.dispose(); } });
 
   const CAM = { D: [5.2, 6.4], A: [1.62, 2.35], O: [.62, .2], F: [54, 78] }; /* câmara de longe, deitado e de pé: distância, altura, para que altura olha e abertura */
@@ -79,6 +79,7 @@ export async function cena(tela, o = {}) {
     x.fillStyle = "#131927"; x.fillRect(12, 124, 232, 28); x.fillStyle = "#fff"; x.font = "700 24px Jost, sans-serif"; x.fillText(p.tempo, asa ? 178 : 128, 139); if (asa) { x.fillStyle = "#2ee66b"; x.fillRect(12, 124, 88, 28); x.fillStyle = "#04140a"; x.font = "800 25px Jost, sans-serif"; x.fillText("DRS", 56, 139); } tp.needsUpdate = true;
   }
 
+  const noEcra = p => { alvo.set(p.x, p.y + 1.5, p.z); const l = alvo.distanceTo(cam.position); alvo.project(cam); return alvo.z > 1 || Math.abs(alvo.x) > 1.1 ? null : [(alvo.x * .5 + .5) * larg, (.5 - alvo.y * .5) * alt, l]; };
   const api = {
     r, cam, CAM, eu, fx, get W() { return W; }, get M() { return M; }, get P() { return P; }, get modo() { return modo; }, get asa() { return asa; }, /* asa: as asas do carro estão abertas */
     /* p: a pista (logic/bolide.js); v: o cenário dela (cenario-*.js); passo(nome): o que se está a fazer */
@@ -92,18 +93,23 @@ export async function cena(tela, o = {}) {
     salta() { vis.ok = false; fx.limpa(); },
     hora(h) { poeHora(h); M.hora(); },
     tamanho(w, h, dpr) { larg = w; alt = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; api.desvia(dvx, dvy); },
+    /* Os adversários da corrida (LG.corrida.RIVAIS), ou nenhum. O que os desenha só vem quando se corre contra alguém. */
+    async corrida(l) { if (rv) { c.remove(rv.grupo); larga(rv.grupo); rv = null; } if (!l) return; const { adversarios } = await import("./rivais.js"); rv = adversarios(l); c.add(rv.grupo); await r.compileAsync(c, cam).catch(() => 0); },
+    get rivais() { return rv; },
     /* empurra a imagem para o lado (fração do ecrã), para o carro não ficar por trás do menu */
     desvia(x, y) { dvx = x; dvy = y; if (x || y) cam.setViewOffset(larg, alt, x * larg, y * alt, larg, alt); else cam.clearViewOffset(); cam.updateProjectionMatrix(); },
     guia(s, v, forca) { uG.set(s, v, 0, forca); },
     fantasma(j, cor) { let f = fant[j]; if (!cor) { if (f) f.g.visible = false; return; } if (!f || f.cor !== cor) { if (f) c.remove(f.g); f = fant[j] = carro({ fantasma: cor }); f.cor = cor; f.g.rotation.order = "YZX"; c.add(f.g); } f.g.visible = true; return f; },
-    /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante */
-    desenha(e, dt, gs, p, soTV) {
+    /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante; rs: os adversários, já interpolados e pela ordem em que vieram */
+    desenha(e, dt, gs, p, soTV, rs) {
       tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); asa = asas(eu, e, dt); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); asas(fant[j], g.e, dt); fant[j].mat.uniforms.uForca.value = g.forca; } }
+      if (rv) { rv.grupo.visible = !!rs; if (rs) rs.forEach((q, j) => { const k = rv.carros[j]; k.fora = !q; if (q) { assenta(k, q, dt, 1); asas(k, q, dt); } }); }
       fx.anda(e, eu, dt, cam, P); if (soTV) televisao(e, y, dt); else if (dentro) noCarro(e, dt, NELE[modo]); else deLonge(e, y, dt); if (modo === "cabina") { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
-      r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
+      if (rv && rs) rv.desenha(cam, alt * r.getPixelRatio(), tempo); r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
     },
-    /* onde se vê no ecrã, e a que distância, um ponto por cima do fantasma j */
-    sitio(j) { const f = fant[j]; if (!f || !f.g.visible) return null; alvo.copy(f.g.position); alvo.y += 1.5; const l = alvo.distanceTo(cam.position); alvo.project(cam); return alvo.z > 1 || Math.abs(alvo.x) > 1.1 ? null : [(alvo.x * .5 + .5) * larg, (.5 - alvo.y * .5) * alt, l]; },
+    /* onde se vê no ecrã, e a que distância, um ponto por cima do fantasma j ou do adversário j */
+    sitio(j) { const f = fant[j]; return f && f.g.visible ? noEcra(f.g.position) : null; },
+    onde(j) { const k = rv && rv.carros[j]; return k && !k.fora && k.px ? noEcra(k) : null; },
     fecha() { larga(c); larga(c2); U.uRuido.value.dispose(); tp.dispose(); r.dispose(); r.forceContextLoss(); }
   };
   return api;
