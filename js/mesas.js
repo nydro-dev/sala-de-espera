@@ -56,7 +56,7 @@
     const r = c ? await OL.api("GET", "mesas?codigo=" + c) : { ok: false, status: 404, data: {} };
     if (!r.ok) { modal.open({ title: "Mesa", body: "<p>" + esc(OL.erroDe(r, "Esta mesa já fechou.")) + "</p>", actions: [{ label: "Fechar", primary: true }] }); return; }
     const d = r.data, dentro = OL.ligado(), fora = Sala.needPass(), nome = nomeJogo(d.jogo);
-    const box = el("div", { class: "am" }, '<div class="ms-cartaz">' + Sala.cartazInteiro(d.jogo) + "</div><p><b>" + esc(d.de) + "</b> tem um lugar para ti numa mesa de " + nome + (d.comecou ? ". O jogo já começou: ficas no lugar de uma das personagens." : ".") + "</p>" +
+    const box = el("div", { class: "am am-cartaz" }, '<div class="ms-cartaz">' + Sala.cartazInteiro(d.jogo) + "</div><p><b>" + esc(d.de) + "</b> tem um lugar para ti numa mesa de " + nome + (d.comecou ? ". O jogo já começou: ficas no lugar de uma das personagens." : ".") + "</p>" +
       (dentro ? "" : '<p class="bk-note">Precisas de uma conta: uma alcunha e uma palavra-passe, sem email.</p>') +
       (fora ? '<p class="bk-note">Se tens a Sala de Espera instalada, copia o código, abre a app, toca em <b>Amigos</b> e escreve-o lá.</p><div class="duel-code">' + c + "</div>" : ""));
     const depois = f => () => { store.set("mesas:convite", { c, em: Date.now() }); setTimeout(f, 0); }, acoes = [];

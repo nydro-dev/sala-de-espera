@@ -46,6 +46,10 @@
   .cc-escrever{gap:5px}.cc-campo{min-height:36px;font-size:1.05rem}.cc-sug{min-height:36px}.cc-sug button{min-height:36px}
   .cc-l li{min-height:24px}.cc-l .cc-vazia{display:none}
 
+  /* Convites (mesas e corridas): o cartaz ao lado, para o texto e a caixa do nome se verem sem arrastar. */
+  .am-cartaz{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 20px;align-content:start}
+  .am-cartaz>*{grid-column:2}.am-cartaz>.ms-cartaz{grid-area:1/1/span 9;width:104px;margin:4px 0 0}
+
   /* Mesas de cartas (js/mesa.js, "baixa"). */
   .su-mesa{min-height:300px}
   .su-mesa .su-pessoa>svg{width:50px;height:50px}
