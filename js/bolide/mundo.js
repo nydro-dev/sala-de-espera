@@ -5,7 +5,7 @@ import * as T from "../vendor/three.js";
 import { U, LUZ } from "./luz.js";
 import { solta } from "./terreno.js";
 
-export const LISO = 0, CHAPA = 1, VIDRO = 2, CADEIRAS = 3, PNEUS = 4, MURO = 5, RAIL = 6, BOXES = 7, PLACA = 8, SOLAR = 9, DEGRAU = 10, LUME = 11, SOMBRIO = 12, AGUA = 13;
+export const LISO = 0, CHAPA = 1, VIDRO = 2, CADEIRAS = 3, PNEUS = 4, MURO = 5, RAIL = 6, BOXES = 7, PLACA = 8, SOLAR = 9, DEGRAU = 10, LUME = 11, SOMBRIO = 12, AGUA = 13, CASA = 14, TALUDE = 15;
 export const COR = { branco: [236, 234, 226], creme: [222, 210, 184], cinza: [150, 152, 154], escuro: [52, 54, 60], chapa: [126, 140, 160], vermelho: [190, 40, 34], verde: [22, 128, 70], azul: [44, 96, 176], ceu: [120, 170, 214], areia: [214, 200, 170], laranja: [226, 112, 32], preto: [28, 28, 30], azulejo: [30, 79, 163], ouro: [233, 174, 43] };
 const LETRAS = [["SALA DE ESPERA", "#101B36", "#F6F4EC", 1], ["SUECA", "#17513F", "#F6F4EC"], ["PASTEL DE NATA", "#E9AE2B", "#101B36", 1], ["ELÉTRICO", "#F2C230", "#101B36"], ["CONCELHOS", "#1E4FA3", "#F6F4EC"], ["BISCA", "#C2452D", "#F6F4EC"], ["SUDOKU", "#F6F4EC", "#1E4FA3"], ["PALAVRAS", "#5D8BDC", "#101B36"], ["MINAS", "#101B36", "#E9AE2B"], ["DOBRA", "#C2452D", "#F6F4EC"], ["SOLITÁRIO", "#17513F", "#E9AE2B"], ["BÓLIDE", "#F6F4EC", "#C2452D", 1]]; /* a 12 e a 13 são o nome do circuito, por extenso e curto (V.letras) */
 
@@ -36,6 +36,10 @@ export class Obra {
   }
 }
 export const onde = (cx, cz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return (u, w, y) => [cx + c * u - s * w, y, cz + s * u + c * w]; };
+
+/* Um polígono: se um ponto está dentro dele e o retângulo que o contém. */
+export const dentroDe = (g, x, z) => { let r = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if ((g[i][1] > z) !== (g[j][1] > z) && x < (g[j][0] - g[i][0]) * (z - g[i][1]) / (g[j][1] - g[i][1]) + g[i][0]) r = !r; return r; };
+export const caixaDe = g => g.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [1e9, 1e9, -1e9, -1e9]);
 
 /* ---------- As placas ---------- */
 const AT = 1024, CELULA = k => k < 100 ? [(k % 2) * .5, 1 - ((k >> 1) + 1) * 72 / AT, .5, 72 / AT] : [(k - 100) * 128 / AT, 0, 128 / AT, 160 / AT]; /* 100, 101, 102: 50, 100 e 150 m; 103: xadrez */
@@ -73,6 +77,8 @@ export function materialObra(tex) {
         else if (t == ${BOXES}) { float f = fract(u.x / 7.6) * 7.6, p = risco(f, .7, 6.9, w.x) * step(u.y, 4.1), n = floor(u.x / 7.6); vec3 d = mix(vec3(.05, .052, .06), vec3(.2, .2, .21), smoothstep(3.9, .6, u.y)) + vec3(.4, .42, .44) * risco(u.y, 3.35, 3.5, w.y) * risco(f, 1.6, 6., w.x); d = mix(d, mod(n, 3.) < .5 ? vec3(.05, .13, .4) : mod(n, 3.) < 1.5 ? vec3(.45, .05, .04) : vec3(.4, .38, .33), risco(abs(f - 3.8), 1.7, 2.9, w.x) * step(u.y, 2.6) * .8); c = mix(c, d, p); direto = 1. - p; }
         else if (t == ${SOLAR}) { vec2 f = abs(fract(u / vec2(1.05, 1.75)) - .5); c = mix(vec3(.012, .03, .1), vec3(.2, .25, .33), max(risco(f.x, .465, .6, w.x), risco(f.y, .475, .6, w.y / 1.75)) * .7); bri = .8; rug = .1; }
         else if (t == ${DEGRAU}) { float f = fract(u.y / 1.7), q = smoothstep(.4, 1.1, w.y / 1.7); c *= mix(.58 + .42 * smoothstep(.0, .3, f), .87, q) * (.8 + .4 * texture2D(uRuido, u * .03).g); }
+        else if (t == ${CASA}) { vec2 g = vec2(u.x / 3.2, u.y / 2.9), f = (fract(g) - vec2(.5, .53)) * vec2(3.2, 2.9), b = abs(f) - vec2(.62, .66); float j = clamp(-max(b.x, b.y) / max(w.x, w.y) + .5, 0., 1.), v = clamp(-(max(b.x, b.y) + .09) / max(w.x, w.y) + .5, 0., 1.), q = smoothstep(.5, 1.6, max(w.x, w.y)), a = acaso(floor(g)); vec3 vid = mix(vec3(.025, .035, .045) * (.5 + a), vec3(.2, .18, .14), step(.72, a)); c *= .9 + .1 * smoothstep(0., .9, u.y); c = mix(mix(mix(c, vec3(.5), j), vid, v), c * .84, q); bri = .3 * v * (1. - q); rug = 0.; }
+        else if (t == ${TALUDE}) { vec2 q = vP.xz; vec4 a = texture2D(uRuido, q * .043), b = texture2D(uRuido, q * .0071); float f = texture2D(uRuido, q * .13).g; c = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), a.g * .5 + b.g * .2 + f * .3) * (.78 + .44 * smoothstep(.3, .7, f)); c = mix(c, vec3(.2, .155, .07), smoothstep(.5, .66, b.b * .5 + a.b * .3 + f * .2) * .5); } /* a mesma relva do chão */
         else if (t == ${LUME}) { brilhoCor = c * 2.2; c *= .2; }
         else if (t == ${AGUA}) { vec2 q = vP.xz; N = normalize(vec3((texture2D(uRuido, q * .06 + uTempo * .004).g - .5) * .14, 1., (texture2D(uRuido, q.yx * .05 - uTempo * .005).g - .5) * .14)); bri = 1.; rug = 0.; }
         else c *= .9 + .2 * texture2D(uRuido, u * .07 + vP.xz * .03).g;
@@ -139,7 +145,7 @@ export function mundo(P, W, V, rnd) {
     for (const [a, lado] of V.travagens) [150, 100, 50].forEach((m, j) => { const i = S(a - m), sg = lado ? 1 : -1, d = sg * Math.min(P.meia[i] + 5.5, Math.abs(limite(i, lado)) - .4), y = chao(i, d), A = ponto(i, d - .55, y + .55), B = ponto(i, d + .55, y + .55); o.placa(A, B, 1.35, 102 - j); o.coluna(...ponto(i, d, y - .2), y + .6, P.z[i] + P.tx[i] * d, .05, COR.escuro, 4); });
     poe(o); }
 
-  V.obras({ P, W, MAPA, rnd, alt, S, ponto, limite, chao, poe, bancos, senta, rumo, somb, portico, socalcos, predios, agua }); postos();
+  V.obras({ P, W, MAPA, rnd, alt, S, ponto, limite, chao, poe, bancos, senta, rumo, somb, portico, socalcos, predios, casas, carros, camioes, toldos, agua }); postos();
 
   /* ---------- Obras que servem a qualquer circuito ---------- */
   /* O pórtico da meta, com as luzes viradas para quem chega */
@@ -165,6 +171,27 @@ export function mundo(P, W, V, rnd) {
   function predios(a, alturas) {
     const o = new Obra(); MAPA.predios.forEach((b, k) => { if (k < a) return; const [cx, cz, L, B, ang] = b, f = onde(cx, cz, ang * Math.PI / 180), h = alturas[k] || 3.3, y = Math.min(alt(cx, cz), alt(...((q) => [q[0], q[2]])(f(L / 2, 0)))) - .4, vid = h > 5; o.caixa(f, -L / 2, L / 2, -B / 2, B / 2, y, y + h, COR.branco, vid ? VIDRO : LISO, { topo: null, a: { v: 0 } }); o.caixa(f, -L / 2 - .5, L / 2 + .5, -B / 2 - .5, B / 2 + .5, y + h, y + h + .6, vid ? COR.branco : [176, 92, 66], LISO, { topo: vid ? COR.areia : [168, 88, 62], baixo: COR.cinza }); somb.push([[f(-L / 2, -B / 2), f(L / 2, -B / 2), f(L / 2, B / 2), f(-L / 2, B / 2)], h, true]); }); poe(o);
   }
+  /* Casas: paredes claras com janelas e telhado de quatro águas. As maiores são armazéns, de chapa e com o telhado quase direito. lista: x, z, comprimento, largura, ângulo */
+  function casas(lista) {
+    const o = new Obra(), cal = [COR.branco, [238, 230, 212], COR.branco, [228, 208, 176], [226, 228, 226], [234, 214, 160]], barro = [[172, 90, 64], [156, 82, 60], [184, 102, 74]];
+    lista.forEach(([cx, cz, L, B, ang], k) => {
+      const f = onde(cx, cz, ang * Math.PI / 180), h2 = L / 2, w2 = B / 2, pes = [f(-h2, -w2), f(h2, -w2), f(h2, w2), f(-h2, w2)].map(q => alt(q[0], q[2])), y = Math.min(...pes), grande = L * B > 380, sorte = (k * 7919 % 97) / 97, h = Math.max(...pes) - y + (grande ? 7 : L * B < 75 ? 2.9 : sorte < .3 ? 2.9 : 5.8), q = grande ? .3 : .5, e = grande ? .15 : .45, sobe = B * (grande ? .06 : .21), c = cal[k % 6], t = grande ? [186, 190, 194] : barro[k % 3], cu = grande ? 0 : h2 - w2 * .8;
+      if (W.dentro(cx, cz)) { o.caixa(f, -h2, h2, -w2, w2, y - .5, y + 3, COR.branco, LISO, { topo: null }).caixa(f, -h2 - .4, h2 + .4, -w2 - .4, w2 + .4, y + 3, y + 3.4, V.pala || COR.azulejo, LISO, { topo: COR.cinza, baixo: COR.cinza }); somb.push([[f(-h2, -w2), f(h2, -w2), f(h2, w2), f(-h2, w2)], 3.2, true]); return; } /* dentro do circuito são casas de apoio, baixas e de telhado direito */
+      o.caixa(f, -h2, h2, -w2, w2, y - .5, y + h, grande ? [206, 208, 206] : c, grande ? CHAPA : CASA, { topo: null, a: { v: grande ? 0 : -.5 } });
+      const p = (u, w, d) => f(u, w, y + h + d), b = [p(-h2 - e, -w2 - e, -.05), p(h2 + e, -w2 - e, -.05), p(h2 + e, w2 + e, -.05), p(-h2 - e, w2 + e, -.05)], r = grande ? [p(-h2 - e, 0, sobe), p(h2 + e, 0, sobe)] : [p(-cu, 0, sobe), p(cu, 0, sobe)], pad = grande ? CHAPA : LISO;
+      o.face(b[1], b[0], r[0], r[1], t, pad).face(b[3], b[2], r[1], r[0], t, pad).face(b[2], b[1], r[1], r[1], grande ? [206, 208, 206] : t, LISO, { sb: .94, sc: .94 }).face(b[0], b[3], r[0], r[0], grande ? [206, 208, 206] : t, LISO, { sb: .94, sc: .94 });
+      if (Math.abs(cx - QUADRO.x - QUADRO.w / 2) < QUADRO.w / 2 && Math.abs(cz - QUADRO.z - QUADRO.h / 2) < QUADRO.h / 2) somb.push([[f(-h2, -w2), f(h2, -w2), f(h2, w2), f(-h2, w2)], h + sobe * q, true]);
+    }); poe(o);
+  }
+  /* Carros estacionados, em filas na direção ang, nos parques dados (listas de pontos); cheio: que parte dos lugares está ocupada */
+  function carros(parques, ang, cheio = .2) {
+    const e = new Obra(), cores = [[214, 214, 212], [60, 62, 66], [150, 154, 158], [30, 44, 80], [160, 30, 28], [236, 236, 232], [96, 100, 104], [40, 74, 60]];
+    for (const p of parques) { const [x0, z0, x1, z1] = caixaDe(p), f = onde((x0 + x1) / 2, (z0 + z1) / 2, ang), R = Math.hypot(x1 - x0, z1 - z0) / 2; for (let w = -R; w < R; w += 8.4) for (let u = -R; u < R; u += 2.75) { if (rnd() > cheio) continue; const q = f(u, w, 0); if (!dentroDe(p, q[0], q[2])) continue; const y = alt(q[0], q[2]), c = cores[rnd() * cores.length | 0], k = onde(q[0], q[2], ang + Math.PI / 2); e.caixa(k, -2.1, 2.1, -.88, .88, y + .3, y + .95, c, LISO, { topo: c }); e.caixa(k, -1.3, .9, -.76, .76, y + .95, y + 1.5, COR.preto, LISO, { topo: c }); } } poe(e);
+  }
+  /* Camiões das equipas, em fila por trás das boxes: f é o referencial do edifício, h metade do comprimento e w onde começam */
+  function camioes(f, h, w, m = 16) { const o = new Obra(); for (let j = 0; j < m; j++) { const u = -h + 12 + j * 22 + rnd() * 3, v = w - rnd() * 6, c = [COR.branco, COR.azulejo, COR.branco, COR.vermelho, COR.creme, COR.escuro][j % 6], q = f(u, v, 0), b = alt(q[0], q[2]); o.caixa(f, u, u + 15, v, v - 2.6, b + .6, b + 4, c, LISO, { topo: COR.branco }); o.caixa(f, u + 15.4, u + 17.8, v, v - 2.5, b + .4, b + 3.4, c, LISO); } poe(o); }
+  /* Os toldos das equipas no muro das boxes, de s em s metros */
+  function toldos(de, m, s, cores) { const o = new Obra(); for (let j = 0; j < m; j++) { const i = S(de + j * s), g = onde(...((q) => [q[0], q[2]])(ponto(i, P.dir[i] + 1.5, 0)), rumo(i)), b = chao(i, P.dir[i]); o.caixa(g, -2.6, 2.6, -.5, 1, b + .9, b + 2, cores[j % cores.length], LISO, { topo: COR.escuro }); o.caixa(g, -2.8, 2.8, -.9, 1.4, b + 2.9, b + 3.05, COR.branco, LISO, { baixo: COR.cinza }); for (const u of [-2.6, 2.6]) o.caixa(g, u - .05, u + .05, .9, 1, b, b + 2.9, COR.escuro); } poe(o); }
   function agua() { const o = new Obra(); MAPA.agua.forEach(g => { const p = solta(g), f = new T.Shape(); let y = 1e9; p.forEach((q, i) => { f[i ? "lineTo" : "moveTo"](q[0], -q[1]); y = Math.min(y, alt(q[0], q[1])); }); const s = new T.ShapeGeometry(f), a = s.attributes.position.array, k = o.p.length / 3; y += .35; for (let i = 0; i < a.length; i += 3) { o.p.push(a[i], y, -a[i + 1]); o.n.push(0, 127, 0, 0); o.c.push(18, 34, 48, AGUA); o.u.push(a[i], a[i + 1]); } for (const q of s.index.array) o.i.push(q + k); s.dispose(); }); poe(o); }
   /* Postos dos comissários, com o painel de luzes virado para quem chega */
   function postos() {
@@ -201,9 +228,11 @@ function vegetacao(P, W, V, rnd) {
   });
   const D = V.mapa, grupo = new T.Group(), blocos = {};
   const planta = (X, Z, tam, tipo, tom) => { const k = (Math.floor((X + 900) / 330)) + "," + Math.floor((Z + 1200) / 330), b = blocos[k] || (blocos[k] = []); b.push(X, W.altura(X, Z) - tam * .06, Z, tam, tipo + Math.min(.98, tom)); };
+  /* Quando o mapa as traz, as árvores perto da pista são as verdadeiras: no sítio delas e com a altura delas. */
+  const longe = D.perto || 80; if (D.arvores) { let x = 0, z = 0; for (let i = 0; i < D.arvores.length; i += 3) { x += D.arvores[i]; z += D.arvores[i + 1]; const h = D.arvores[i + 2]; if (h < 4) planta(x + rnd() - .5, z + rnd() - .5, h * 1.1, 4 + (rnd() * 4 | 0), rnd() * .7); else planta(x + rnd() - .5, z + rnd() - .5, h * (.95 + rnd() * .2), V.copas[rnd() * V.copas.length | 0], rnd() * .55); } }
   for (let j = 0; j < D.vnz; j++) for (let i = 0; i < D.vnx; i++) {
-    const t = W.verde[j * D.vnx + i]; if (!t) continue; const m = t === 1 ? 3 : t === 2 ? 2 : rnd() < .16 ? 1 : 0;
-    for (let k = 0; k < m; k++) { const X = D.vx0 + (i + rnd()) * D.vcel, Z = D.vz0 + (j + rnd()) * D.vcel; if (W.dentro(X, Z) || W.perto(X, Z) < 80) continue; const arv = t === 1 ? rnd() < .72 : rnd() < .12; if (arv) planta(X, Z, 5.5 + rnd() * 4.5, rnd() * 4 | 0, rnd() * .6); else planta(X, Z, 1.8 + rnd() * 2.6, 4 + (rnd() * 4 | 0), .25 + rnd() * .75); }
+    const t = W.verde[j * D.vnx + i]; if (!t) continue; const m = t === 1 ? D.arvores ? 2 : 3 : t === 2 ? 2 : rnd() < .16 ? 1 : 0;
+    for (let k = 0; k < m; k++) { const X = D.vx0 + (i + rnd()) * D.vcel, Z = D.vz0 + (j + rnd()) * D.vcel; if (W.dentro(X, Z) || W.perto(X, Z) < longe) continue; const arv = t === 1 ? rnd() < .72 : rnd() < .12; if (arv) planta(X, Z, 5.5 + rnd() * 4.5, rnd() * 4 | 0, rnd() * .6); else planta(X, Z, 1.8 + rnd() * 2.6, 4 + (rnd() * 4 | 0), .25 + rnd() * .75); }
   }
   /* sebes por fora da vedação */
   for (const [a, b] of V.sebes) for (let s = a; s < b; s += 3.2) { const i = Math.round(s / P.ds) % P.n, d = -P.esq[i] - 6.5 - rnd() * 7; planta(P.x[i] - P.tz[i] * d, P.z[i] + P.tx[i] * d, 2.2 + rnd() * 2.4, 4 + (rnd() * 4 | 0), rnd() * .7); }

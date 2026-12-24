@@ -17,10 +17,10 @@ export function terreno(P, V) {
     const a = i >> 1, b = j >> 1, u = (i & 1) / 2, v = (j & 1) / 2, L = q => u ? cub(base(a - 1, q), base(a, q), base(a + 1, q), base(a + 2, q), u) : base(a, q);
     G[j * NX + i] = v ? cub(L(b - 1), L(b), L(b + 1), L(b + 2), v) : L(b);
   }
-  const perto = new Float32Array(NX * NZ).fill(1e9), quem = new Int32Array(NX * NZ).fill(-1);
+  const RP = D.perto ? Math.ceil(D.perto / CEL) + 1 : 7, perto = new Float32Array(NX * NZ).fill(1e9), quem = new Int32Array(NX * NZ).fill(-1);
   for (let k = 0; k < n; k += 2) {
     const ci = Math.round((P.x[k] - X0) / CEL), cj = Math.round((P.z[k] - Z0) / CEL);
-    for (let j = Math.max(0, cj - 7); j <= Math.min(NZ - 1, cj + 7); j++) for (let i = Math.max(0, ci - 7); i <= Math.min(NX - 1, ci + 7); i++) { const dx = X0 + i * CEL - P.x[k], dz = Z0 + j * CEL - P.z[k], e = dx * dx + dz * dz, q = j * NX + i; if (e < perto[q]) { perto[q] = e; quem[q] = k; } }
+    for (let j = Math.max(0, cj - RP); j <= Math.min(NZ - 1, cj + RP); j++) for (let i = Math.max(0, ci - RP); i <= Math.min(NX - 1, ci + RP); i++) { const dx = X0 + i * CEL - P.x[k], dz = Z0 + j * CEL - P.z[k], e = dx * dx + dz * dz, q = j * NX + i; if (e < perto[q]) { perto[q] = e; quem[q] = k; } }
   }
   const GM = new Float32Array(G.length);
   for (let q = 0; q < G.length; q++) if (quem[q] >= 0) { const e = Math.sqrt(perto[q]), k = quem[q]; G[q] = mistura(P.y[k], G[q], suave(P.meia[k] + 7, P.meia[k] + 46, e)); }
@@ -61,7 +61,7 @@ export function terreno(P, V) {
 
   /* Anéis: de 4 em 4 m nas retas e de 2 em 2 nas curvas apertadas. */
   const aneis = []; for (let i = 0; i < n;) { aneis.push(i); const m = Math.max(Math.abs(P.k[i]), Math.abs(P.k[(i + 2) % n])); i += i % 2 || m > .011 || i + 2 > n ? 1 : 2; } aneis.push(n);
-  const grupo = new T.Group(), mat = material(P, V.quadro), atr = (g, nome, a, k, nz) => g.setAttribute(nome, new T.BufferAttribute(a, k, nz));
+  const grupo = new T.Group(), mat = material(P, V), atr = (g, nome, a, k, nz) => g.setAttribute(nome, new T.BufferAttribute(a, k, nz));
   const CRUZ = [-1, -.72, -.4, -.12, .12, .4, .72, 1];
   const NV = CRUZ.length + 2 * (FORA.length + RESTO.length), lat = FORA.length + RESTO.length, m = aneis.length, pos = new Float32Array(m * NV * 3), est = new Float32Array(m * NV * 4), ext = new Float32Array(m * NV * 2);
   for (let a = 0; a < m; a++) {
@@ -93,10 +93,10 @@ export function terreno(P, V) {
   const verde = new Uint8Array(D.vnx * D.vnz); { let q = 0; D.verde.replace(/([tmen])(\d*)/g, (_, c, k) => { for (let r = +k || 1; r--;) verde[q++] = "ntme".indexOf(c); }); }
   const verdeEm = (x, z) => { const i = Math.floor((x - D.vx0) / D.vcel), j = Math.floor((z - D.vz0) / D.vcel); return i < 0 || j < 0 || i >= D.vnx || j >= D.vnz ? 3 : verde[j * D.vnx + i]; };
   const recinto = solta(D.recinto), dentro = (x, z) => { let r = false; for (let i = 0, j = recinto.length - 1; i < recinto.length; j = i++) { const a = recinto[i], b = recinto[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
-  const TOM = [[150, 128, 88], [58, 72, 34], [84, 92, 46], [118, 120, 62]]; /* nada, árvores, mato, erva */
-  function tom(x, z, o, q, longe) {
-    let r = 0, g = 0, b = 0, k = 0; const p = longe ? 0 : 7;
-    for (const [a, c] of [[0, 0], [p, p], [-p, p], [p, -p], [-p, -p]]) { const t = longe ? [104, 112, 54] : dentro(x + a, z + c) ? relva : TOM[verdeEm(x + a, z + c)]; r += t[0]; g += t[1]; b += t[2]; k++; if (!p) break; }
+  const TOM = V.tons || [[150, 128, 88], [58, 72, 34], [84, 92, 46], [118, 120, 62]], serra = V.serra || (() => [104, 112, 54]); /* nada, árvores, mato, erva; e a cor dos montes ao longe, pela altura */
+  function tom(x, z, o, q, alto) { /* alto: a altura, se é um monte ao longe */
+    let r = 0, g = 0, b = 0, k = 0; const longe = alto !== undefined, p = longe ? 0 : 7;
+    for (const [a, c] of [[0, 0], [p, p], [-p, p], [p, -p], [-p, -p]]) { const t = longe ? serra(alto, x, z) : dentro(x + a, z + c) ? relva : TOM[verdeEm(x + a, z + c)]; r += t[0]; g += t[1]; b += t[2]; k++; if (!p) break; }
     o[q] = r / k; o[q + 1] = g / k; o[q + 2] = b / k; o[q + 3] = 255;
   }
   const BL = 38; /* blocos de 38 × 38 quadrados, para só se desenhar o que se vê */
@@ -112,13 +112,13 @@ export function terreno(P, V) {
   }
   { /* longe: anéis até aos 24 km, só montes; o primeiro mete-se por baixo da grelha */
     const na = D.na, A = D.aneis.length, L = bytes(D.longe), p = new Float32Array(A * (na + 1) * 3), c = new Uint8Array(A * (na + 1) * 4), id = [], g = new T.BufferGeometry();
-    for (let a = 0; a < A; a++) for (let j = 0; j <= na; j++) { const v = a * (na + 1) + j, an = j / na * 2 * Math.PI, f = L[a * na + j % na] / 255; p[v * 3] = D.cx + D.aneis[a] * Math.cos(an); p[v * 3 + 1] = f * f * 900 - (a === 0 ? 16 : a === 1 ? 7 : a === 2 ? 3 : 0); p[v * 3 + 2] = D.cz + D.aneis[a] * Math.sin(an); tom(p[v * 3], p[v * 3 + 2], c, v * 4, true); }
+    for (let a = 0; a < A; a++) for (let j = 0; j <= na; j++) { const v = a * (na + 1) + j, an = j / na * 2 * Math.PI, f = L[a * na + j % na] / 255; p[v * 3] = D.cx + D.aneis[a] * Math.cos(an); p[v * 3 + 1] = f * f * 900 - (a === 0 ? 16 : a === 1 ? 7 : a === 2 ? 3 : 0); p[v * 3 + 2] = D.cz + D.aneis[a] * Math.sin(an); tom(p[v * 3], p[v * 3 + 2], c, v * 4, f * f * 900); }
     for (let a = 0; a < A - 1; a++) for (let j = 0; j < na; j++) { const v = a * (na + 1) + j, w = v + na + 1; id.push(v, v + 1, w + 1, v, w + 1, w); }
     atr(g, "position", p, 3); atr(g, "aCor", c, 4, true); atr(g, "aPista", fora(p.length / 3), 4); atr(g, "aMais", new Float32Array(p.length / 3 * 2), 2); g.setIndex(id); g.computeVertexNormals(); const o = new T.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 3; grupo.add(o);
   }
   function fora(k) { const o = new Float32Array(k * 4); for (let i = 0; i < k; i++) o[i * 4] = 999; return o; }
   mat.uniforms.uMapa.value = mapaDoChao(D, V.quadro);
-  const longeDe = (x, z) => { const i = Math.round((x - X0) / CEL), j = Math.round((z - Z0) / CEL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 1e9 : Math.sqrt(perto[j * NX + i]); }; /* metros até ao eixo da pista (até uns 80) */
+  const longeDe = (x, z) => { const i = Math.round((x - X0) / CEL), j = Math.round((z - Z0) / CEL); return i < 0 || j < 0 || i >= NX || j >= NZ ? 1e9 : Math.sqrt(perto[j * NX + i]); }; /* metros até ao eixo da pista (até uns 80, ou até onde o mapa traz as árvores uma a uma) */
   return { grupo, mat, altura, berma, pistaY, chao, aneis, verde, dentro, chega, perto: longeDe };
 }
 
@@ -136,14 +136,14 @@ function mapaDoChao(MAPA, QUADRO) {
   const t = new T.CanvasTexture(c); t.flipY = false; t.wrapS = t.wrapT = T.ClampToEdgeWrapping || 1001; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t; /* o desenho já está na placa gráfica: solta-se a memória */
 }
 
-function material(P, QUADRO) {
-  return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: P.L }, uGrelha: { value: new T.Vector2(P.grelha, P.polo) } }),
+function material(P, V) {
+  const QUADRO = V.quadro; return new T.ShaderMaterial({
+    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: P.L }, uGrelha: { value: new T.Vector2(P.grelha, P.polo) }, uTinta: { value: V.pintadas === false ? 0 : 1 } }),
     vertexShader: /* glsl */`
       attribute vec4 aPista, aCor; attribute vec2 aMais; varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       void main() { vP = position; vN = normal; vC = aCor.rgb; vS = aPista; vM = aMais; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: LUZ + SOMBRA + /* glsl */`
-      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform vec2 uGrelha; uniform float uLonga, uVel;
+      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform vec2 uGrelha; uniform float uLonga, uVel, uTinta; /* uTinta: se as escapatórias de asfalto são pintadas */
       varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
       float faixa(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) - clamp((x - b) / w + .5, 0., 1.); } /* 1 entre a e b, com a beira do tamanho de um píxel */
       void main() {
@@ -160,7 +160,7 @@ function material(P, QUADRO) {
           if (ad < 900.) brita *= .95 + .1 * sin(e * 9. + n2.g * 5.) * (1. - smoothstep(20., 60., longe)); /* a gravilha é penteada ao longo da pista */
           cor = mix(terra, relva, re); cor = mix(cor, pav, as); cor = mix(cor, brita, br);
           if (ad < 900.) {
-            float asf = as * (1. - br), kb = vM.y; /* tinta verde atrás dos corretores e blocos verdes e brancos nas escapatórias de asfalto */
+            float asf = as * (1. - br) * uTinta, kb = vM.y; /* tinta verde atrás dos corretores e blocos verdes e brancos nas escapatórias de asfalto */
             float tinta = faixa(e, 1.3, 3.4, wd) * smoothstep(.45, .55, kb); vec3 vde = vec3(.016, .18, .075) * (.8 + .4 * grao);
             float bl = mod(s, 17.); tinta = max(tinta, asf * faixa(e, 1.6, 6.4, wd) * faixa(bl, 0., 11.5, ws)); cor = mix(cor, vde, tinta * .93);
             cor = mix(cor, vec3(.62), asf * faixa(e, 1.6, 6.4, wd) * faixa(bl, 12.4, 16.1, ws) * .9);

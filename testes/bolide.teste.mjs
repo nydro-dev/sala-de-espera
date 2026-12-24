@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { arranca, pagina } from "./ajuda.mjs";
 import "../js/data/circuito-barlavento.js";
+import "../js/data/circuito-linha.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
 import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
+/* A física corre em todos os circuitos e acaba no primeiro, que é o que os outros testes usam. */
+const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 
 /* Uma volta lançada do piloto automático, gravada como a app a grava. */
@@ -20,13 +23,14 @@ function volta(arte) {
 }
 
 test("os pilotos da casa fazem os tempos anunciados, sem sair da pista, e a repetição dá o mesmo ao milésimo", () => {
-  let antes = 1e9;
-  for (const p of B.usa("barlavento").pilotos) {
-    const v = volta(p.arte), r = B.repetir(JSON.parse(JSON.stringify(v))); /* como se viesse guardada ou pela rede */
-    assert.equal(v.ms, p.ms, p.nome); assert.equal(r.ms, p.ms); assert.ok(v.piso.every(q => q < 2), p.nome + " saiu da pista"); assert.ok(p.ms < antes); antes = p.ms;
-    assert.ok(r.parciais.length === 2 && r.parciais[0] < r.parciais[1] && r.parciais[1] < r.ms);
-  }
-  assert.ok(volta(1).ms < B.pista().pilotos.at(-1).ms, "o mais rápido da casa pode ser batido");
+  emTodos((P, id) => {
+    let antes = 1e9; for (const p of P.pilotos) {
+      const v = volta(p.arte), r = B.repetir(JSON.parse(JSON.stringify(v))), onde = p.nome + ", " + id; /* como se viesse guardada ou pela rede */
+      assert.equal(v.ms, p.ms, onde); assert.equal(r.ms, p.ms, onde); assert.ok(v.piso.every(q => q < 2), onde + ": saiu da pista"); assert.ok(p.ms < antes); antes = p.ms;
+      assert.ok(r.parciais.length === 2 && r.parciais[0] < r.parciais[1] && r.parciais[1] < r.ms);
+    }
+    assert.equal(P.pilotos.length, 4); assert.ok(volta(1).ms < P.pilotos.at(-1).ms, "o mais rápido da casa pode ser batido, " + id);
+  });
 });
 
 test("a física só usa contas que dão os mesmos bits em todos os motores", () => {
@@ -46,28 +50,28 @@ test("o carro entra logo na curva, também a travar, não foge e endireita-se ma
 });
 
 test("fora da pista nunca se trava, acelera ou vira melhor do que em cima dela", () => {
-  const P = B.pista(), vistos = new Set();
+  emTodos((P, id) => { const vistos = new Set();
   for (let i = 0; i < P.n; i += 7) for (const lado of [-1, 1]) for (let f = 2.5; f < 30; f += 4) {
     const d = lado * (P.meia[i] + f), piso = B.solo(P, i, d); if (d > P.dir[i] - 2 || d < 2 - P.esq[i] || piso < 2 || vistos.has(piso + ":" + (i / 400 | 0))) continue; vistos.add(piso + ":" + (i / 400 | 0));
     for (const v of [15, 30, 50, 70, 88]) for (const m of [[0, 0, 1], [0, 1, 0], [1, .5, 0], [0, 0, 0]]) {
       const anda = (d, piso) => { const c = B.novo(i * P.ds, d, v); c.piso = piso; Object.assign(c, { vol: m[0], ac: m[1], tr: m[2] }); B.passo(c, B.comando(...m)); return c; }, na = anda(0, 0), fora = anda(d, piso);
-      if (m[2]) assert.ok(fora.v >= na.v - 1e-9, `travar no chão ${piso} a ${v}`); else assert.ok(fora.v <= na.v + 1e-9, `andar no chão ${piso} a ${v}`); assert.ok(Math.abs(fora.r) <= Math.abs(na.r) + 1e-9, `virar no chão ${piso} a ${v}`);
+      if (m[2]) assert.ok(fora.v >= na.v - 1e-9, `travar no chão ${piso} a ${v}, ${id}`); else assert.ok(fora.v <= na.v + 1e-9, `andar no chão ${piso} a ${v}`); assert.ok(Math.abs(fora.r) <= Math.abs(na.r) + 1e-9, `virar no chão ${piso} a ${v}`);
     }
   }
-  assert.deepEqual([...new Set([...vistos].map(q => q[0]))].sort(), ["2", "3", "4"]);
+  assert.deepEqual([...new Set([...vistos].map(q => q[0]))].sort(), ["2", "3", "4"], id); });
 });
 
 test("um carro encostado ao muro ou perdido na gravilha consegue sempre voltar à pista", () => {
-  for (const passos of [60, 100, 140, 200]) {
+  emTodos((P, id) => { for (const passos of [60, 100, 140, 200]) {
     const c = B.lancado(); for (let k = 0; k < 900; k++) B.passo(c, B.piloto(c, .99)); for (let k = 0; k < passos; k++) B.passo(c, B.comando(0, 1, 0));
-    for (let k = 0; k < 900; k++) B.passo(c, B.piloto(c, .9)); assert.ok(c.v > 10 && c.piso < 2 && !c.contra, passos + " passos em frente");
-  }
+    for (let k = 0; k < 900; k++) B.passo(c, B.piloto(c, .9)); assert.ok(c.v > 10 && c.piso < 2 && !c.contra, passos + " passos em frente, " + id);
+  } });
 });
 
 test("o servidor calcula o tempo da volta e recusa o que não bate certo", () => {
   const v = volta(.9), b = { jogo: "bolide", modo: "barlavento", tempo: Math.round(v.ms / 1000), ms: v.ms, e: v.e, log: v.log }, erro = o => validar({ ...b, ...o }, "2026-12-23").erro;
   const r = validar(b, "2026-12-23"); assert.equal(r.pontos, 600000 - v.ms); assert.equal(r.tempo, Math.round(v.ms / 1000)); assert.match(r.tab, /^barlavento:\w{8,}$/); assert.equal(validar({ ...b, tempo: 1 }, "2026-12-23").tempo, r.tempo, "o tempo do aparelho não conta");
-  assert.equal(erro({ ms: v.ms - 1 }), "versão"); assert.equal(erro({ log: v.log.slice(0, -40) }), "volta"); assert.equal(erro({ log: v.log + "AA" }), "volta"); assert.equal(erro({ modo: "dia" }), "jogo");
+  assert.equal(erro({ ms: v.ms - 1 }), "versão"); assert.equal(erro({ log: v.log.slice(0, -40) }), "volta"); assert.equal(erro({ log: v.log + "AA" }), "volta"); assert.equal(erro({ modo: "dia" }), "jogo"); assert.match(erro({ modo: "linha" }), /^(volta|versão)$/, "a volta de um circuito não serve no outro");
   for (const log of [null, 7, "", "á", ["AA"], "__".repeat(9000), "AA".repeat(20000)]) assert.equal(erro({ log }), "volta");
   /* O estado de partida tem de ser um carro na meta: nem mais à frente, nem mais depressa do que ele anda, nem com lixo. */
   const com = (k, q) => v.e.map((w, j) => j === k ? q : w);
@@ -75,9 +79,9 @@ test("o servidor calcula o tempo da volta e recusa o que não bate certo", () =>
 });
 
 test("a caixa passa por todas as mudanças, uma de cada vez, e mantém o motor nas rotações altas", () => {
-  const cx = caixa(), c = B.lancado(), mud = new Set(); let trocas = 0, n = 0, altas = 0; cx.poe(c.v); assert.ok(cx.mud > 5, "a partida é lançada");
+  emTodos((P, id) => { const cx = caixa(), c = B.lancado(), mud = new Set(); let trocas = 0, n = 0, altas = 0; cx.poe(c.v); assert.ok(cx.mud > 5, "a partida é lançada");
   while (!c.ms) { B.passo(c, B.piloto(c, .93)); const antes = cx.mud, t = cx.anda(c, 1 / 60); assert.equal(cx.mud - antes, t); assert.ok(cx.rpm > 4000 && cx.rpm <= 12300, cx.mud + " a " + cx.rpm); assert.ok(cx.luzes >= 0 && cx.luzes <= 1 && cx.cheio > 0 && cx.cheio <= 1); if (t) trocas++; if (c.voltas) mud.add(cx.mud); if (c.ac > .9) { n++; if (cx.rpm > 9000) altas++; } }
-  assert.ok(trocas > 30 && trocas < 80, trocas + " trocas"); assert.ok(mud.size > 5 && Math.max(...mud) === 8, [...mud].join()); assert.ok(altas > n * .85, `a fundo, ${Math.round(100 * altas / n)}% do tempo acima das 9000`);
+  assert.ok(trocas > 30 && trocas < 80, trocas + " trocas, " + id); assert.ok(mud.size > 5 && Math.max(...mud) === 8, [...mud].join()); assert.ok(altas > n * .85, `a fundo, ${Math.round(100 * altas / n)}% do tempo acima das 9000, ${id}`); });
 });
 
 /* Põe o motor a trabalhar e devolve um segundo de som, já assente. */
@@ -113,6 +117,9 @@ const abre = async o => {
   await p.evaluate(() => { window.J = () => Sala.gameById("bolide").jogo()._; location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
   return { p, c, erros };
 }, guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:" + k)), k), avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); return { modo: J().modo, ms: J().M.melhor && J().M.melhor.ms, dist: J().C.dist }; }, [n, arte]);
+
+/* Escolhe outro circuito no menu e espera que fique montado. */
+const escolhe = async (p, id) => { await p.locator(`[data-pista="${id}"]`).click(); await p.locator(`.bo[data-modo="menu"] [data-pista="${id}"][aria-checked="true"]`).waitFor({ timeout: 90000 }); };
 
 /* Pinta uma imagem a sério e conta as cores diferentes que lá estão. */
 const cores = p => p.evaluate(() => {
@@ -179,18 +186,18 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
    Mede-se, em píxeis de ecrã e de uma imagem para a outra, quanto muda o andamento da câmara: a virar com a pista não treme, aos solavancos treme. */
 test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pista, no telemóvel e no computador, a câmara nunca dá saltos", async () => {
   const { p, erros } = await abre({}), pior = {};
-  for (const [width, height] of [[393, 852], [852, 393], [1366, 768]]) {
-    await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+  for (const [width, height, pista = "barlavento"] of [[393, 852], [852, 393], [1366, 768], [852, 393, "linha"]]) {
+    if (pista !== "barlavento") await escolhe(p, pista); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
     Object.assign(pior, await p.evaluate(() => {
-      const { s, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
+      const { s, P, parte, menu } = J(), B = SalaLogica.bolide, o = {}; s.r.render = () => {}; parte(); menu();
       for (const cam of ["longe", "halo", "cabina"]) for (const fora of [false, true]) {
         const c = B.lancado(), l = []; let antes = null, muda = null, k = 0; while (fora && c.dist < 540) B.passo(c, B.piloto(c, .92)); s.muda(cam); s.salta();
-        for (; k < (fora ? 900 : 5600) && c.dist < 4600; k++) { /* fora da pista, até ao muro, que é a única coisa que pode abanar a imagem */
+        for (; k < (fora ? 900 : 5600) && c.dist < P.L - 46; k++) { /* fora da pista, até ao muro, que é a única coisa que pode abanar a imagem */
           B.passo(c, fora ? B.comando(0, .5, 0) : B.piloto(c, .92)); if (c.bate) break; s.desenha(c, 1 / 60, null, null, false); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]];
           if (muda && k > 40) l.push([0, 1].map(q => Math.abs(d[q] - muda[q]) * 57.3 * innerHeight / s.cam.fov)); antes = agora; muda = d;
         }
         /* para os lados e para cima e para baixo: quase sempre (95%) e no pior momento */
-        o[innerWidth + " " + cam + (fora ? " fora" : "")] = [0, 1].flatMap(q => { const x = l.map(y => y[q]).sort((a, b) => a - b); return [x[Math.floor(x.length * .95)], x.at(-1)]; }).map(x => +x.toFixed(2));
+        o[P.nome + " " + innerWidth + " " + cam + (fora ? " fora" : "")] = [0, 1].flatMap(q => { const x = l.map(y => y[q]).sort((a, b) => a - b); return [x[Math.floor(x.length * .95)], x.at(-1)]; }).map(x => +x.toFixed(2));
       } return o;
     }));
   }
@@ -200,13 +207,29 @@ test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pi
   assert.ok(depois < antes / 6 && falta < .004, [antes, depois, falta].join(" ")); assert.deepEqual(erros, []);
 });
 
-test("as asas abrem sozinhas nas duas zonas do circuito, fecham mal se trava, e a luz DRS acende com elas", async () => {
-  const { p, erros } = await abre({}), l = await p.evaluate(() => {
+test("as asas abrem sozinhas nas duas zonas de cada circuito, fecham mal se trava, e a luz DRS acende com elas", async () => {
+  const { p, erros } = await abre({}), asas = () => p.evaluate(() => {
     const { s, P } = J(), B = SalaLogica.bolide, c = B.lancado(), o = []; s.r.render = () => {}; let antes = false; while (!c.ms) { B.passo(c, B.piloto(c, .93)); s.desenha(c, 1 / 60, null, null, false); if (s.asa !== antes) { antes = s.asa; o.push([antes, Math.round(c.dist + c.voltas * P.L), c.tr > .1]); } } return o; });
-  /* à chegada, na reta da meta, até travar para a primeira curva; depois da quarta, até travar para a quinta; e outra vez a chegar à meta */
-  const L = 4646, perto = (a, b) => Math.abs(a - b) < 45; assert.deepEqual(l.map(x => x[0]), [true, false, true, false, true], JSON.stringify(l)); assert.ok(perto(l[1][1], L + 590) && perto(l[2][1], L + 1372) && perto(l[3][1], L + 1615) && perto(l[4][1], L + 4584), JSON.stringify(l)); assert.ok(l[1][2] && l[3][2], "fecham por se ter travado");
+  /* à chegada, na reta da meta, até travar para a primeira curva; numa reta de dentro, até à travagem seguinte; e outra vez a chegar à meta */
+  for (const [id, L, ...onde] of [["linha", 4183, 453, 1735, 2057, 3860], ["barlavento", 4646, 590, 1372, 1615, 4584]]) {
+    await escolhe(p, id); const l = await asas(); assert.deepEqual(l.map(x => x[0]), [true, false, true, false, true], id + JSON.stringify(l)); onde.forEach((q, k) => assert.ok(Math.abs(l[k + 1][1] - L - q) < 45, id + ", " + q + ": " + JSON.stringify(l))); assert.ok(l[1][2] && l[3][2], "fecham por se ter travado, " + id);
+  }
   await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, .93); await p.locator(".bo.drs").waitFor(); assert.equal(await p.locator(".bo-vel strong").textContent(), "DRS"); assert.ok(await p.evaluate(() => { const r = document.querySelector(".bo-vel strong").getBoundingClientRect(); return r.left > 0 && r.right < innerWidth; }));
   await avanca(p, 330, .93); await p.waitForFunction(() => !document.querySelector(".bo.drs")); assert.deepEqual(erros, []);
+});
+
+/* O que já se tinha antes de haver dois circuitos é do primeiro e lá fica. */
+test("dois circuitos: cada um tem a sua volta, a sua medalha e o seu ranking, e o jogo reabre naquele em que se esteve", async () => {
+  const { p, c, erros } = await abre({ guardado: { bolide: { pedais: 2, vezes: 5, medalha: "Prata", melhor: { ms: 84321, parciais: [27000, 55000] }, opc: { luz: "dia" } }, rank: { "bolide:barlavento": [{ name: "Tu", score: 600000 - 84321, time: 84, date: 1 }] } } }), marcada = () => p.locator('[data-pista][aria-checked="true"]').textContent(), eu = () => p.locator(".bo-linha.eu span").textContent();
+  assert.deepEqual([await marcada(), await eu(), await p.locator('[data-pista="barlavento"] i').getAttribute("aria-label"), await p.locator('[data-pista="linha"] i').count()], ["Barlavento", "1:24.321", "Medalha: prata", 0]);
+  await escolhe(p, "linha"); assert.equal(await eu(), "sem tempo"); assert.match(await p.locator(".bo-dados").textContent(), /^4,183 km, 13 curvas e \d+ m de desnível$/); assert.deepEqual(await p.locator(".bo-linha span").allTextContents(), ["1:11.899", "1:14.014", "1:20.654", "1:29.447", "sem tempo"]);
+  await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 6200, .84); assert.ok(await cores(p) > 20, "a imagem tem céu, pista e carro"); const M = await guardado(p, "bolide"), v = await guardado(p, "bolide:volta:linha"), { melhor, medalha } = M.pistas.linha;
+  assert.ok(melhor.ms > 80654 && melhor.ms < 89447, JSON.stringify(M)); assert.equal(medalha, "Bronze"); assert.deepEqual([M.melhor.ms, M.medalha, M.pista], [84321, "Prata", "linha"], "o primeiro circuito fica como estava"); assert.equal(await guardado(p, "bolide:volta"), null);
+  B.usa("linha"); assert.equal(B.repetir(v).ms, melhor.ms, "a volta guardada repete-se fora do browser"); B.usa("barlavento"); const r = B.repetir(v); assert.ok(!r || r.ms !== melhor.ms, "e só naquele circuito");
+  const rank = await guardado(p, "rank"); assert.deepEqual([rank["bolide:linha"][0].score, rank["bolide:barlavento"].length], [600000 - melhor.ms, 1]); assert.equal((await guardado(p, "stats")).bolide.linha.played, 1);
+  await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); const tile = await p.locator('.mn-tile[data-g="bolide"]').textContent(); assert.match(tile, /Linha: 1:2\d\.\d{3}/); assert.match(tile, /Bronze/);
+  await p.evaluate(() => Sala.showRanking("bolide")); assert.match(await p.locator("#modal-body").textContent(), /Barlavento[\s\S]*Linha/); assert.match(await p.locator("#modal-body table").textContent(), /1:2\d\.\d{3}/); await p.evaluate(() => Sala.modal.close(true));
+  await p.evaluate(() => { location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 }); assert.match(await marcada(), /^Linha/); assert.equal(await eu(), await p.evaluate(ms => Sala.gameById("bolide").pts(600000 - ms), melhor.ms)); await escolhe(p, "barlavento"); assert.equal(await eu(), "1:24.321"); assert.deepEqual(erros, []); await c.close();
 });
 
 test("o som do carro liga-se com as regras de segurança da página, e nas opções escolhe-se o volume de ouvido", async () => {

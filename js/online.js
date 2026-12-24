@@ -17,7 +17,7 @@
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"],
     concelho: ["dia"],
-    bolide: ["barlavento"]
+    bolide: ["barlavento", "linha"]
   };
   /* No Bólide os pontos são o tempo da volta: o jogo diz como se escrevem (g.pts). */
   const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };

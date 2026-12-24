@@ -5,7 +5,7 @@
   const { el, store } = Sala, ID = "bolide", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da volta */
   /* Os circuitos, pela ordem do menu: cada um tem o seu ranking, o seu fantasma e as suas medalhas (dados em js/data/circuito-*.js, cenário em js/bolide/cenario-*.js).
      A melhor volta e a medalha do primeiro estão guardadas onde sempre estiveram; as dos outros, em pistas. */
-  const PISTAS = [{ id: "barlavento", label: "Barlavento" }];
+  const PISTAS = [{ id: "barlavento", label: "Barlavento" }, { id: "linha", label: "Linha" }];
   const daPista = (m, id) => { if (id === PISTAS[0].id) return m; const o = m.pistas && typeof m.pistas === "object" ? m.pistas : m.pistas = {}; return o[id] && typeof o[id] === "object" ? o[id] : o[id] = {}; };
   const pistaDe = m => PISTAS.some(p => p.id === m.pista) ? m.pista : PISTAS[0].id, guardado = () => Object.assign({}, store.get(ID, {})); /* pistaDe: a última em que se esteve */
   const tempo = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000); return m + ":" + ((ms - m * 60000) / 1000).toFixed(3).padStart(6, "0"); };
@@ -25,16 +25,17 @@
 
   Sala.registerGame({
     id: ID, name: "Bólide", ready: true, statsKind: "score", diffs: PISTAS, lastDiff: () => pistaDe(guardado()),
-    desc: "Uma volta ao circuito, contra o relógio.",
+    desc: "Dois circuitos e um relógio.",
     pts: p => tempo(LOTE - p), unitLabel: "Volta", emptyText: "Ainda não há voltas.<br>A primeira é tua.", /* pts: como se escrevem os pontos deste jogo */
     art: '<svg viewBox="0 0 36 36"><path d="M2 20h9v-4h5l5-3h4l3 4 6 1 2 5H2z" fill="var(--blue)"/><circle cx="10" cy="23" r="4" fill="var(--ink)"/><circle cx="28" cy="23" r="4" fill="var(--ink)"/></svg>',
     meta() { const g = guardado(), id = pistaDe(g), m = daPista(g, id); return [{ text: m.melhor && m.melhor.ms > 0 ? (PISTAS.length > 1 ? PISTAS.find(p => p.id === id).label : "Melhor volta") + ": " + tempo(m.melhor.ms) : "Uma volta, cerca de 1 min e meio" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
-    help: () => "<h4>Objetivo</h4><p>Dar a volta mais rápida ao Circuito do Barlavento. A primeira passagem pela meta é lançada; a partir daí o relógio não para, volta atrás de volta.</p>" +
+    help: () => "<h4>Objetivo</h4><p>Dar a volta mais rápida ao circuito. A primeira passagem pela meta é lançada; a partir daí o relógio não para, volta atrás de volta.</p>" +
+      "<h4>Os circuitos</h4><p>O <b>Barlavento</b> tem 4,65 km e passa a volta a subir e a descer. A <b>Linha</b> tem 4,18 km, uma reta de quase um quilómetro, um gancho apertado e uma última curva que nunca mais acaba. Cada circuito tem o seu ranking, os seus tempos a bater e o teu fantasma.</p>" +
       "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, o travão e o acelerador à direita. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel (aí, a metade esquerda do ecrã trava e a direita acelera), trocar os lados, deixar o carro acelerar e travar por ti, ou baixar o som do motor.</p><p>A máquina fotográfica do canto muda a vista: de longe, em cima do halo ou na cabina.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. R para recomeçar, C para mudar de vista e P para a pausa. Também aceita um comando de jogos.</p>" +
       "<h4>A linha na pista</h4><p>Verde é para acelerar; amarela e vermelha, para travar. A relva e a gravilha seguram o carro: sair da pista custa tempo, mas não anula a volta.</p>" +
-      "<h4>As asas</h4><p>Nas duas retas em que o circuito a sério o permite, as asas abrem sozinhas e acende-se a luz <b>DRS</b>. Fecham mal travas. É só para ver: não tens de carregar em nada, nem ganhas tempo com isso.</p>" +
+      "<h4>As asas</h4><p>Em duas retas de cada circuito, as asas abrem sozinhas e acende-se a luz <b>DRS</b>. Fecham mal travas. É só para ver: não tens de carregar em nada, nem ganhas tempo com isso.</p>" +
       "<h4>Quem perseguir</h4><p>Escolhe um piloto da casa e o carro fantasma dele parte contigo. O número ao alto diz quanto levas de avanço (verde) ou de atraso (vermelho). Bater o Jorge Russo vale bronze, o Carlos do Clero prata, o Luís Hamiltão ouro e o Valter Botas um azulejo.</p>" +
-      "<h4>De onde vem a pista</h4><p>O traçado é © dos <b>contribuidores do OpenStreetMap</b> (licença ODbL) e foi adaptado; o relevo vem do Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido ao abrigo do COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados) e a cobertura do solo do ESA WorldCover 2021 (CC BY 4.0). Nada disto tem a aprovação dessas entidades. Os avisos completos estão em <a href=\"licencas/circuito.txt\" target=\"_blank\" rel=\"noopener\">licencas/circuito.txt</a>.</p>",
+      "<h4>De onde vêm as pistas</h4><p>O traçado é © dos <b>contribuidores do OpenStreetMap</b> (licença ODbL) e foi adaptado; o relevo vem do Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido ao abrigo do COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados), a cobertura do solo do ESA WorldCover 2021 (CC BY 4.0) e as árvores da Linha dos mapas de copas da Meta e do World Resources Institute (CC BY 4.0). Nada disto tem a aprovação dessas entidades. Os avisos completos estão em <a href=\"licencas/circuito.txt\" target=\"_blank\" rel=\"noopener\">licencas/circuito.txt</a>.</p>",
     mount, unmount, save() { if (jogo) jogo.pausa(); }, jogo: () => jogo
   });
 })();
