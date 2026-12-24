@@ -27,9 +27,12 @@ export function precisaConta() {
 /* ---------- Entrar ---------- */
 export async function entra(codigo, nome) { const b = bilhete(), r = await pede({ acao: "entrar", codigo, nome: alcunha() || nome, bilhete: b && b.codigo === codigo ? b.b : "" }); if (r.ok) guarda(r.data, alcunha() || nome); return r; }
 
+/* Um código escrito numa frase ("é o 7KQ 2M9X, anda"). */
+const solto = t => ([...t.matchAll(/(?:^|[^0-9a-z])([0-9a-z]{3}[\s-]?[0-9a-z]{4})(?![0-9a-z])/gi)].map(m => m[1].replace(/[\s-]/g, "").toUpperCase()).find(q => /\d/.test(q) && /[A-Z]/.test(q)) || "");
+
 /* Um convite: de quem é, quem já lá está e o que se vai correr. ja: o que fazer depois de entrar, com o jogo aberto; sem isso, vem de um link e abre-se o jogo. */
 export async function convite(t, ja) {
-  if (!OL.ATIVO) return void Sala.amigos.mostrar(); let texto = String(t || ""); try { texto = decodeURIComponent(texto); } catch (e) {} const c = Sala.corridas.codigoEm(texto) || texto.replace(/[\s-]/g, "").toUpperCase().slice(0, 40);
+  if (!OL.ATIVO) return void Sala.amigos.mostrar(); let texto = String(t || ""); try { texto = decodeURIComponent(texto); } catch (e) {} const c = Sala.corridas.codigoEm(texto) || solto(texto) || texto.replace(/[\s-]/g, "").toUpperCase().slice(0, 40);
   const r = c ? await OL.api("GET", "corrida?codigo=" + encodeURIComponent(c)) : { ok: false, status: 404, data: {} };
   if (!r.ok) return void modal.open({ title: "Corrida com amigos", body: "<p>" + esc(r.status === 404 ? "Não há nenhuma sala com este código. Ou já fechou, ou falta uma letra: pede o convite outra vez." : OL.erroDe(r, "Não foi possível chegar à sala. Tenta outra vez.")) + "</p>", actions: [{ label: "Fechar", primary: true }] });
   const d = r.data, fora = !ja && Sala.needPass(), quem = d.nomes.filter(n => n !== d.de), dentro = d.nomes.includes(d.de), box = el("form", { class: "am am-cartaz duel-in-box", novalidate: true, autocomplete: "off" }), nome = alcunha();

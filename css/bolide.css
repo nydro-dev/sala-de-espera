@@ -181,6 +181,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-pistas[hidden]{display:none}
 .bo-pistas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px 0 10px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.050rem;font-weight:600;white-space:nowrap}
 .bo-pistas button[aria-checked="true"]{background:var(--papel);color:#101B36;font-weight:700}
+.bo-pistas button:disabled{opacity:.5}
 .bo-pistas svg{display:block;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round}
 .bo-pistas i{width:12px;height:12px;border-radius:50%;background:var(--m);box-shadow:inset 0 0 0 1.500px rgba(8,15,36,.35)}
 .bo-pistas .valter{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}

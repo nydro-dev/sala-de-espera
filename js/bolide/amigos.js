@@ -17,17 +17,17 @@ const carro = c => { const { base, clara, viva } = EQUIPAS[c] || EQUIPAS.casa, f
 
 /* J: o que o jogo.js empresta. Devolve o que ele chama. */
 export function amigos(J) {
-  const { R: raiz, D, M, K, bt, poe, guarda } = J, visto = new Map(); let ws = null, sala = null, fim = false, tentou = 0, tLiga = 0, tPista = 0, ouvida = 0, perguntou = 0, horasEm = 0, vigia = agora(), quer = 0, ocupado = false, voltou = false, corrida = null, partida = null, tabela = null, feito = "", grelha = "", surda = false, motivo = "";
-  /* corrida, partida e tabela: o que o servidor disse da corrida para que se foi chamado, enquanto o circuito não está pronto; motivo: por que não se está ligado, se não é só falta de rede ("noutro" sítio, app "velha") */
+  const { R: raiz, D, M, K, bt, poe, guarda } = J, visto = new Map(); let ws = null, sala = null, fim = false, tentou = 0, tLiga = 0, tPista = 0, ouvida = 0, perguntou = 0, horasEm = 0, vigia = agora(), quer = 0, ocupado = false, voltou = false, corrida = null, partida = null, tabela = null, feito = "", grelha = "", surda = false, falou = false, motivo = "";
+  /* corrida, partida e tabela: o que o servidor disse da corrida para que se foi chamado, enquanto o circuito não está pronto; falou: já chegou alguma coisa por esta ligação; motivo: por que não se está ligado, se não é só falta de rede ("noutro" sítio, app "velha") */
   const envia = d => { if (ws && ws.readyState === 1) ws.send(typeof d === "string" || d instanceof Uint8Array ? d : JSON.stringify(d)); }, eu = () => sala.eu, manda = () => !!sala && sala.dono === sala.eu, la = () => sala ? sala.gente.filter(g => g.l) : [], dono = () => (sala.gente.find(g => g.id === sala.dono) || {}).n || "quem abriu a sala";
   const ap = aparelho({ agora, envia, novas(t) { if (t === "toma") J.salta(); } }), minha = () => !!K.X && K.X.rede === ap && K.X === ap.R, aCorrer = () => !!ap.R && !ap.final && (minha() || !!K.F && K.F === ap.R); /* minha: o que está no ecrã é a corrida de agora */
 
   /* ---------- A ligação ----------
      Se cai, volta-se a tentar, cada vez com mais calma. Se o servidor já não conhece o bilhete, pede-se outro lugar na mesma sala; se a sala já não existe, acabou. */
   function liga() {
-    clearTimeout(tLiga); const b = CV.bilhete(); if (ws || fim || motivo || !b || document.hidden) return; let abriu = false; const w = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/api/corrida?codigo=" + b.codigo); w.binaryType = "arraybuffer"; ouvida = agora(); perguntou = 0;
+    clearTimeout(tLiga); const b = CV.bilhete(); if (ws || fim || motivo || !b || document.hidden) return; let abriu = false; const w = ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/api/corrida?codigo=" + b.codigo); w.binaryType = "arraybuffer"; ouvida = agora(); perguntou = 0; falou = false;
     w.onopen = () => { if (w !== ws) return; abriu = true; ouvida = agora(); envia({ t: "ola", b: b.b, v: VERSAO }); acertaHoras(); };
-    w.onmessage = e => { if (w !== ws) return; ouvida = agora(); perguntou = 0; if (typeof e.data === "string") texto(e.data); else ap.bytes(e.data); };
+    w.onmessage = e => { if (w !== ws) return; ouvida = agora(); perguntou = 0; falou = true; if (typeof e.data === "string") texto(e.data); else ap.bytes(e.data); };
     w.onclose = e => { if (w !== ws) return; ws = null; perdeu(e.code, abriu); };
   }
   function desliga() { clearTimeout(tLiga); const w = ws; ws = null; if (w) try { w.close(1000); } catch (e) {} }
@@ -81,7 +81,7 @@ export function amigos(J) {
   const bate = setInterval(() => {
     if (document.hidden) return; J.acorda(); const t = agora(), on = !!ws && ws.readyState === 1, ha = t - ouvida;
     if (aCorrer() && ap.t0) {
-      if (on && t - horasEm > 2000) { horasEm = t; ap.pergunta(); } const s = !on || ha > 2500; if (s !== surda) { surda = s; if (minha()) s ? K.avisa("Sem ligação", "A tentar outra vez", "mau", 1e9) : K.avisa("Ligação de volta", "", "bom", 1.8); } if (on && ha > SURDA) morta();
+      if (on && t - horasEm > 2000) { horasEm = t; ap.pergunta(); } const s = !on || !falou || ha > 2500; if (s !== surda) { surda = s; if (minha()) s ? K.avisa("Sem ligação", "A tentar outra vez", "mau", 1e9) : K.avisa("Ligação de volta", "", "bom", 1.8); } if (on && ha > SURDA) morta();
     } else if (on && perguntou) { if (t - perguntou > RESPOSTA) morta(); } else if (on && ha > CALADA) { perguntou = t; envia("."); }
   }, 1000);
   function morta() { desliga(); perdeu(1006, true); }
@@ -102,8 +102,8 @@ export function amigos(J) {
   }
   /* O botão grande, na sala e no resultado (e o do comando de jogos): só quem manda parte. */
   function parte() { if (J.aqui() && !CV.bilhete()) return void abrir(); if (!pronta()) return; sound.tap(); envia({ t: "comeca" }); const b = D.acoes.querySelector(".primary"); if (b) { b.disabled = true; setTimeout(() => { b.disabled = false; }, 2500); } }
-  /* Quem ainda anda na pista (quem se ausentou não conta: vai o computador por ele), e se já se pode partir para outra. */
-  const faltam = () => ap.R && !ap.final ? ap.R.gente.filter(k => !k.fim && !k.auto && k !== ap.eu) : [], pronta = () => manda() && !!ws && (J.aqui() ? sala.fase === "sala" && la().length > 1 : sala.fase === "sala" ? Math.max(la().length, sala.opc.carros) > 1 : sala.fase === "corre" && minha() && !!ap.eu.fim && !faltam().length);
+  /* Quem ainda anda na pista (quem se ausentou não conta: vai o computador por ele), e se já se pode partir para outra: pelos carros do computador não se espera. */
+  const faltam = () => ap.R && !ap.final ? ap.R.gente.filter(k => !k.fim && !k.auto && k !== ap.eu) : [], acabaram = () => sala.fase === "sala" || sala.fase === "corre" && !!ap.R && !(ap.eu && !ap.eu.fim) && !faltam().length, pronta = () => manda() && !!ws && acabaram() && (J.aqui() ? la().length : Math.max(la().length, sala.opc.carros)) > 1;
 
   /* ---------- A sala no ecrã ---------- */
   const nivel = id => (NIVEIS.find(n => n.id === id) || NIVEIS[0]).nome.toLowerCase();
@@ -124,7 +124,7 @@ export function amigos(J) {
     if (!CV.bilhete()) return semSala(q); if (!sala || motivo) return aLigar(q);
     const l = sala.gente, so = la().length < 2, c = el("div", { class: "bo-convite" }, "<span>Código</span><b></b>"), i = el("button", { type: "button", class: "btn" + (so ? " chama" : ""), "data-k": "convite" }, ui.ICON.share + "<span>Convidar</span>"); poe(D.perg, so ? "A sala está aberta" : la().length + " pessoas na sala"); D.dados.textContent = resumo(sala.opc);
     c.children[1].textContent = sala.codigo.slice(0, 3) + " " + sala.codigo.slice(3); i.onclick = () => { sound.tap(); CV.partilha(sala.codigo); }; c.appendChild(i); const u = el("div", { class: "bo-gente" + (l.length > 6 ? " muita" : ""), role: "group", "aria-label": "Quem está na sala" }); for (const g of l) u.appendChild(pessoa(g)); q.append(c, u);
-    if (!ws && tentou > 1) diz("Sem ligação. A tentar outra vez…", "mau"); else if (sala.fase === "prepara") diz("A preparar a corrida…"); else if (sala.fase === "corre") diz(ap.eu && !ap.final ? faltam().length ? "Ainda a correr: " + rol(faltam().map(k => k.nome)) + "." : "A corrida está quase a acabar." : "Estão a correr. Entras na próxima.");
+    if (!ws && tentou > 1) diz("Sem ligação. A tentar outra vez…", "mau"); else if (sala.fase === "prepara") diz("A preparar a corrida…"); else if (!acabaram()) diz(ap.eu && faltam().length ? "Ainda a correr: " + rol(faltam().map(k => k.nome)) + "." : "Estão a correr. Entras na próxima.");
     else if (so) diz("Convida os teus amigos: basta-lhes o link. Se fores treinando no contra-relógio, avisamos-te quando chegarem."); else if (!manda()) diz("À espera que " + dono() + " comece."); else { bt("Começar", parte, "primary"); D.acoes.lastChild.disabled = !pronta(); }
     if (manda()) bt("Corrida", escolhas, "", XADREZ); bt("Opções", J.opcoes, "", J.ICO.opcoes); bt("Sair", sair, "", PORTA);
   }
