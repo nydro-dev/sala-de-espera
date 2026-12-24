@@ -41,7 +41,8 @@ test("os adversários não espreitam: com as outras mãos trocadas, jogam a mesm
 test("uma mão no ecrã: só deixa assistir, guarda a meio e conta no fim", async () => {
   /* Com o relógio verdadeiro: a data não interessa e joga-se com os tempos que a mesa tem na app. */
   const { p, c, erros } = await pagina(A.b, A.url, { parado: true, semRelogio: true, guardado: { "seenHelp:sueca": true } }), estado = () => p.evaluate(() => JSON.parse(localStorage.getItem("sde:sueca")));
-  const aVez = () => p.waitForFunction(() => /tua vez/.test(document.querySelector(".su-convite").textContent) || document.getElementById("modal").open, null, { timeout: 20000 });
+  /* A minha vez, com uma carta em que carregar: a última joga-se sozinha, e contá-la como tentativa acabava o ciclo antes de a mão acabar. */
+  const aVez = () => p.waitForFunction(() => /tua vez/.test(document.querySelector(".su-convite").textContent) && document.querySelector(".su-carta:not(:disabled)") || document.getElementById("modal").open, null, { timeout: 20000 });
   const joga = async () => { const d = await p.evaluate(() => { const l = [...document.querySelectorAll(".su-carta:not(:disabled)")]; if (l.length) l[0].click(); return l.length; }); return d; };
   await p.evaluate(() => { location.hash = "#/sueca"; }); await aVez();
   const s0 = await estado(), l = await p.evaluate(s => SalaLogica.sueca.legais(s.j.maos[0], s.j.vaza).length, s0);
