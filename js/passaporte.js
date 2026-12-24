@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const { el, esc, store, sound, motion, modal, daily, clamp } = Sala;
-  const D = window.SALA_CONCELHOS, N = D.lista.length;
+  const N = SalaLogica.concelho.N, DADOS = ["js/data/concelhos.js"];
   /* [nome, como se diz a seguir a "distrito" ou "ilha"] */
   const REGIAO = {
     1: ["Aveiro", "de Aveiro"], 2: ["Beja", "de Beja"], 3: ["Braga", "de Braga"], 4: ["Bragança", "de Bragança"], 5: ["Castelo Branco", "de Castelo Branco"], 6: ["Coimbra", "de Coimbra"],
@@ -13,13 +13,23 @@
     31: ["Madeira", "da Madeira"], 32: ["Porto Santo", "do Porto Santo"], 41: ["Santa Maria", "de Santa Maria"], 42: ["São Miguel", "de São Miguel"], 43: ["Terceira", "Terceira"], 44: ["Graciosa", "Graciosa"],
     45: ["São Jorge", "de São Jorge"], 46: ["Pico", "do Pico"], 47: ["Faial", "do Faial"], 48: ["Flores", "das Flores"], 49: ["Corvo", "do Corvo"]
   };
-  const LISTA = D.lista.map(l => ({ nome: l[0], d: l[1], lat: l[2] / 1000, lon: l[3] / 1000, km: l[4] / 100, w: l[5], h: l[6], viz: new Set(l[7]), forma: l[8], mapa: l[9] }));
-  LISTA.forEach((c, i) => c.viz.forEach(j => LISTA[j].viz.add(i)));
-  const repetidos = new Set(LISTA.map(c => c.nome).filter((n, i, l) => l.indexOf(n) !== i));
+  /* Os contornos são o ficheiro mais pesado da app: só se leem quando se abre o jogo (prepara). Até lá, contam-se os carimbos. */
+  const ESQ = 700, Y0 = 60;
+  let LISTA, repetidos, DE, LARG, ALT, SITIO;
+  function prepara() {
+    if (LISTA) return; const D = window.SALA_CONCELHOS, M = D.mapa;
+    LISTA = D.lista.map(l => ({ nome: l[0], d: l[1], lat: l[2] / 1000, lon: l[3] / 1000, km: l[4] / 100, w: l[5], h: l[6], viz: new Set(l[7]), forma: l[8], mapa: l[9] }));
+    LISTA.forEach((c, i) => c.viz.forEach(j => LISTA[j].viz.add(i)));
+    repetidos = new Set(LISTA.map(c => c.nome).filter((n, i, l) => l.indexOf(n) !== i));
+    DE = {}; LISTA.forEach((c, i) => (DE[c.d] || (DE[c.d] = [])).push(i));
+    /* Mapa: ilhas à esquerda, em caixas, à mesma escala do continente. */
+    LARG = ESQ + 90 + M.cont[0] + 30; ALT = Y0 + M.cont[1] + 40;
+    SITIO = { cont: [ESQ + 90, Y0], oci: [40, 260], cen: [40, 620], ori: [330, 1010], mad: [170, 1720] };
+    Object.assign(Sala.passaporte, { LISTA, DE });
+  }
   const nome = i => LISTA[i].nome + (repetidos.has(LISTA[i].nome) ? " (" + REGIAO[LISTA[i].d][0] + ")" : "");
   const onde = (d, minuscula) => { const t = (d < 30 ? "Distrito " : "Ilha ") + REGIAO[d][1] + (d > 40 ? ", Açores" : ""); return minuscula ? t[0].toLowerCase() + t.slice(1) : t; };
   const titulo = d => (d < 30 ? "Distrito " : "Ilha ") + REGIAO[d][1];
-  const DE = {}; LISTA.forEach((c, i) => (DE[c.d] || (DE[c.d] = [])).push(i));
   const ICONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10.500" r="3.500"/><path d="M8.500 17.500h7"/></svg>';
 
   /* ---------- Carimbos ---------- */
@@ -36,9 +46,7 @@
     return { novo, regiao: novo && DE[LISTA[i].d].every(j => g[j]) };
   }
 
-  /* ---------- Mapa: ilhas à esquerda, em caixas, à mesma escala do continente ---------- */
-  const M = D.mapa, ESQ = 700, Y0 = 60, LARG = ESQ + 90 + M.cont[0] + 30, ALT = Y0 + M.cont[1] + 40;
-  const SITIO = { cont: [ESQ + 90, Y0], oci: [40, 260], cen: [40, 620], ori: [330, 1010], mad: [170, 1720] };
+  /* ---------- Mapa ---------- */
   const zona = d => d < 30 ? "cont" : d < 40 ? "mad" : d > 47 ? "oci" : d < 43 ? "ori" : "cen";
   const CAIXAS = [["Açores", 10, 190, ESQ, 1300], ["Madeira", 10, 1640, ESQ, 330]];
 
@@ -104,5 +112,5 @@
     Sala.share({ title: "O meu Passaporte", text: "Já descobri " + n + (n === 1 ? " concelho" : " concelhos") + " de Portugal pelo contorno, de " + N + ". E tu?\n" + Sala.SITE }, blob);
   }
 
-  Sala.passaporte = { LISTA, REGIAO, DE, nome, onde, titulo, carimbos, tem, conta, carimba, abrir, ICONE };
+  Sala.passaporte = { DADOS, prepara, REGIAO, nome, onde, titulo, carimbos, tem, conta, carimba, abrir, ICONE };
 })();

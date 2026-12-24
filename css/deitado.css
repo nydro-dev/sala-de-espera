@@ -1,0 +1,64 @@
+/* Telemóvel deitado: o tabuleiro à esquerda, com a altura toda, e ao lado o título, os números e os botões.
+   O mesmo limite está em ui.deitado() (js/core.js). O Bólide e as mesas de cartas têm o ecrã inteiro para si. */
+@media (orientation:landscape) and (max-height:500px){
+  .game:not([data-g="bolide"],[data-g="sueca"],[data-g="bisca"]){--alto:calc(100svh - env(safe-area-inset-bottom,0px) - 24px);
+    display:grid;grid-template:"board topo" auto "board stats" auto "board controls" 1fr/minmax(0,1fr) minmax(210px,42%);gap:8px 20px;align-items:start;max-width:none;
+    padding-top:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+  .game:not([data-g="bolide"],[data-g="sueca"],[data-g="bisca"]) .game-body{display:contents}
+  .game .topbar{grid-area:topo}
+  .topbar h2{font-size:1.25rem}
+  .game .stats{display:flex;gap:6px 10px;padding:0 4px}
+  .stat small{font-size:.76rem}.stat b{font-size:1.1rem}.stat.hl b{font-size:1.45rem}
+  .board-area{gap:8px}
+  .controls{gap:8px}
+
+  .sd-painel{width:min(100%,var(--alto));padding:6px}
+  .controls .pad{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .controls .pad button{padding:6px 0 15px;font-size:1.45rem}.controls .pad button .left{bottom:3px;font-size:.66rem}
+  .tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tools .btn{min-height:50px;font-size:.78rem}
+
+  .t-board{max-width:min(100%,var(--alto))}
+
+  .w-grid{--lc:calc((var(--alto) - 46px) / 6);padding:8px;width:min(100%,calc(var(--wl,5) * var(--lc) + (var(--wl,5) - 1) * 6px + 16px))}
+  .w-grid .w-cell{font-size:calc(var(--lc) * .56)!important}
+  .game[data-g="palavras"]{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)!important}
+  .w-kb{gap:5px}.w-kbrow{gap:4px}.w-key{height:clamp(36px,11.4svh,46px);font-size:1rem}
+
+  .sl-board{max-width:calc(var(--alto) * 1.12);min-height:0;width:calc(100% - 22px);margin:12px 11px}
+  .sl-board::before{inset:-12px -11px;border:5px solid #5b2f17;border-radius:20px}
+
+  .rl-layout{flex-direction:row;align-items:flex-start;gap:14px}
+  .rl-left{position:static;flex:0 0 38%;width:auto;max-width:none;gap:6px}
+  .rl-wheel{width:100%}
+  .rl-board{flex:1;width:auto;padding:4px;border-width:5px}
+  .rl-cell{min-height:max(21px,calc((var(--alto) - 63px) / 14));font-size:.86rem}
+  .rl-cell.out{padding:0;font-size:.64rem;letter-spacing:0}
+
+  .table{gap:6px;padding:8px 10px;border-width:7px}
+  .bj-zone,.bj-cards,.table>.bj-shoe{--cw:clamp(44px,15svh,62px)}
+  .bj-zone{gap:4px;min-height:calc(var(--cw) * 1.4 + 24px)}
+
+  .nt-pastel{width:min(100%,calc((var(--alto) - 60px) * 1.25),340px)}
+  .game .stats.nt-stats{display:grid}
+
+  .cc-quadro{width:min(100%,max(210px,(100svh - 216px) * 1.5))}
+  .cc-escrever{gap:5px}.cc-campo{min-height:36px;font-size:1.05rem}.cc-sug{min-height:36px}.cc-sug button{min-height:36px}
+  .cc-l li{min-height:24px}.cc-l .cc-vazia{display:none}
+
+  /* Mesas de cartas (js/mesa.js, "baixa"). */
+  .su-mesa{min-height:300px}
+  .su-mesa .su-pessoa>svg{width:50px;height:50px}
+  .su-mesa .su-trunfo{gap:2px;font-size:.82rem}.su-mesa .su-trunfo svg{width:34px;height:38px}
+}
+/* Os mais pequenos, deitados: o nome do jogo dava com as cartas do parceiro. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:700px){:is(.game[data-g="sueca"],.game[data-g="bisca"]) .topbar h2{visibility:hidden}}
+@media (orientation:landscape) and (max-height:500px) and (max-width:700px){
+  .game:not([data-g="bolide"],[data-g="sueca"],[data-g="bisca"]){grid-template-columns:minmax(0,1fr) minmax(210px,44%);column-gap:14px}
+  .game:not([data-g="bolide"],[data-g="sueca"],[data-g="bisca"]) .topbar{gap:4px}
+  .topbar h2{font-size:1.08rem;padding-left:0}.topbar .icon-btn{width:40px;height:40px}
+  .game .stats{gap:4px 6px}.stat small{font-size:.68rem;letter-spacing:-.01em}.stat b{font-size:.95rem}.stat.hl b{font-size:1.1rem}
+  .controls .seg button,.controls .seg.wrap button{padding:4px 2px;font-size:.74rem}
+  .controls .btn{padding:0 8px;font-size:.86rem}.controls .tools .btn{padding:4px 2px;font-size:.74rem}
+  .chips{gap:6px;flex-wrap:nowrap}.chip-btn{width:46px;height:46px}.chip-btn span{width:32px;height:32px}
+}

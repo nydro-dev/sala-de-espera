@@ -96,7 +96,9 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar). `img/natal/`: a sala enfeitada e, em folhas transparentes, os Reis e o Menino (repetir também quando mudarem `js/natal3d.js` ou `js/presepio3d.js`).
 - `img/parede-dia.webp` e `img/parede-noite.webp`: a parede de azulejo por trás dos ecrãs, gerada por `scripts/pintar-parede.js`.
 - `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
+- `css/deitado.css`: o telemóvel deitado (tabuleiro à esquerda, o resto ao lado). O mesmo limite está em `ui.deitado()` (`js/core.js`).
 - `privacidade.html`: política de privacidade.
+- `404.html`, `robots.txt` e `cartao.jpg`: página de endereço errado, regras para motores de busca e a imagem que aparece ao partilhar o link (gerada por `scripts/fazer-cartao.js`).
 - `moderar.html`: página do dono para moderar alcunhas (fora de `CORE`: só serve com rede).
 - `fonts/`: os tipos de letra Jost (tudo) e Cartaz (algarismos), servidos pelo próprio site.
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
@@ -109,8 +111,10 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 
 Sem frameworks nem compilação: o alojamento serve os ficheiros tal como estão.
 
+Dados grandes que só um jogo usa não vão num `<script>` do `index.html`: o jogo declara-os em `dados: ["js/data/…"]` e a app carrega-os ao abri-lo (`Sala.traz`, em `js/core.js`).
+
 ## Atualizar
-Depois de alterar ficheiros, subir a versão em `sw.js` (`sala-v34` → `sala-v35`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
+Depois de alterar ficheiros, subir a versão em `sw.js` (por exemplo, `sala-v42` → `sala-v43`) para os aparelhos já instalados receberem a cópia nova. Se acrescentares ficheiros, junta-os também à lista `CORE` e a `scripts/publicar.sh`. Ao abrir, a app vem logo da cópia guardada no aparelho e a versão nova instala-se por trás. `CONTEUDO` fica vazio em `sw.js`: é o `scripts/publicar.sh` que lá escreve o resumo do que foi publicado. A publicação é automática a cada envio para `main`; à mão, `npm ci` e `scripts/publicar.sh`, com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente. As tabelas do servidor criam-se uma vez com `npx wrangler d1 execute sala-de-espera --remote --file server/online.sql` e o mesmo com `server/moderacao.sql`; para testar tudo localmente, `npx wrangler pages dev .publicar` (depois de copiar a app para `.publicar/`, como faz o script) com a base local criada pelos mesmos ficheiros `.sql` e `--local`. O GitHub Pages recebe a mesma versão a cada envio para `main` (é o que mantém o "Mudámo-nos" atualizado).
 
 Quem já tem a app instalada recebe a versão nova sozinho: ao abrir a app (ou de hora a hora), ela procura atualizações e mostra uma barra com o botão "Atualizar". Também dá para procurar à mão nas definições.
 

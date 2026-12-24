@@ -159,6 +159,7 @@
       onCloseCb = onClose || null;
       try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
       document.documentElement.classList.add("modal-lock");
+      if (b.scrollHeight > b.clientHeight + 1) b.tabIndex = 0; else b.removeAttribute("tabindex"); /* texto comprido: as setas do teclado têm de o conseguir rolar */
       const first = f.querySelector(".btn.primary") || b.querySelector("input,button") || dlg.querySelector("[data-close]");
       if (first && !("ontouchstart" in window)) first.focus();
     },
@@ -282,10 +283,22 @@
   /* ---------- Registo de jogos ---------- */
   const games = [];
   function registerGame(g) { games.push(g); }
+
+  /* Ficheiros grandes que só um jogo usa (listas de palavras, mapas): o jogo diz quais em "dados" e o js/app.js trá-los ao abrir,
+     uma vez cada. Devolve null se já cá estão todos. */
+  const trazidos = {};
+  const trazUm = f => trazidos[f] || (trazidos[f] = new Promise((ok, mal) => {
+    const s = el("script", { src: f });
+    s.onload = () => { trazidos[f].pronto = true; ok(); }; s.onerror = () => { s.remove(); delete trazidos[f]; mal(new Error("Não chegou: " + f)); };
+    document.head.appendChild(s);
+  }));
+  const traz = l => l.every(f => trazidos[f] && trazidos[f].pronto) ? null : Promise.all(l.map(trazUm));
   const gameById = id => games.find(g => g.id === id);
 
   /* ---------- Componentes do ecrã de jogo ---------- */
   const ui = {
+    /* Telemóvel deitado: o tabuleiro ocupa a altura toda, com o resto ao lado (css/deitado.css). */
+    deitado: () => matchMedia("(orientation:landscape) and (max-height:500px)").matches,
     /* Altura que um tabuleiro pode ter para os botões que vêm a seguir ficarem à vista. */
     sobra(e) { const v = $("v-game"), a = e.getBoundingClientRect(), b = $("g-controls").getBoundingClientRect(); return innerHeight - parseFloat(getComputedStyle(v).paddingBottom) - (a.top + scrollY) - Math.max(0, b.bottom - a.bottom); },
     stat(label, id, cls) { return '<div class="stat' + (cls ? " " + cls : "") + '"><small>' + esc(label) + '</small><b id="' + id + '">—</b></div>'; },
@@ -964,5 +977,5 @@
     modal.open({ title: "Definições", body: box, onClose: () => setSetting("name", inp.value.trim().slice(0, 16)), actions: [{ label: "Fechar", primary: true }] });
   }
 
-  window.Sala = { audio, duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, games, gameById, ui, finish, showRanking, showHelp, showIntro, showSettings };
+  window.Sala = { audio, duel, openDuel, startDuel, duelCode: code, duelInbox, duelPass, needPass, standalone, $, el, esc, fmtTime, fmtNum, shuffle, clamp, rng, SITE, store, settings, setSetting, motion, sound, vibrate, toast, modal, fx, ranking, daily, stats, share, shareImage, copyText, registerGame, traz, games, gameById, ui, finish, showRanking, showHelp, showIntro, showSettings };
 })();

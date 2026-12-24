@@ -1,8 +1,11 @@
-// Guarda a app para funcionar offline. Sobe a versão a cada publicação (sala-v41 → sala-v42).
-const VERSION = "sala-v41";
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v42 → sala-v43).
+// O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
+// ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
+const VERSION = "sala-v42", CONTEUDO = "";
+const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
-  "css/base.css", "css/sala.css", "css/concelho.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
+  "css/base.css", "css/sala.css", "css/concelho.css", "css/deitado.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/mesa.js",
   "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/mesa.js", "js/mesas.js", "js/app.js", "js/natal.js", "js/painel.js", "js/sala.js", "js/data/concelhos.js", "js/passaporte.js", "js/games/concelho.js", "js/games/sudoku.js", "js/games/minas.js",
   "js/games/dobra.js", "js/games/palavras.js", "js/data/validas.js", "js/data/solucoes.js",
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
@@ -25,13 +28,13 @@ const limpa = r => r.blob().then(b => {
   if (regras) h["Content-Security-Policy"] = regras;
   return new Response(b, { headers: h });
 });
-const guardado = req => caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }));
+const guardado = req => caches.open(GUARDA).then(c => c.match(req, { ignoreSearch: true }));
 
 self.addEventListener("install", e => {
-  // "reload" evita apanhar cópias antigas da cache HTTP do browser. Ou entra tudo, ou não entra nada.
+  // "no-cache" confirma cada ficheiro com o servidor e só traz os que mudaram. Ou entra tudo, ou não entra nada.
   e.waitUntil(
-    Promise.all(CORE.map(u => fetch(new Request(u, { cache: "reload" })).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return limpa(r); })))
-      .then(rs => caches.open(VERSION).then(c => Promise.all(rs.map((r, i) => c.put(CORE[i], r)))))
+    Promise.all(CORE.map(u => fetch(new Request(u, { cache: "no-cache" })).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return limpa(r); })))
+      .then(rs => caches.open(GUARDA).then(c => Promise.all(rs.map((r, i) => c.put(CORE[i], r)))))
       .then(() => self.skipWaiting())
   );
 });
@@ -39,7 +42,7 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== GUARDA).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -56,27 +59,23 @@ self.addEventListener("fetch", e => {
   // O servidor (/api) nunca passa pela cache.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Página: rede primeiro (para receber atualizações). Sem rede, ou com a rede parada há 4 segundos, abre a cópia guardada.
+  // A página da app abre da cópia guardada, sem esperar pela rede. As novidades chegam pelo sw.js, que o browser confirma a
+  // cada abertura: instala-se a versão nova inteira e aparece a barra "Atualizar". Página, estilos e código são sempre da mesma versão.
   if (req.mode === "navigate") {
-    const copia = () => guardado(req).then(r => r || guardado(url.pathname + ".html")).then(r => r || guardado("./"));
-    const rede = fetch(req).then(res => {
-      // Só a página da app: privacidade.html e moderar.html não podem ficar no lugar dela.
-      if (res.ok && /\/(index\.html)?$/.test(url.pathname)) { const nova = res.clone(); caches.open(VERSION).then(c => c.put("./", nova)); }
-      return res;
-    });
-    const espera = new Promise(ok => setTimeout(ok, 4000)).then(copia).then(r => r || rede);
-    e.respondWith(Promise.race([rede, espera]).catch(copia)); espera.catch(() => {});
+    const app = /\/(index\.html)?$/.test(url.pathname);
+    if (app) { e.respondWith(guardado("./").then(r => r || fetch(req))); return; }
+    // As outras (privacidade, moderar): rede primeiro; sem rede, ou com ela parada há 4 segundos, a cópia guardada, se houver.
+    const copia = () => guardado(req).then(r => r || guardado(url.pathname + ".html"));
+    const rede = fetch(req), espera = new Promise(ok => setTimeout(ok, 4000)).then(copia).then(r => r || rede);
+    e.respondWith(Promise.race([rede, espera]).catch(() => copia().then(r => r || guardado("./")))); espera.catch(() => {});
     return;
   }
 
-  // Ficheiros da app: responde com a cópia guardada e atualiza-a em segundo plano.
+  // Ficheiros da app: a cópia guardada, sem voltar a perguntar. O que não vem em CORE (as fotografias do Natal) guarda-se da primeira vez.
   if (url.origin === location.origin) {
-    e.respondWith(
-      caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }).then(hit => {
-        const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit);
-        return hit || net;
-      }))
-    );
-    return;
+    e.respondWith(guardado(req).then(hit => hit || fetch(req).then(res => {
+      if (res.ok && res.status === 200 && !url.pathname.endsWith("/sw.js")) { const nova = res.clone(); e.waitUntil(caches.open(GUARDA).then(c => c.put(req, nova))); }
+      return res;
+    })));
   }
 });

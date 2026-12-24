@@ -171,9 +171,9 @@
   function unmount() { save(); timers.forEach(clearTimeout); timers = []; if (offChange) offChange(); els = null; }
 
   function cardHtml(c, hidden, cls, delay) {
-    if (hidden) return '<div class="pcard back ' + cls + '" style="--d:' + delay + 'ms" aria-label="Carta tapada"></div>';
+    if (hidden) return '<div class="pcard back ' + cls + '" style="--d:' + delay + 'ms" role="img" aria-label="Carta tapada"></div>';
     const s = suit(c), red = s === 1 || s === 2;
-    return '<div class="pcard ' + (red ? "red " : "") + cls + '" style="--d:' + delay + 'ms" aria-label="' + RANKS[rank(c)] + " de " + ["espadas", "copas", "ouros", "paus"][s] + '"><span class="r">' + RANKS[rank(c)] + '</span><span class="s">' + SUITS[s] + '</span><span class="big">' + SUITS[s] + "</span></div>";
+    return '<div class="pcard ' + (red ? "red " : "") + cls + '" style="--d:' + delay + 'ms" role="img" aria-label="' + RANKS[rank(c)] + " de " + ["espadas", "copas", "ouros", "paus"][s] + '"><span class="r">' + RANKS[rank(c)] + '</span><span class="s">' + SUITS[s] + '</span><span class="big">' + SUITS[s] + "</span></div>";
   }
   /* Cada carta nova parte do sapato, voltada para baixo, e vira-se ao chegar ao lugar. */
   function flyFromShoe() {
