@@ -399,6 +399,7 @@
     lastDiff, emptyText: "Ainda não há jogos ganhos.<br>O primeiro é teu.",
     daily: true, dailyLost: "Terminado",
     duel: true, duelTime: true,
+    fantasma: () => S ? { o: S, b: S.seed, t: S.time, v: S.score, un: "pts" } : null,
     /* Código curto: semente, pontos, tempo, cartas nas fundações e ganhou. */
     code: {
       pre: "SOL", bits: [16, 13, 14, 6, 1],

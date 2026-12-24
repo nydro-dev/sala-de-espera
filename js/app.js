@@ -192,7 +192,7 @@
     const id = mm[1], g = id && gameById(id);
     const mesa = /^m(\d+)$/.exec(mm[2] || "");
     const isDaily = mm[2] === "dia" && g && g.daily;
-    if (active) { active.unmount(); active = null; }
+    if (active) { active.unmount(); active = null; } Sala.fantasma.poe(null);
     const body = { stats: $("g-stats"), board: $("g-board"), controls: $("g-controls") };
     Object.values(body).forEach(n => n.innerHTML = "");
     /* Casino (Fase 8.2): o aviso aparece a cada entrada; o menu fica por baixo até se carregar em Entrar. */
@@ -213,7 +213,7 @@
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       if (duelData) Sala.duel.meio.troca(g.id, duelData.bid);
       const abreJogo = () => {
-        active = g; g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 });
+        active = g; Sala.fantasma.poe(duelData); g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 }); Sala.fantasma.tick(g);
         if (!store.get("seenHelp:" + g.id, false) && !mesa) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
       };
       const falta = g.dados && Sala.traz(g.dados); if (falta) espera(falta, body.board, g, abreJogo); else abreJogo();
@@ -245,7 +245,7 @@
   });
 
   /* ---------- Relógio comum: só conta com o jogo à vista e sem janelas abertas ---------- */
-  setInterval(() => { if (active && active.tick && !document.hidden && !modal.isOpen) active.tick(); }, 1000);
+  setInterval(() => { if (active && active.tick && !document.hidden && !modal.isOpen) { active.tick(); Sala.fantasma.tick(active); } }, 1000);
   /* Ao sair da app (trocar de separador, bloquear o telemóvel), guarda logo o jogo. */
   document.addEventListener("visibilitychange", () => { if (document.hidden && active && active.save) active.save(); });
   addEventListener("pagehide", () => { if (active && active.save) active.save(); });

@@ -754,3 +754,18 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .am-pe{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .am-pe .btn{flex:1;font-size:.9rem;padding:0 10px}
 .ol-quem{margin:0 0 10px}
+/* Fantasma de um duelo (js/fantasma.js): como vai o outro, ao mesmo segundo de jogo. */
+.duel-tag>b{font-weight:inherit}
+.fan{flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px}
+.fan-l{grid-column:1;display:grid;grid-template-columns:minmax(0,5.5em) 1fr auto;align-items:center;gap:8px;font-size:.82rem;line-height:1.35;text-align:left}
+.fan-l b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fan-l i{height:7px;border-radius:4px;background:color-mix(in srgb,currentColor 14%,transparent);overflow:hidden}
+.fan-l u{display:block;height:100%;border-radius:4px;background:var(--blue);transform:scaleX(0);transform-origin:0 50%;transition:transform .5s}
+.fan-l.ele u{background:var(--muted)}
+.fan-l small{font-weight:500;font-size:inherit;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fan-b{grid-column:2;grid-row:1/span 2;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:-4px -8px -4px 0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.82rem;font-weight:500;cursor:pointer}
+.fan.fora{display:flex;justify-content:center;margin:-6px 0 -10px}
+.fan.fora .fan-l{display:none}
+/* No telemóvel, a faixa já diz com quem é o duelo: assim o teclado e os botões ficam onde estavam. */
+@media (max-width:600px),(max-height:500px){.com-fan{gap:3px 8px;padding-block:8px}.com-fan>b,.com-fan>svg{display:none}}
+@media (prefers-reduced-motion:reduce){.fan-l u{transition:none}}

@@ -426,6 +426,7 @@
     lastDiff: () => (S || load() && S) ? S.diff : "medium",
     daily: true,
     duel: true, duelTime: true,
+    fantasma: () => S && !S.pending ? { o: S, b: S.seed || packBoard(S.puzzle), t: S.time, v: S.vals.filter((v, i) => v && !S.puzzle[i]).length, total: S.puzzle.filter(v => !v).length, un: "casas" } : null,
     /* Código curto: dificuldade, semente, ganhou, pontos (ou casas certas, se desistiu) e tempo. */
     code: {
       pre: "SUD", bits: [3, 16, 1, 13, 14],

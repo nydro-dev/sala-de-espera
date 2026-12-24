@@ -79,6 +79,7 @@ export async function onRequestPost({ request, env }) {
     await DB.batch([
       tira(DB, c.id, id, "'amigo'"), poe(DB, id, c.id, "bloqueado"),
       DB.prepare("UPDATE amigos SET v = 0, d = 0, e = 0 WHERE de = ?1 AND para = ?2").bind(id, c.id),
+      DB.prepare("DELETE FROM fantasmas WHERE duelo IN (SELECT id FROM duelos WHERE (de = ?1 AND para = ?2) OR (de = ?2 AND para = ?1))").bind(c.id, id),
       DB.prepare("DELETE FROM duelos WHERE (de = ?1 AND para = ?2) OR (de = ?2 AND para = ?1)").bind(c.id, id),
       DB.prepare("DELETE FROM convites WHERE conta = ?1").bind(c.id)
     ]);

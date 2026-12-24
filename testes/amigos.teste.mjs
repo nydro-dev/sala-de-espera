@@ -5,6 +5,8 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import "../js/logic/base.js";
+import "../js/logic/fantasma.js";
 import { arranca, pagina } from "./ajuda.mjs";
 const PORTA = 8797, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "sala-amigos-")), estado = path.join(dir, "estado"), site = path.join(dir, "site");
 const W = path.resolve("node_modules/wrangler/bin/wrangler.js"), env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
@@ -92,6 +94,29 @@ test("ranking: só amigos", async () => {
   assert.equal((await a.ve()).amigos[0].hoje.palavras.ganhou, true);
 });
 
+test("fantasmas: só o recebe quem falta jogar, e desaparecem com o duelo", async () => {
+  const a = await conta("Ana F"), b = await conta("Bento F"), c = await conta("Carla F"), [idb, ida] = await junta(a, b), f = "1:3.a;5.1k;", vem = (x, id) => pede("POST", "duelos", { acao: "fantasma", id }, x.sessao);
+  const base = { acao: "criar", para: [idb], jogo: "sudoku", modo: "easy", tab: "0001" }, cria = async o => (await a.du({ ...base, ...o })).criados[0], doBento = async id => (await b.ve()).duelos.find(d => d.id === id).f;
+  let id = await cria({ res: res(400), f }); assert.equal(await doBento(id), true); assert.equal((await a.ve()).duelos[0].f, false, "o meu próprio não conta");
+  assert.deepEqual((await vem(b, id)).d, { fantasma: f }); for (const x of [a, c]) assert.equal((await vem(x, id)).s, 404); assert.equal((await pede("POST", "duelos", { acao: "fantasma", id })).s, 401);
+  await b.du({ acao: "jogar", id, res: res(500), f }); assert.equal((await vem(b, id)).s, 404); assert.equal((await vem(a, id)).s, 404, "duelo acabado, sem fantasma");
+  /* Um registo que não presta fica de fora, mas o resultado conta. */
+  for (const mau of ["<b>", "1:", "2:R5", "1:3.a", "1:3.a;" + "x".repeat(9000), 7, ["1:3.a;"], { a: 1 }]) { id = await cria({ res: res(400), f: mau }); assert.equal(await doBento(id), false, JSON.stringify(mau).slice(0, 20)); await a.du({ acao: "anular", id }); }
+  /* Quem é desafiado joga primeiro; repetir a entrega não troca o registo. */
+  id = await cria({ jogo: "cobra", modo: "normal" }); await b.du({ acao: "jogar", id, res: res(20), f: "2:R5+U3" }); await b.du({ acao: "jogar", id, res: res(20), f: "2:L1" }); assert.equal((await vem(a, id)).d.fantasma, "2:R5+U3");
+  await a.du({ acao: "anular", id }); assert.equal((await vem(a, id)).s, 404);
+  /* Sem resultado não há registo; e deixar de ser amigos ou apagar a conta leva-o. */
+  assert.equal(await doBento(await cria({ f })), false); id = await cria({ res: res(1), f }); await b.am({ acao: "remover", id: ida }); assert.equal((await vem(b, id)).s, 404);
+});
+
+test("fantasmas: o registo escreve-se, lê-se e não se deixa enganar", () => {
+  const F = globalThis.SalaLogica.fantasma, p = [[1, 2], [5, 9], [40, 3]]; assert.deepEqual(F.le(F.escreve(p)), p); assert.deepEqual([0, 1, 4, 5, 99].map(t => F.valorEm(p, t)), [0, 2, 2, 9, 3]);
+  const longo = F.escreve(Array.from({ length: 5000 }, (_, i) => [i, i * 40])); assert.ok(F.valido("dobra", longo)); assert.deepEqual(F.le(longo).at(-1), [4999, 199960]);
+  const o = { n: 20, corpo: [[10, 6], [10, 5], [10, 4]], mult: 2, ritmo: () => 100 }, e = F.eletrico("2:R2+U1*L1", o); e.anda(0); assert.deepEqual(e.corpo[0], [10, 7], "parte logo"); e.anda(1000);
+  assert.deepEqual([e.corpo[0], e.pontos, e.passageiros, e.corpo.length, e.fim], [[9, 7], 120, 1, 6, true]);
+  const t = Date.now(), m = F.eletrico("2:" + "Rzzz".repeat(1900), o); m.anda(1e9); assert.ok(m.fim && Date.now() - t < 1500, "um registo enorme não pára a app");
+});
+
 const transborda = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll("#modal-body")].map(b => b.scrollWidth - b.clientWidth)));
 const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true });
 const semAjuda = Object.fromEntries(["sudoku", "dobra", "palavras", "minas", "cobra", "soli"].map(g => ["seenHelp:" + g, true]));
@@ -153,6 +178,25 @@ test("na app: uma resposta atrasada não apaga o que chegou depois dela", async 
   const volta = p.waitForResponse(r => r.url().includes("/api/amigos?dia=")); solta(); await volta; await p.waitForTimeout(400);
   assert.equal(await p.getByRole("button", { name: "Desafiar Bento Tarde" }).count(), 1); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("sde:amigos")).amigos.length), 1);
   assert.ok(n > 1, "a resposta velha não serve: pergunta outra vez"); assert.deepEqual(erros, []); await c.close();
+});
+
+test("na app: o fantasma no Elétrico e na Dobra, do primeiro jogo ao segundo", async () => {
+  const a = await conta("Ana Vulto"), b = await conta("Bento Vulto"), [idb] = await junta(a, b), tab = "0abc";
+  const ids = []; for (const [jogo, modo] of [["cobra", "rapida"], ["dobra", "s3"]]) ids.push((await a.du({ acao: "criar", para: [idb], jogo, modo, tab })).criados[0]);
+  const abre = async (x, id) => { const o = await pagina(A.b, URL0, { guardado: { ...entra(x), ...semAjuda } }); await o.p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:amigos") || "{}").duelos?.length === 2); await o.p.evaluate(i => { location.hash = "#/amigos/" + i; }, id); await o.p.locator(".duel-tag").waitFor(); return o; };
+  /* O primeiro vai direito ao primeiro passageiro e depois contra a parede. */
+  const r = globalThis.SalaLogica.rng("cobra:" + tab + ":a:0"), i = r() * 400 | 0, [l, c] = [i / 20 | 0, i % 20]; assert.ok(c > 7 && l !== 10, "a semente do teste tem de dar um passageiro à frente: " + l + "," + c);
+  let { p, c: ctx, erros } = await abre(a, ids[0]); assert.equal(await p.locator(".fan").count(), 0, "quem joga primeiro não tem fantasma");
+  const casa = 85, espera = n => p.clock.runFor(Math.round(n * casa)); await p.keyboard.press("ArrowRight"); await espera(c - 6 - .5); await p.keyboard.press(l < 10 ? "ArrowUp" : "ArrowDown"); await espera(25); await p.clock.runFor(2500);
+  await p.getByText("Falta Bento Vulto jogar").waitFor(); const g = await p.evaluate(() => JSON.parse(localStorage.getItem("sde:cobra:duelo"))); assert.ok(g.score >= 30, "não apanhou o passageiro"); await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:amigos:fila") || "[]").length); assert.deepEqual(erros, []); await ctx.close();
+  /* O segundo vê-o andar, mesmo sem rede; no fim os pontos são os dele. */
+  ({ p, c: ctx, erros } = await abre(b, ids[0])); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("sde:fantasmas") || "{}")).length === 1); await ctx.setOffline(true);
+  await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowUp"); for (const k of ["Right", "Down", "Left", "Up", "Right", "Down", "Left", "Up", "Right", "Down", "Left", "Up"]) { await espera(4); await p.keyboard.press("Arrow" + k); }
+  await p.locator(".fan .ele small", { hasText: /pts|acabou/ }).waitFor(); assert.ok(await transborda(p) <= 0); await p.locator(".fan .ele small", { hasText: "acabou" }).waitFor(); await p.getByText("Ana Vulto acabou aqui, com " + g.score + " pts.").waitFor();
+  await p.locator(".fan-b").click(); assert.equal(await p.locator(".fan .ele").isVisible(), false); await p.locator(".fan-b", { hasText: "Mostrar" }).click(); assert.deepEqual(erros.filter(e => !/Failed to load|ERR_INTERNET/.test(e)), []); await ctx.close();
+  /* Dobra: a faixa diz os pontos do outro ao mesmo segundo. */
+  await b.du({ acao: "jogar", id: ids[1], res: { s: 500, t: 9, p: 64, w: true }, f: "1:2.8;3.28;4.dw;" }); ({ p, c: ctx, erros } = await abre(a, ids[1])); await p.waitForFunction(() => localStorage.getItem("sde:fantasmas")?.includes("1:"));
+  await p.keyboard.press("ArrowLeft"); await p.clock.runFor(400); await p.keyboard.press("ArrowUp"); await p.keyboard.press("ArrowRight"); await p.clock.runFor(5700); await p.locator(".fan .ele small", { hasText: "80 pts" }).waitFor(); await p.clock.runFor(5000); await p.locator(".fan .ele small", { hasText: "acabou aos 0:09" }).waitFor(); assert.deepEqual(erros, []); await ctx.close();
 });
 
 test("todos os jogos com duelo abrem a partir da lista", async () => {

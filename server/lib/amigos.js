@@ -3,6 +3,7 @@
    A amizade é por conta (id) e não por alcunha, para aguentar mudanças de alcunha; os jogos online com
    amigos que vierem a seguir (Sueca, Bisca) assentam em saoAmigos(). */
 import "../../js/logic/base.js";
+import "../../js/logic/fantasma.js";
 import { diasAtras, OCULTA } from "./comum.js";
 
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
@@ -29,6 +30,13 @@ export function lerResultado(r) {
   return n(r.s, 1e7) && n(r.t, 86400) && n(r.p, 1e6) ? { s: r.s, t: r.t, p: r.p, w: r.w ? 1 : 0 } : null;
 }
 
+/* O registo de um jogo (js/logic/fantasma.js), ou null. Um registo que não presta não estraga o resultado: fica de fora. */
+export const lerFantasma = (jogo, f) => globalThis.SalaLogica.fantasma.valido(jogo, f) ? f : null;
+/* Guarda-se só o de quem joga primeiro, enquanto o outro não joga. */
+export const poeFantasma = (env, id, conta, f) => env.DB.prepare("INSERT OR IGNORE INTO fantasmas (duelo, conta, dados) SELECT id, ?2, ?3 FROM duelos WHERE id = ?1 AND venceu IS NULL").bind(id, conta, f);
+/* O do outro, a quem ainda tem a sua parte por jogar. */
+export const fantasma = (env, id, conta) => env.DB.prepare("SELECT f.dados FROM fantasmas f JOIN duelos d ON d.id = f.duelo WHERE d.id = ?1 AND d.venceu IS NULL AND f.conta <> ?2 AND ((d.de = ?2 AND d.de_s IS NULL) OR (d.para = ?2 AND d.para_s IS NULL))").bind(id, conta).first("dados");
+
 export const saoAmigos = async (env, a, b) => !!await env.DB.prepare("SELECT 1 AS x FROM amigos WHERE de = ?1 AND para = ?2 AND estado = 'amigo'").bind(a, b).first();
 
 /* Tudo o que a janela "Amigos" mostra, num só pedido. */
@@ -41,7 +49,7 @@ export async function estado(env, c, dia) {
     DB.prepare("SELECT c.id, " + nome + gente("de") + "WHERE a.para = ?1 AND a.estado = 'pedido' ORDER BY a.quando DESC LIMIT 50").bind(c.id),
     /* Um pedido recusado continua a parecer "à espera" a quem o fez. */
     DB.prepare("SELECT c.id, " + nome + gente("para") + "WHERE a.de = ?1 AND a.estado IN ('pedido','recusado') ORDER BY a.quando DESC LIMIT 50").bind(c.id),
-    DB.prepare("SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NULL AND quando > ?2 ORDER BY id DESC LIMIT 100) UNION ALL SELECT * FROM (SELECT * FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NOT NULL ORDER BY acabou DESC, id DESC LIMIT 30)").bind(c.id, diasAtras(DIAS_POR_JOGAR)),
+    DB.prepare("SELECT * FROM (SELECT *, EXISTS (SELECT 1 FROM fantasmas f WHERE f.duelo = duelos.id AND f.conta <> ?1) AS f FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NULL AND quando > ?2 ORDER BY id DESC LIMIT 100) UNION ALL SELECT * FROM (SELECT *, 0 AS f FROM duelos WHERE (de = ?1 OR para = ?1) AND venceu IS NOT NULL ORDER BY acabou DESC, id DESC LIMIT 30)").bind(c.id, diasAtras(DIAS_POR_JOGAR)),
     DB.prepare("SELECT t.id, t.jogo, t.n, t.fase, t.codigo, g.estado, t.dono, " + nome + " FROM mesa_gente g JOIN mesas t ON t.id = g.mesa JOIN contas c ON c.id = t.dono LEFT JOIN moderacao m ON m.nome = c.nome WHERE g.conta = ?1 AND t.mexida > ?2 ORDER BY t.id DESC LIMIT 12").bind(c.id, Date.now() - 12 * 36e5)
   ]);
   const hoje = {};
@@ -62,24 +70,26 @@ function doMeuLado(r, id) {
   return {
     id: r.id, amigo: meu ? r.para : r.de, meu, jogo: r.jogo, modo: r.modo, tab: r.tab, quando: r.quando, acabou: r.acabou,
     eu: res(meu ? "de" : "para"), outro: res(meu ? "para" : "de"),
-    r: r.venceu == null ? null : meu ? r.venceu : -r.venceu || 0, visto: !!r[meu ? "visto_de" : "visto_para"]
+    r: r.venceu == null ? null : meu ? r.venceu : -r.venceu || 0, visto: !!r[meu ? "visto_de" : "visto_para"], f: !!r.f
   };
 }
 
 /* Guarda o resultado de uma das partes (só o primeiro conta) e, com os dois lados jogados, fecha o duelo e soma-o
    às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez). */
-export async function jogar(env, id, conta, res) {
+export async function jogar(env, id, conta, res, f) {
   const DB = env.DB;
   const d = await DB.prepare("SELECT de, para FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
   if (!d) return false;
   const l = d.de === conta ? "de" : "para";
-  await DB.prepare("UPDATE duelos SET " + l + "_s = ?1, " + l + "_t = ?2, " + l + "_p = ?3, " + l + "_w = ?4 WHERE id = ?5 AND " + l + "_s IS NULL").bind(res.s, res.t, res.p, res.w, id).run();
+  const u = await DB.prepare("UPDATE duelos SET " + l + "_s = ?1, " + l + "_t = ?2, " + l + "_p = ?3, " + l + "_w = ?4 WHERE id = ?5 AND " + l + "_s IS NULL").bind(res.s, res.t, res.p, res.w, id).run();
   const r = await DB.prepare("SELECT * FROM duelos WHERE id = ?1").bind(id).first();
-  if (!r || r.venceu != null || r.de_s == null || r.para_s == null) return !!r;
+  if (!r || r.venceu != null) return !!r;
+  if (r.de_s == null || r.para_s == null) { const g = u.meta.changes && lerFantasma(r.jogo, f); if (g) await poeFantasma(env, id, conta, g).run(); return true; }
   const v = globalThis.SalaLogica.compara({ s: r.de_s, t: r.de_t, p: r.de_p }, { s: r.para_s, t: r.para_t, p: r.para_p }, DUELOS[r.jogo].tempo);
   const soma = (a, b, x) => DB.prepare("UPDATE amigos SET v = v + ?3, d = d + ?4, e = e + ?5 WHERE de = ?1 AND para = ?2 AND EXISTS (SELECT 1 FROM duelos WHERE id = ?6 AND venceu IS NULL)").bind(a, b, x > 0 ? 1 : 0, x < 0 ? 1 : 0, x ? 0 : 1, id);
   /* Quem acaba em segundo vê logo o resultado; ao outro aparece como novidade. */
   await DB.batch([soma(r.de, r.para, v), soma(r.para, r.de, -v),
-    DB.prepare("UPDATE duelos SET venceu = ?1, acabou = ?2, visto_" + l + " = 1 WHERE id = ?3 AND venceu IS NULL").bind(v, new Date().toISOString().slice(0, 19).replace("T", " "), id)]);
+    DB.prepare("UPDATE duelos SET venceu = ?1, acabou = ?2, visto_" + l + " = 1 WHERE id = ?3 AND venceu IS NULL").bind(v, new Date().toISOString().slice(0, 19).replace("T", " "), id),
+    DB.prepare("DELETE FROM fantasmas WHERE duelo = ?1").bind(id)]);
   return true;
 }
