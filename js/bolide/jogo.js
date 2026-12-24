@@ -151,13 +151,13 @@ export async function abre(sitio, G) {
   const TECLAS = { ArrowLeft: "e", KeyA: "e", ArrowRight: "d", KeyD: "d", ArrowUp: "acel", KeyW: "acel", ArrowDown: "trava", KeyS: "trava", Space: "trava" };
   function tecla(e) {
     if (modal.isOpen || e.metaKey || e.ctrlKey || e.altKey) return; const on = e.type === "keydown", k = TECLAS[e.code]; if (k && !on) tc[k] = false; const pára = () => { e.preventDefault(); e.stopPropagation(); };
-    if (aCorrer()) { if (k) { R.dataset.via = "teclas"; tc[k] = on; pára(); } else if (on && !e.repeat) { const f = { Escape: pausa, KeyP: pausa, KeyR: parte, KeyC: trocaCamara, Backspace: () => { pedeRepor = true; } }[e.code]; if (f) { pára(); f(); } } }
-    else if (on && !e.repeat && modo === "pausa" && (e.code === "Escape" || e.code === "KeyP")) { pára(); continua(); }
+    if (aCorrer()) { if (k) { R.dataset.via = "teclas"; tc[k] = on; pára(); } else if (on && !e.repeat) { const f = { Escape: pausa, KeyP: pausa, KeyR: outraVez, KeyC: trocaCamara, Backspace: () => { pedeRepor = true; } }[e.code]; if (f) { pára(); f(); } } }
+    else if (on && !e.repeat && modo === "pausa") { const f = { Escape: continua, KeyP: continua, KeyR: parte }[e.code]; if (f) { pára(); f(); } }
   }
   function comandoDeJogo() {
     if (!comandoJogo || !navigator.getGamepads) return null; let g = null; for (const x of navigator.getGamepads()) if (x && x.connected && x.axes.length) { g = x; break; } if (!g) return null;
     const b = j => g.buttons[j] ? g.buttons[j].value || +g.buttons[j].pressed : 0, novoB = j => { const a = b(j) > .5, r = a && !gA[j]; gA[j] = a; return r; }, x = g.axes[0] || 0, d = b(15) - b(14), v = Math.abs(x) > .09 ? (x - Math.sign(x) * .09) / .91 : 0;
-    const parado = modo === "menu" || modo === "fim" && !emFesta(); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(2) && aCorrer()) parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
+    const parado = modo === "menu" || modo === "fim" && !emFesta(); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(2)) aCorrer() ? outraVez() : modo === "pausa" && parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
     return { v: d ? d : curva(v), tr: Math.max(b(6), b(4)), ac: Math.max(b(7), b(5), modo === "corre" ? b(0) : 0) };
   }
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
@@ -219,10 +219,12 @@ export async function abre(sitio, G) {
   function escondePlaca() { D.placa.className = "bo-placa"; tPlaca = 0; R.classList.remove("placa"); }
   function conta(t) { D.conta.innerHTML = ""; if (t) D.conta.appendChild(el("b", { class: t.length > 1 ? "vai" : "" }, t)); }
 
+  /* R, ou o X do comando: no contra-relógio recomeça logo; a meio de uma corrida faz só pausa e é preciso carregar outra vez, senão uma tecla sem querer deitava tudo fora. */
+  const outraVez = () => viva() && K.X.t > 10 ? pausa() : parte();
   function pausa() { if (!aCorrer()) return; antesDaPausa = modo; solta(); poeModo("pausa"); if (sm) sm.volume(false); painel(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); }
   function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); if (mudou) { tDica = 9; mudou = false; } dica(); poeModo("retoma"); enquadra(); tRet = 1.500; contou = 0; }
   function menu() { if (K) K.larga(); R.dataset.tipo = contra() ? "corrida" : "tempo"; poeModo("menu"); if (sm) sm.volume(false); conta(""); escondePlaca(); s.fantasma(0, null); s.muda("longe"); s.guia(0, 0, 0); comecaDemo(); painel(); enquadra(); }
-  function trocaCamara() { const l = OPCOES.camara; opc.camara = l[(l.indexOf(opc.camara) + 1) % l.length]; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); if (!aCorrer()) desenha(0, 1); } painel(); }
+  function trocaCamara() { if (modo === "fim") return; const l = OPCOES.camara; opc.camara = l[(l.indexOf(opc.camara) + 1) % l.length]; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); if (!aCorrer()) desenha(0, 1); } if (modo === "menu" || modo === "pausa") painel(); }
 
   /* Contra-relógio ou corrida contra o computador. O que é das corridas (adversários, classificação, luzes) só se carrega à primeira. */
   async function chama() { if (K) return; const m = await import("./corrida.js"); if (!s.rivais) await s.corrida(m.ADVERSARIOS); if (!fim && !K) K = m.corridas({ R, D, M, ICO, guarda, poe, copia, entre, tempo, bt, parte, menu, pista: () => pista, P: () => P, som: () => sm, cena: () => s, ponto(n, d) { if (fm) poePonto(n, fm, d); },
