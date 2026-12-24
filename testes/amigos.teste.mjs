@@ -143,6 +143,18 @@ test("na app: sem rede o resultado fica em fila, e o fim de um jogo escolhe a qu
   assert.deepEqual(erros.filter(e => !/Failed to load|ERR_INTERNET/.test(e)), []); await c.close();
 });
 
+test("na app: uma resposta atrasada não apaga o que chegou depois dela", async () => {
+  const a = await conta("Ana Tarde"), b = await conta("Bento Tarde"), cod = (await pede("POST", "convite", {}, b.sessao)).d.codigo;
+  const { p, c, erros } = await pagina(A.b, URL0, { guardado: { ...entra(a), ...semAjuda } }); await p.waitForFunction(() => localStorage.getItem("sde:amigos"));
+  /* O servidor responde ao primeiro pedido antes de os dois serem amigos, mas a resposta só chega quando já o são. */
+  let lida, solta, n = 0; const leu = new Promise(r => { lida = r; }), chega = new Promise(r => { solta = r; });
+  await p.route("**/api/amigos?dia=*", async r => { const primeiro = !n++, x = await r.fetch(); if (primeiro) { lida(); await chega; } await r.fulfill({ response: x }); });
+  await p.locator("#m-amigos").click(); await leu; await p.locator("#am-nome").fill(cod); await p.getByRole("button", { name: "Juntar", exact: true }).click(); await p.getByRole("button", { name: "Desafiar Bento Tarde" }).waitFor();
+  const volta = p.waitForResponse(r => r.url().includes("/api/amigos?dia=")); solta(); await volta; await p.waitForTimeout(400);
+  assert.equal(await p.getByRole("button", { name: "Desafiar Bento Tarde" }).count(), 1); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("sde:amigos")).amigos.length), 1);
+  assert.ok(n > 1, "a resposta velha não serve: pergunta outra vez"); assert.deepEqual(erros, []); await c.close();
+});
+
 test("todos os jogos com duelo abrem a partir da lista", async () => {
   const a = await conta("Ana Jogos"), b = await conta("Bento Jogos"), [idb] = await junta(a, b);
   const { p, c, erros } = await pagina(A.b, URL0, { guardado: { ...entra(a), ...semAjuda } });
