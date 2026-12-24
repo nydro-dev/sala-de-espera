@@ -25,7 +25,7 @@ const FAZ_FALTA = {
 };
 const fora = p => p.evaluate(sels => sels.map(s => { const e = document.querySelector(s); if (!e) return s + " não existe"; const r = e.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ? s + " " + [r.left, r.top, r.right, r.bottom].map(Math.round) : null; }).filter(Boolean), FAZ_FALTA[p.jogo]);
 
-/* Com o relógio verdadeiro (semRelogio): aqui a data não interessa, e o simulado já deixou páginas paradas na máquina do GitHub (sueca.teste.mjs). */
+/* Com o relógio verdadeiro (semRelogio): aqui a data não interessa. */
 for (const [largura, altura] of [[812, 375], [568, 320]]) test(`deitado, ${largura}×${altura}: o tabuleiro e os botões da jogada cabem no ecrã`, { timeout: 200000 }, async () => {
   const { c, p, erros } = await pagina(A.b, A.url, { largura, parado: true, semRelogio: true });
   await p.setViewportSize({ width: largura, height: altura });

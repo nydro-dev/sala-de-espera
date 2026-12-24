@@ -1,4 +1,5 @@
-/* Peças comuns dos testes no browser. Com CHROME=1 usa o Chrome instalado e a placa gráfica. */
+/* Peças comuns dos testes no browser. Com CHROME=1 usa o Chrome instalado e a placa gráfica.
+   Sem ela, só o 3D se faz por software. Não obrigar o browser inteiro a isso (--use-gl=angle --use-angle=swiftshader): passa a desenhar todas as páginas como se houvesse placa gráfica, com 25 vezes mais trabalho, e o Chrome 161 pára a página vários segundos à espera que isso acabe, um segundo depois de a abrir. */
 import { chromium } from "playwright";
 import { createRequire } from "node:module";
 const servir = createRequire(import.meta.url)("../scripts/servir.js");
@@ -6,7 +7,7 @@ const servir = createRequire(import.meta.url)("../scripts/servir.js");
 export const HOJE = "2026-12-22";
 export async function arranca() {
   const rede = await servir(), { url, fechar } = rede;
-  const b = await chromium.launch(process.env.CHROME ? { channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] } : { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const b = await chromium.launch(process.env.CHROME ? { channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] } : { args: ["--enable-unsafe-swiftshader"] });
   return { url, b, rede, fim: async () => { await b.close(); fechar(); } };
 }
 /* Quando uma espera não chega ao fim, o erro passa a dizer como estava a página: sem isto, uma falha que só acontece às vezes não se consegue explicar. */

@@ -61,5 +61,5 @@ for (const [n, largura] of [[4, 375], [2, 1280]]) test("uma mão no ecrã, a " +
   for (let k = 0; k < 60; k++) { await aVez(); if (await p.evaluate(() => document.getElementById("modal").open)) break; await joga(); await p.waitForTimeout(60); }
   const f = await estado(); assert.ok(f.fim && f.j.fim); assert.equal(await arrumada(), true); assert.deepEqual(f.placar, f.j.pontos); assert.equal(await p.locator(".do-abertas").count(), n - 1);
   assert.equal(await p.locator("#modal .big").textContent().then(t => parseInt(t.replace("+", ""))), Math.max(...f.j.pontos)); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await p.getByRole("button", { name: "Dar outra vez" }).click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:domino")).fim === false); assert.equal((await estado()).quemDa, f.j.fim.sai); assert.deepEqual(erros, []); await c.close();
+  await p.locator("#modal").getByRole("button", { name: /^(Dar outra vez|Nova partida)$/ }).click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem("sde:domino")).fim === false); assert.equal((await estado()).quemDa, Math.max(...f.placar) >= R.ATE ? -1 : f.j.fim.sai); assert.deepEqual(erros, []); await c.close();
 });

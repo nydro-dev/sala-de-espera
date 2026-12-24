@@ -126,6 +126,8 @@ test("servidor: convites, lugares, jogadas a sério e recusas", async () => {
 const transborda = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll("#modal-body")].map(b => b.scrollWidth - b.clientWidth)));
 const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true, "seenHelp:sueca": true, "seenHelp:bisca": true, "seenHelp:domino": true });
 const foto = async (p, n) => { if (process.env.FOTOS) await p.screenshot({ path: path.join(process.env.FOTOS, n + ".png") }); };
+/* O botão do resultado. Uma mão com as dez vazas (menos de 1% das vezes) ganha logo a partida, e aí o botão tem outro nome. */
+const outra = p => p.locator("#modal").getByRole("button", { name: /^(Dar outra vez|Nova partida)$/ }).click();
 /* Joga em todas as páginas até aparecer o resultado da mão em cada uma. */
 async function ateAoFim(ps, segundos = 100, meio) {
   const t0 = Date.now(); let k = 0;
@@ -149,7 +151,7 @@ test("na app: Sueca entre dois aparelhos, com link, personagens, conversa e outr
   await p.getByRole("button", { name: "Começar" }).click(); await q.locator(".su-carta").first().waitFor();
   await ateAoFim([p, q], 110, async () => { await foto(p, "jogo-375"); await foto(q, "jogo-1280"); await p.getByRole("button", { name: "Dizer qualquer coisa" }).click(); await foto(p, "frases-375"); await p.getByRole("button", { name: "Bem jogado!" }).click(); await q.locator(".su-fala", { hasText: "Bem jogado!" }).waitFor({ timeout: 6000 }); });
   await foto(p, "fim-375"); const pts = async x => (await x.locator("#modal .big").textContent()).split("a ").map(Number), [x, y] = [await pts(p), await pts(q)]; assert.equal(x[0] + x[1], 120); assert.ok(x[0] === y[0] || x[0] === y[1]);
-  await p.getByRole("button", { name: "Dar outra vez" }).click(); await p.getByText("À espera de Bento Sueca").waitFor(); await q.getByRole("button", { name: "Dar outra vez" }).click(); await p.locator(".su-carta").first().waitFor();
+  await outra(p); await p.getByText("À espera de Bento Sueca").waitFor(); await outra(q); await p.locator(".su-carta").first().waitFor();
   /* Sair a meio e voltar pela lista. */
   await q.evaluate(() => { location.hash = ""; }); await q.locator("#m-amigos").click(); await q.getByRole("button", { name: "Voltar à mesa de Sueca" }).click(); await q.locator(".su-carta").first().waitFor();
   await q.getByRole("button", { name: "Sair da mesa" }).click(); await q.locator("#modal-foot").getByRole("button", { name: "Sair", exact: true }).click(); await q.locator("#v-menu").waitFor(); await p.waitForFunction(() => ![...document.querySelectorAll(".su-pessoa")].some(e => /Bento/.test(e.textContent)));
@@ -176,7 +178,7 @@ for (const n of [4, 2]) test("na app: Dominó a " + n + ", entre dois aparelhos,
   await ateAoFim([p, q], 110, async () => { await foto(p, "domino-375-" + n); await foto(q, "domino-1280-" + n); });
   await foto(p, "domino-fim-" + n); const da = (await a.mesa(m.id)).d, db = (await b.mesa(m.id)).d; assert.ok(da.fim && db.fim); const v = Math.max(...da.placar);
   for (const x of [p, q]) { assert.equal(parseInt((await x.locator("#modal .big").textContent()).replace("+", "")), v); assert.equal(await x.locator(".do-abertas").count(), n - 1); assert.equal(await x.locator(".do-abertas i:empty").count(), 0); }
-  await p.getByRole("button", { name: "Dar outra vez" }).click(); await q.getByRole("button", { name: "Dar outra vez" }).click(); await p.waitForFunction(() => document.querySelectorAll('.do-pedra[data-p]').length >= 7);
+  await outra(p); await outra(q); await p.waitForFunction(() => document.querySelectorAll('.do-pedra[data-p]').length >= 7);
   /* Uma pedra que não se tem não entra. */
   await a.me({ acao: "jogar", id: m.id, mao: 2, k: (await a.mesa(m.id)).d.jogada.saidas.length, carta: "77D" }, (await a.mesa(m.id)).d.fim ? 409 : ver((await a.mesa(m.id)).d).vez === 0 ? 422 : 409);
   assert.deepEqual([...pa.erros, ...pb.erros], []); await pa.c.close(); await pb.c.close();
