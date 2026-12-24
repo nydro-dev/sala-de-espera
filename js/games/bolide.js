@@ -1,8 +1,8 @@
-/* Sala de Espera — Bólide: carros de fórmula em circuitos com as curvas e as subidas de alguns a sério, contra o relógio ou contra o computador.
+/* Sala de Espera — Bólide: carros de fórmula em circuitos com as curvas e as subidas de alguns a sério, contra o relógio, contra o computador ou com amigos.
    Isto é só o que o menu precisa de saber. O jogo (3D, física, som, mapa) está em js/bolide/ e só se carrega ao abrir. */
 (function () {
   "use strict";
-  const { el, store } = Sala, ID = "bolide", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da volta */
+  const { el, store, toast } = Sala, ID = "bolide", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da volta */
   /* Os circuitos, pela ordem do menu: cada um tem o seu ranking, o seu fantasma e as suas medalhas (dados em js/data/circuito-*.js, cenário em js/bolide/cenario-*.js).
      A melhor volta e a medalha do primeiro estão guardadas onde sempre estiveram; as dos outros, em pistas. */
   const PISTAS = [{ id: "barlavento", label: "Barlavento" }, { id: "linha", label: "Linha" }];
@@ -16,11 +16,17 @@
 
   /* O estilo também só entra com o jogo. */
   const estilo = () => new Promise(r => { let l = document.getElementById("css-bolide"); if (l) return r(); l = el("link", { id: "css-bolide", rel: "stylesheet", href: "css/bolide.css" }); l.onload = l.onerror = () => r(); document.head.appendChild(l); });
-  async function mount({ board }) {
+  /* As salas de corridas com amigos (js/bolide/convite.js), para quem não está no jogo: o convite por link (js/app.js) e o que se cola em Amigos (js/amigos.js).
+     codigoEm: o código que vem num link ou no meio de uma mensagem. */
+  Sala.corridas = {
+    codigoEm(t) { const s = String(t || ""), m = /corrida\/([0-9a-z]{7})(?![0-9a-z])/i.exec(s) || /b[oó]lide[\s-]*([0-9a-z]{3}[\s-]?[0-9a-z]{4})(?![0-9a-z])/i.exec(s); return m ? m[1].replace(/[\s-]/g, "").toUpperCase() : ""; },
+    convite: t => import("../bolide/convite.js").then(m => m.convite(t)).catch(e => { console.error(e); toast(navigator.onLine === false ? "Falta a internet para abrir o convite." : "Não foi possível abrir o convite. Tenta outra vez.", 4000); })
+  };
+  async function mount({ board }, { sala } = {}) { /* sala: vem de um convite, e abre-se logo na sala com os amigos */
     const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir o circuito…"); board.appendChild(espera);
     try {
       const [mod] = await Promise.all([import("../bolide/jogo.js"), estilo()]); if (eu !== vez) return;
-      const j = await mod.abre(board, { ID, PISTAS, LOTE, tempo, daPista, pistaDe, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
+      const j = await mod.abre(board, { ID, PISTAS, LOTE, tempo, daPista, pistaDe, sala, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
     } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Bólide pela primeira vez." : "Não foi possível abrir o Bólide. Volta ao menu e tenta outra vez."; }
   }
   /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */

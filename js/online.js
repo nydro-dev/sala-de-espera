@@ -210,7 +210,7 @@
   }
 
   /* Mostra o código de reserva (só aparece esta vez) */
-  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); };
+  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); dispatchEvent(new Event("sala:conta")); }; /* o evento é para quem estava à espera disto para continuar (js/bolide/amigos.js) */
   function showReserva(codigo, porque) {
     const c = conta();
     const box = el("div", { class: "duel-in-box ol-box" });

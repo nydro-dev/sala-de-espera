@@ -192,8 +192,6 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-modos{display:grid;grid-template-columns:minmax(0,1.240fr) minmax(0,1.120fr) minmax(0,.8fr);gap:3px;padding:4px;border-radius:18px;background:rgba(5,10,26,.72)}
 .bo-modos button{min-height:46px;padding:2px 4px;border:0;border-radius:14px;background:none;color:inherit;font-weight:600;font-size:.92rem;line-height:1.150;white-space:nowrap}
 .bo-modos button[aria-pressed="true"]{background:var(--papel);color:#101B36;font-weight:700}
-.bo-modos button[aria-disabled="true"]{color:#B9C6E2}
-.bo-modos small{display:block;font-size:.78rem;font-weight:500}
 .bo-pergunta{font-weight:600}
 .bo-tabela{display:grid;gap:2px;margin-top:-4px}
 .bo-linha{display:grid;grid-template-columns:18px minmax(0,1fr) auto 5.400rem;align-items:center;gap:11px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:inherit;font-size:1.080rem;text-align:left}
@@ -305,6 +303,37 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo[data-lado="alto"][data-tipo="corrida"][data-modo="menu"] .bo-painel{background:linear-gradient(rgba(8,15,36,.74),rgba(8,15,36,.34) 24%,rgba(8,15,36,.16) 32%,rgba(8,15,36,.90) 41%)}
 .bo[data-lado="alto"][data-tipo="corrida"][data-modo="fim"] .bo-painel{background:linear-gradient(rgba(8,15,36,.84),rgba(8,15,36,.62) 24%,rgba(8,15,36,.16) 33%,rgba(8,15,36,.92) 41%)}
 .bo[data-lado="alto"][data-tipo="corrida"] .bo-fita{display:none}
+/* ---------- Corridas com amigos ----------
+   A sala: o código e o convite, quem lá está (cada um com a sua pintura) e o que se vai correr. */
+.bo[data-lado][data-tipo="amigos"] :is(.bo-lado .bo-tabela,.bo-fita){display:none}
+.bo[data-tipo="amigos"] .bo-corrida{display:grid;gap:8px;margin-top:-4px}
+.bo[data-lado="alto"][data-tipo="amigos"] .bo-painel{background:linear-gradient(rgba(8,15,36,.74),rgba(8,15,36,.42) 20%,rgba(8,15,36,.06) 30%,rgba(8,15,36,0) calc(var(--topo,60%) - 96px),rgba(8,15,36,.90) calc(var(--topo,60%) - 6px))} /* --topo: onde começa o painel (jogo.js); até lá veem-se os carros */
+.bo-texto{font-size:1.050rem;font-weight:500;line-height:1.400}
+.bo-convite{display:flex;align-items:center;gap:9px;min-height:50px;padding:0 5px 0 14px;border-radius:16px;background:rgba(5,10,26,.72)}
+.bo-convite>span{font-weight:500}
+.bo-convite b{flex:1;font-size:1.400rem;font-weight:700;letter-spacing:.05em;white-space:nowrap}
+.bo-convite .btn{min-height:40px;padding:0 15px 0 12px;background:rgba(246,244,236,.16);color:inherit}
+.bo-convite .chama{background:var(--ocre);color:#101B36}
+.bo-gente{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.bo-pessoa{position:relative;display:grid;grid-template:auto auto/48px minmax(0,1fr);align-content:center;column-gap:8px;min-height:48px;padding:3px 7px 5px 8px;border:0;border-radius:14px;background:rgba(246,244,236,.14);color:inherit;text-align:left;line-height:1.200}
+.bo-mini{display:block;width:100%}
+.bo-pessoa .bo-mini{grid-row:1/3;align-self:center}
+.bo-pessoa b{overflow:hidden;font-size:1.050rem;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.bo-pessoa small{overflow:hidden;font-size:.84rem;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.bo-pessoa.eu{box-shadow:inset 0 0 0 2px var(--ocre)}
+.bo-pessoa.ausente .bo-mini{opacity:.4}
+.bo-manda{position:absolute;left:5px;top:4px;width:13px;height:13px;fill:var(--ocre);stroke:var(--ocre);stroke-width:2;stroke-linejoin:round} /* a bandeira de quem manda, ao canto do carro */
+.bo-espera{grid-column:1/-1;align-self:center;padding:6px 2px;font-size:1.020rem;font-weight:550;line-height:1.350}
+.bo-espera.mau{color:var(--mau)}
+.bo-pinturas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bo-pinturas button{display:grid;justify-items:center;gap:1px;padding:12px 6px 9px;border:0;border-radius:16px;background:var(--sunken);color:inherit;line-height:1.250}
+.bo-pinturas .bo-mini{width:88px;margin-bottom:5px}
+.bo-pinturas b{font-size:1rem;font-weight:650}
+.bo-pinturas small{font-size:.86rem;color:var(--muted)}
+.bo-pinturas [aria-checked="true"]{box-shadow:inset 0 0 0 2.500px var(--blue)}
+.bo-pinturas button:disabled .bo-mini{opacity:.45}
+.bo-pinturas button:disabled b{font-weight:500}
+
 /* a classificação, na pausa e no fim: aqui não se escolhe outra coisa, e o lugar é todo dela */
 .bo[data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) :is(.bo-modos,.bo-fita){display:none}
 .bo-classe{display:grid;gap:2px;margin:0;padding:0;list-style:none}
@@ -345,6 +374,11 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-corrida{flex:0 1 370px;display:flex;flex-direction:column;min-height:0}
 .bo[data-lado="largo"] .bo-classe{flex:0 1 auto;display:flex;flex-direction:column;gap:1px;height:100%;min-height:0}
 .bo[data-lado="largo"] .bo-classe li{flex:0 1 35px;min-height:0}
+/* a sala, deitado: com muita gente, as linhas encolhem até caber tudo */
+.bo[data-lado="largo"][data-tipo="amigos"] .bo-corrida{flex:0 1 auto;display:flex;flex-direction:column;gap:clamp(5px,1.600vh,9px);min-height:0;margin-top:0}
+.bo[data-lado="largo"] .bo-convite{flex:none}
+.bo[data-lado="largo"] .bo-gente{flex:0 1 auto;grid-auto-rows:minmax(0,1fr);min-height:0}
+.bo[data-lado="largo"] .bo-pessoa{min-height:0;padding-block:clamp(1px,.8vh,5px)}
 .bo[data-lado="largo"][data-tipo="corrida"] .bo-faixa{top:calc(var(--c) + 12px)}
 .bo[data-lado="largo"] .bo-faixa b{font-size:min(1.450rem,2.850vw)}
 .bo[data-lado="largo"] .bo-faixa span{font-size:min(.98rem,2.050vw)}
@@ -401,7 +435,6 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   /* só a primeira linha tem de deixar lugar aos botões do canto */
   .bo[data-lado="largo"] .bo-modos{grid-template-columns:auto auto auto;margin-right:102px}
   .bo[data-lado="largo"] .bo-modos button{min-height:40px;padding-inline:1px;font-size:min(.9rem,1.950vw)}
-  .bo[data-lado="largo"] .bo-modos small{font-size:min(.78rem,1.800vw)}
   /* o contorno fica por cima do nome, para os circuitos caberem ao lado uns dos outros */
   .bo[data-lado="largo"] .bo-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:2px 10px;padding:7px 13px 6px;font-size:1rem;line-height:1.200;text-align:left}
   .bo[data-lado="largo"] .bo-pistas span{grid-area:2/1/auto/-1}
@@ -423,9 +456,21 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="largo"] .bo-niveis b{font-size:min(1.020rem,2.600vw);line-height:1.150}
   .bo[data-lado="largo"] .bo-niveis small{font-size:min(.82rem,2.200vw);line-height:1.150}
   .bo[data-lado="largo"] .bo-escolha button{min-height:clamp(27px,8.800vh,36px)}
-  .bo[data-lado="largo"][data-tipo="corrida"] .bo-acoes{display:flex;gap:6px}
-  .bo[data-lado="largo"][data-tipo="corrida"] .bo-acoes .btn{flex:1 1 auto;padding:0 5px;font-size:min(.92rem,2.250vw)}
-  .bo[data-lado="largo"][data-tipo="corrida"] .bo-acoes .btn.primary{flex-grow:3;min-height:46px;font-size:min(1.050rem,2.400vw)}
+  .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes{display:flex;gap:6px}
+  .bo[data-lado="largo"]:is([data-tipo="amigos"],.rede) .bo-acoes{flex-wrap:wrap}
+  .bo[data-lado="largo"] .bo-acoes .bo-espera{flex:1 0 100%;padding:0 2px;font-size:.95rem;line-height:1.300}
+  .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn{flex:1 1 auto;padding:0 5px;font-size:min(.92rem,2.250vw)}
+  .bo[data-lado="largo"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-acoes .btn.primary{flex-grow:3;min-height:46px;font-size:min(1.050rem,2.400vw)}
+  .bo[data-lado="largo"] .bo-convite{min-height:42px}
+  .bo[data-lado="largo"] .bo-convite .btn{min-height:34px}
+  .bo[data-lado="largo"] .bo-texto{font-size:1rem}
+  /* mais de seis pessoas: uma linha para cada uma, só com o que há a dizer dela */
+  .bo[data-lado="largo"] .muita{gap:4px 6px}
+  .bo[data-lado="largo"] .muita .bo-pessoa{grid-template:1fr/36px minmax(0,1fr) auto;align-items:center;min-height:26px;border-radius:11px}
+  .bo[data-lado="largo"] .muita .bo-mini{grid-row:1}
+  .bo[data-lado="largo"] .muita b{font-size:1rem}
+  .bo[data-lado="largo"] .muita .novo small{display:none}
+  .bo[data-lado="largo"] .muita .bo-manda{top:0}
   .bo[data-lado="largo"][data-tipo="corrida"]:is([data-modo="pausa"],[data-modo="fim"]) .bo-acoes svg{display:none}
   .bo[data-lado="largo"] .bo-classe li{font-size:1rem}
   .bo[data-lado="largo"] .bo-classe i{height:14px}

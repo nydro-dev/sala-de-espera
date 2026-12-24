@@ -185,7 +185,7 @@ export function corridas(J) {
   }
 
   return {
-    get X() { return X; }, get V() { return V; }, get F() { return F; }, G, nova, grelha, hud, painel, depois, montra, fundo, interpola, avisa, ouve, classe, hora: (sobra, dt) => hora(X, sobra, dt), get luzes() { return acesas; },
+    get X() { return X; }, get V() { return V; }, get F() { return F; }, G, quadro, nova, grelha, hud, painel, depois, montra, fundo, interpola, avisa, ouve, classe, hora: (sobra, dt) => hora(X, sobra, dt), get luzes() { return acesas; },
     passo(m) { passa(X, X.eu.fim ? null : m); for (const q of X.avisos) trata(q); X.avisos.length = 0; },
     acabou() { if (X && X.rede && !X.eu.fim && !festa) chegada(); }, /* o servidor deu a corrida por acabada antes de se chegar à meta */
     guia: () => LC.guia(X), /* os pedais de quem escolheu não os ter: guarda distância a quem vai à frente */

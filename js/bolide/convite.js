@@ -10,8 +10,6 @@ export const bilhete = () => { const s = store.get(SALA, null); return s && s.co
 const guarda = (d, nome) => store.set(SALA, { codigo: d.codigo, b: d.bilhete, nome, em: Date.now() });
 export const esquece = () => store.del(SALA);
 
-/* O código que vem num link ou no meio de uma mensagem; numa caixa que só serve para isso, basta escrevê-lo. */
-export const codigoEm = t => { const s = String(t || ""), m = /corrida\/([0-9a-z]{7})(?![0-9a-z])/i.exec(s) || /b[oó]lide[\s-]*([0-9a-z]{3}[\s-]?[0-9a-z]{4})(?![0-9a-z])/i.exec(s); return m ? m[1].replace(/[\s-]/g, "").toUpperCase() : ""; };
 export const linkDe = c => Sala.SITE + "#/corrida/" + c;
 export function partilha(c) {
   const texto = "Anda correr comigo no Bólide, na Sala de Espera:\n" + linkDe(c) + "\nSe já tens a app instalada, abre lá o Bólide, toca em Amigos e escreve o código " + c + ".";
@@ -29,12 +27,12 @@ export function precisaConta() {
 /* ---------- Entrar ---------- */
 export async function entra(codigo, nome) { const b = bilhete(), r = await pede({ acao: "entrar", codigo, nome: alcunha() || nome, bilhete: b && b.codigo === codigo ? b.b : "" }); if (r.ok) guarda(r.data, alcunha() || nome); return r; }
 
-/* Um convite: de quem é, quem já lá está e o que se vai correr. ja: o que fazer depois de entrar (com o jogo aberto, ligar à sala; no menu, abrir o jogo). */
-export async function convite(t, ja = () => Sala.go("bolide/sala")) {
-  if (!OL.ATIVO) return void Sala.amigos.mostrar(); let texto = String(t || ""); try { texto = decodeURIComponent(texto); } catch (e) {} const c = codigoEm(texto) || texto.replace(/[\s-]/g, "").toUpperCase().slice(0, 40);
+/* Um convite: de quem é, quem já lá está e o que se vai correr. ja: o que fazer depois de entrar, com o jogo aberto; sem isso, vem de um link e abre-se o jogo. */
+export async function convite(t, ja) {
+  if (!OL.ATIVO) return void Sala.amigos.mostrar(); let texto = String(t || ""); try { texto = decodeURIComponent(texto); } catch (e) {} const c = Sala.corridas.codigoEm(texto) || texto.replace(/[\s-]/g, "").toUpperCase().slice(0, 40);
   const r = c ? await OL.api("GET", "corrida?codigo=" + encodeURIComponent(c)) : { ok: false, status: 404, data: {} };
   if (!r.ok) return void modal.open({ title: "Corrida com amigos", body: "<p>" + esc(r.status === 404 ? "Não há nenhuma sala com este código. Ou já fechou, ou falta uma letra: pede o convite outra vez." : OL.erroDe(r, "Não foi possível chegar à sala. Tenta outra vez.")) + "</p>", actions: [{ label: "Fechar", primary: true }] });
-  const d = r.data, fora = Sala.needPass(), quem = d.nomes.filter(n => n !== d.de), dentro = d.nomes.includes(d.de), box = el("form", { class: "am duel-in-box", novalidate: true, autocomplete: "off" }), nome = alcunha();
+  const d = r.data, fora = !ja && Sala.needPass(), quem = d.nomes.filter(n => n !== d.de), dentro = d.nomes.includes(d.de), box = el("form", { class: "am duel-in-box", novalidate: true, autocomplete: "off" }), nome = alcunha();
   box.innerHTML = '<div class="ms-cartaz">' + Sala.cartazInteiro("bolide") + "</div><p><b>" + esc(d.de || "Alguém") + "</b> tem uma sala aberta no Bólide. Corre-se " + (ONDE[d.pista] || "no Barlavento") + ", " + (d.voltas === 1 ? "uma volta" : d.voltas + " voltas") + ".</p>" +
     "<p>" + (d.cheia ? "Agora está cheia: cabem dez pessoas. Tenta daqui a pouco." : d.aCorrer ? "Estão a correr. Vês o fim desta corrida e entras na próxima." : quem.length ? "Também já lá " + (quem.length > 1 ? "estão " : "está ") + esc(quem.length > 4 ? quem.slice(0, 3).join(", ") + " e mais " + (quem.length - 3) : rol(quem)) + "." : dentro ? "" : "Agora não está lá ninguém, mas podes entrar e esperar.") + "</p>" +
     (nome || d.cheia ? "" : '<label class="lbl" for="bo-quem">O teu nome</label><input id="bo-quem" class="input" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go"><p class="hint">Aparece na classificação e na asa do teu carro.</p>') +
@@ -43,7 +41,7 @@ export async function convite(t, ja = () => Sala.go("bolide/sala")) {
   const erro = box.querySelector(".msg"), caixa = box.querySelector("input"); if (caixa) caixa.value = settings.name || ""; let aEntrar = false;
   const vai = async () => {
     if (aEntrar) return; const n = caixa ? caixa.value.trim() : nome; if (!n) { erro.textContent = "Escreve o teu nome."; caixa.focus(); return; } aEntrar = true; erro.textContent = ""; sound.tap();
-    const q = await entra(c, n); aEntrar = false; if (!q.ok) { erro.textContent = OL.erroDe(q, "Não foi possível entrar. Tenta outra vez."); return; } if (caixa && !settings.name) setSetting("name", n); modal.close(true); ja();
+    const q = await entra(c, n); aEntrar = false; if (!q.ok) { erro.textContent = OL.erroDe(q, "Não foi possível entrar. Tenta outra vez."); return; } if (caixa && !settings.name) setSetting("name", n); modal.close(true); if (ja) ja(); else Sala.go("bolide/sala");
   };
   box.onsubmit = e => { e.preventDefault(); vai(); };
   modal.open({ title: d.de ? "Corrida de " + d.de : "Corrida com amigos", body: box, className: "am-m", actions: (fora ? [{ label: "Copiar código", close: false, onClick: () => { copyText(c, "Código copiado."); } }] : []).concat(d.cheia ? { label: "Tentar outra vez", primary: true, close: false, onClick: () => { convite(c, ja); } } : { label: "Entrar", primary: true, close: false, onClick: () => { vai(); } }) });

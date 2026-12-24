@@ -88,7 +88,7 @@ export class Sala {
   texto(L, m) {
     const id = L.id, o = this.on.get(id), g = this.pessoa(id); if (!o || !g) return; o.ouvida = this.x.agora(); const d = this.d, dono = d.dono === id;
     if (m.t === "cor") { if (this.fase === "sala" && CORES.includes(m.c) && !d.gente.some(q => q.c === m.c)) { g.c = m.c; this.guarda(); } this.todos(); }
-    else if (m.t === "opc") { if (dono && this.fase === "sala") { d.opc = opcoes(m, d.opc); this.guarda(); } this.todos(); }
+    else if (m.t === "opc") { if (dono && this.fase !== "prepara") { d.opc = opcoes(m, d.opc); this.guarda(); } this.todos(); }
     else if (m.t === "comeca") { if (dono) this.comeca(); }
     else if (m.t === "pronto") { if (this.cfg && m.r === this.cfg.r) { o.pronto = m.r; if (this.fase === "prepara") this.vePronto(); else if (this.fase === "corre") { if (m.novo) this.assume(this.carroDe(id)); this.entrega(id); } } } /* novo: abriu a página a meio da corrida e não sabe por onde anda o seu carro */
     else if (m.t === "volta") this.passou(id, m);
@@ -146,11 +146,11 @@ export class Sala {
     for (const q of R.avisos) if (q.tipo === "volta" || q.tipo === "fim") this.mudou = true; R.avisos.length = 0;
     if (novas.size) { this.manda(N.deCarros(R.k, [...novas.values()])); novas.clear(); this.calado = agora; } else if (!(agora - this.calado < 250)) { this.manda(N.deCarros(R.k, [])); this.calado = agora; }
     if (this.mudou) { this.mudou = false; this.acerta(); this.manda(this.tabela()); }
-    if (this.gentePronta() && !this.fimGente) this.fimGente = R.t;
+    this.fimGente = this.gentePronta() ? this.fimGente || R.t : 0;
     if (R.carros.every(k => k.fim) || this.fimGente && R.t > this.fimGente + RESTO || R.vencedor && R.t > R.vencedor.fim + ATRASO || !this.alguem && agora - this.d.vazia > 20 * SEG || R.t > R.voltas * 300 + 60) this.termina();
   }
-  /* Já acabaram todas as pessoas que ainda estão a conduzir? */
-  gentePronta() { return !!this.R && this.R.gente.every(k => k.fim || k.auto && !this.ligada(k.quem.id)); }
+  /* Já acabaram todas as pessoas que ainda estão a conduzir? Por quem saiu, ou tem a aplicação escondida, não se espera. */
+  gentePronta() { return !!this.R && this.R.gente.every(k => { const o = this.ligada(k.quem.id); return k.fim || k.auto && !(o && !o.fora); }); }
   /* As notícias da chegada vêm fora de ordem: ganha quem fez menos tempo, e quem passou a meta depois disso já acabou. */
   acerta() { const R = this.R; let v = null; for (const k of R.carros) if (k.fim && k.feitas >= R.voltas && (!v || k.fim < v.fim)) v = k; if (!v) return; R.vencedor = v; for (const k of R.carros) if (!k.fim && k.feitas && k.tVolta >= v.fim) k.fim = k.tVolta; C.ordena(R); R.avisos.length = 0; }
   /* A classificação: [carro, voltas dadas, tempo na última passagem, melhor volta, chegada (ms), vai o computador a guiar?] */

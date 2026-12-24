@@ -194,7 +194,7 @@
     const l = el("div", { class: "am-campo" }); l.append(inp, env); f.append(l, m);
     f.onsubmit = async e => {
       e.preventDefault(); const v = inp.value.trim(); if (!v || env.disabled) { inp.focus(); return; }
-      const mesa = Sala.mesas.codigoEm(v); if (mesa) return void Sala.mesas.convite(mesa);
+      const mesa = Sala.mesas.codigoEm(v); if (mesa) return void Sala.mesas.convite(mesa); const sala = Sala.corridas.codigoEm(v); if (sala) return void Sala.corridas.convite(sala);
       env.disabled = true; m.className = "msg"; m.textContent = "A procurar…";
       const cod = codigoEm(v), r = await pede("amigos", cod ? { acao: "convite", codigo: cod } : { acao: "pedir", alcunha: v });
       const M = $("am-msg"); if (!M) return; /* a janela pode ter sido redesenhada com o estado novo */

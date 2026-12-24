@@ -3,7 +3,7 @@
    O outro lado é corridas/sala.js; o que vai pela rede explica-se em rede.js. */
 (function (raiz) {
   "use strict";
-  const LG = raiz.SalaLogica, B = LG.bolide, C = LG.corrida, N = LG.rede, { DT } = B, SEG = 1000;
+  const LG = raiz.SalaLogica, B = LG.bolide, C = LG.corrida, N = LG.rede, SEG = 1000;
 
   /* x: { agora(), envia(texto ou bytes), novas(tipo, dados) } */
   function aparelho(x) {
@@ -25,13 +25,13 @@
       if (so.passo(R, eu, eu.cod, N.acompanhado(R, eu), eu.salto || forca)) { forca = false; x.envia(N.doCarro(vez, so.bytes)); }
     }
 
-    /* ---------- O que chega ---------- */
-    function bytes(b) {
-      const v = new DataView(b), t = v.byteLength ? v.getUint8(0) : 0;
-      if (t === N.HORA && v.byteLength === 17) horas.acerta(v.getFloat64(1), v.getFloat64(9), x.agora());
-      else if (t === N.CARROS && R) { B.usa(cfg.pista); for (const e of N.leCarros(v, R.k)) { const k = R.carros[e.n]; if (k && k.longe) k.longe.chega(e); } }
+    /* ---------- O que chega ----------
+       O circuito é um só para o jogo todo, e quem espera pela próxima corrida pode andar a treinar no outro: feitas as contas, fica o que estava. */
+    function bytes(b) { const v = new DataView(b), t = v.byteLength ? v.getUint8(0) : 0, antes = B.pista().id; if (t === N.HORA && v.byteLength === 17) horas.acerta(v.getFloat64(1), v.getFloat64(9), x.agora()); else if (R) { B.usa(cfg.pista); try { doServidor(t, v); } finally { B.usa(antes); } } }
+    function doServidor(t, v) {
+      if (t === N.CARROS) { for (const e of N.leCarros(v, R.k)) { const k = R.carros[e.n]; if (k && k.longe) k.longe.chega(e); } }
       else if (t === N.TOMA && eu && v.byteLength === 2 + N.TAM) { /* o computador conduziu por quem joga; agora o carro volta para aqui, no sítio onde vai */
-        B.usa(cfg.pista); const e = N.le(v, 2, R.k); if (!e) return; const passos = Math.min(R.k - e.q, 240); N.poe(eu.c, e); for (let j = 0; j < passos; j++) B.passo(eu.c, B.decifra(e.m)); if (dados) aplica(dados, true); vez = v.getUint8(1); forca = true; eu.imune = Math.max(eu.imune, 1.5); eu.preso = 0; x.novas("toma", eu);
+        const e = N.le(v, 2, R.k); if (!e) return; const passos = Math.min(R.k - e.q, 240); N.poe(eu.c, e); for (let j = 0; j < passos; j++) B.passo(eu.c, B.decifra(e.m)); if (dados) aplica(dados, true); vez = v.getUint8(1); forca = true; eu.imune = Math.max(eu.imune, 1.5); eu.preso = 0; x.novas("toma", eu);
       }
     }
     function partida(m) { if (!cfg || m.r !== cfg.r) return; t0 = m.t0; segura = m.segura; }

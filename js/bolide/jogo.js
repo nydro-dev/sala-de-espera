@@ -105,7 +105,11 @@ export async function abre(sitio, G) {
   const enquadra = () => {
     if (modo === "fim" && emFesta()) return s.desvia(0, alto > larg ? -.06 : -.17); /* a faixa da chegada fica por cima do carro */
     if (modo !== "menu" && modo !== "fim") { const v = alto > larg ? D.vel.parentNode.offsetTop : 0; return s.desvia(0, v ? Math.max(0, .745 - (v - 6) / alto) : 0); }
-    if (alto >= larg) return s.desvia(0, .25); const livre = larg - R.querySelector(".bo-lado").offsetWidth; livre > 760 ? s.desvia(.5 - (livre + 470) / 2 / larg, .04) : s.desvia(.5 - livre * .56 / larg, .22);
+    const lado = R.querySelector(".bo-lado"), livre = larg - lado.offsetWidth;
+    if (modo === "menu" && comAmigos()) { /* os carros de quem está na sala ficam entre o título e o painel ou, deitado, por cima do título */
+      const t = D.capa.parentNode, de = t.offsetTop, topo = lado.offsetTop; R.style.setProperty("--topo", topo + "px"); return alto >= larg ? s.desvia(0, .5 - (de + t.offsetHeight + topo) / 2 / alto, .95) : s.desvia(.5 - livre / 2 / larg, .5 - de * .6 / alto, livre / larg * .94);
+    }
+    if (alto >= larg) return s.desvia(0, .25); livre > 760 ? s.desvia(.5 - (livre + 470) / 2 / larg, .04) : s.desvia(.5 - livre * .56 / larg, .22);
   };
   /* Se o aparelho não aguenta, desenha com menos pontos; se isso não ajudar, o limite é outro (poupança de bateria) e volta atrás. */
   function adapta(dt) {
@@ -238,7 +242,9 @@ export async function abre(sitio, G) {
   async function chama() { if (K) return; const m = await import("./corrida.js"); if (!s.rivais) await s.corrida(m.ADVERSARIOS); if (!fim && !K) K = m.corridas({ R, D, M, ICO, guarda, poe, copia, entre, tempo, bt, parte, menu, pista: () => pista, P: () => P, som: () => sm, cena: () => s, amigos: () => Z, ponto(n, d) { if (fm) poePonto(n, fm, d); },
     acaba() { solta(); poeModo("fim"); conta(""); s.guia(0, 0, 0); s.muda("longe"); enquadra(); espera = 0; }, resultado() { if (sm) sm.volume(false); poeModo("fim"); painel(); enquadra(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); } }); }
   async function chamaAmigos() {
-    await chama(); if (Z || fim) return; const m = await import("./amigos.js"); if (!Z && !fim) Z = m.amigos({ R, D, M, ICO, guarda, poe, bt, menu, painel, opcoes, mudaPista, continua, K, pista: () => pista, modo: () => modo, aqui: () => modo === "menu" && comAmigos(), acorda: () => acorda(vela()), corre(ap) { arranca(() => K.nova(ap)); }, partilhaPista: PISTAS });
+    await chama(); if (Z || fim) return; const m = await import("./amigos.js"); if (!Z && !fim) Z = m.amigos({ R, D, M, ICO, guarda, poe, bt, menu, painel, opcoes, mudaPista, continua, K, pista: () => pista, modo: () => modo, aqui: () => modo === "menu" && comAmigos(), acorda: () => acorda(vela()), corre(ap) { M.tipo = "amigos"; arranca(() => K.nova(ap)); }, mexeu() { pintado = false; }, async livre() { while (modo === "carrega" && !fim) await new Promise(r => setTimeout(r, 60)); }, /* o circuito já está todo no sítio */
+      /* o servidor devolveu o carro, que entretanto andou: se foi para longe, a câmara vai atrás dele de uma vez */
+      salta() { if (!viva()) return; const longe = Math.abs(C.x - A.x) + Math.abs(C.z - A.z) > 3; copia(K.X.eu.a, C); copia(A, C); cx.poe(C.v); if (longe) s.salta(); } });
   }
   async function escolheTipo(t) {
     if (!["menu", "pausa"].includes(modo) || t === R.dataset.tipo && modo === "menu") return; sound.tap(); if (t !== "tempo") try { await (t === "amigos" ? chamaAmigos() : chama()); } catch (e) { console.error(e); toast(navigator.onLine === false ? "Falta a internet para abrir as corridas pela primeira vez." : "Não foi possível abrir as corridas.", 4000); return; }
@@ -291,7 +297,7 @@ export async function abre(sitio, G) {
     const p = modo === "pausa", m = N.melhor, K1 = contra() || p && !!viva(); for (const b of R.querySelectorAll(".bo-modos [aria-pressed]")) b.setAttribute("aria-pressed", String(b.dataset.a === R.dataset.tipo));
     if (modo === "fim") { D.acoes.innerHTML = ""; pistas(false); K.painel("fim"); return; }
     poe(D.capa, p ? "Em pausa" : "Bólide"); poe(D.sub, p ? (log ? "Volta " + (sessao.length + 1) + ", " + relogio() : "A chegar à meta") : PISTAS.length > 1 ? "" : P.nome); pistas(!p && PISTAS.length > 1); D.dados.textContent = p ? (sessao.length ? "Voltas de agora: " + sessao.slice(-4).map(tempo).join(", ") : "") : (P.L / 1000).toFixed(3).replace(".", ",") + " km, " + P.curvas.length + " curvas e " + Math.round(Math.max(...P.y) - Math.min(...P.y)) + " m de desnível";
-    if (!p && comAmigos()) { D.acoes.innerHTML = ""; Z.painel(); poeFita(); return; } if (!K1) poe(D.perg, "Quem queres perseguir?"); const l = K1 ? [] : P.pilotos.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";
+    if (!p && comAmigos()) { D.acoes.innerHTML = ""; Z.painel(); enquadra(); return; } if (!K1) poe(D.perg, "Quem queres perseguir?"); const l = K1 ? [] : P.pilotos.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";
     l.forEach(x => { const b = el("button", { type: "button", role: "radio", class: "bo-linha " + x.id, "aria-checked": String(x.id === r), disabled: !refs[x.id] }, "<i></i><b>" + esc(x.nome) + "</b>" + (x.id === r ? "<em>" + ICO.carro + "</em>" : "") + "<span>" + (x.ms ? tempo(x.ms) : "sem tempo") + "</span>"); b.onclick = () => { opc.rival = x.id; guarda(); sound.tap(); painel(); const n = D.tabela.querySelector("[aria-checked=true]"); if (n && R.dataset.via === "teclas") n.focus(); }; D.tabela.appendChild(b); });
     D.acoes.innerHTML = ""; if (K1) K.painel(modo);
     if (segue()) { bt("Continuar", continua, "primary"); bt("Opções", opcoes, "", ICO.opcoes); bt("Sair da sala", Z.sair, "", ui.ICON.flag); }
