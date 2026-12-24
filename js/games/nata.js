@@ -203,7 +203,7 @@
           row.onclick = () => buyProd(i);
           list.appendChild(row);
         });
-        if (next >= 0) list.appendChild(el("div", { class: "nt-row nt-locked", "aria-label": "Produtor por descobrir" }, '<span class="nt-ic">?</span><span class="nt-tx"><b>Por descobrir</b><span>Aparece quando tiveres feito ' + esc(fmt(N.PROD[next].cost * 0.5)) + " pastéis.</span></span>"));
+        if (next >= 0) list.appendChild(el("div", { class: "nt-row nt-locked" }, '<span class="nt-ic">?</span><span class="nt-tx"><b>Por descobrir</b><span>Aparece quando tiveres feito ' + esc(fmt(N.PROD[next].cost * 0.5)) + " pastéis.</span></span>"));
       }
       list.querySelectorAll(".nt-row[data-i]").forEach(row => {
         const i = +row.dataset.i, p = N.PROD[i], n = howMany(i), c = N.cost(S, i, n);
@@ -224,7 +224,7 @@
           row.onclick = () => buyUp(u.id);
           list.appendChild(row);
         });
-        if (at !== null) list.appendChild(el("div", { class: "nt-row nt-locked", "aria-label": "Melhoria escondida" }, '<span class="nt-ic">?</span><span class="nt-tx"><b>Melhoria escondida</b><span>Aparece quando tiveres feito ' + esc(pastéis(at)) + ".</span></span>"));
+        if (at !== null) list.appendChild(el("div", { class: "nt-row nt-locked" }, '<span class="nt-ic">?</span><span class="nt-tx"><b>Melhoria escondida</b><span>Aparece quando tiveres feito ' + esc(pastéis(at)) + ".</span></span>"));
       }
       list.querySelectorAll(".nt-row[data-u]").forEach(row => {
         const u = N.UP.find(x => x.id === row.dataset.u), ok = u.cost <= S.p;

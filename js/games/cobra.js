@@ -358,8 +358,8 @@
   function noScroll(e) { if (S && S.state === "run" && !modal.isOpen) e.preventDefault(); }
   function resize() {
     if (!cv) return;
-    const area = els.board, wide = innerWidth >= 900;
-    const size = Math.max(240, Math.floor(Math.min(innerWidth <= 600 ? innerWidth : area.clientWidth, 640, innerHeight - (wide ? 130 : 230))));
+    const area = els.board, wide = innerWidth >= 900, deitado = ui.deitado();
+    const size = Math.max(240, Math.floor(Math.min(innerWidth <= 600 ? innerWidth : area.clientWidth, 640, innerHeight - (deitado ? 24 : wide ? 130 : 230))));
     const dpr = dprDe();
     cv.style.width = cv.style.height = size + "px";
     cv.width = cv.height = Math.round(size * dpr);

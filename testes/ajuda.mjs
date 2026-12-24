@@ -14,7 +14,7 @@ function conta(p, erros) {
   const espera = p.waitForFunction.bind(p), perdidos = []; p.on("requestfailed", r => perdidos.push(r.url() + " " + (r.failure() || {}).errorText));
   p.waitForFunction = async (...a) => {
     try { return await espera(...a); } catch (e) {
-      const como = await Promise.race([p.evaluate(() => { const t = performance.now(); return new Promise(r => setTimeout(() => r({ endereco: location.hash, pagina: document.readyState, app: !!(window.Sala && Sala.go), jogo: !document.getElementById("v-game").hidden, janela: document.getElementById("modal").open, texto: document.getElementById("v-game").innerText.slice(0, 300), "100 ms demoram": Math.round(performance.now() - t) }), 100)); }), new Promise(r => setTimeout(r, 3000, "não responde"))]).catch(String);
+      const como = await Promise.race([p.evaluate(() => { const t = performance.now(), k = (globalThis.__pwClock || {}).controller, relogio = k ? { agora: k._now.ticks, espera: k._currentRealTimeTimer && { para: k._currentRealTimeTimer.callAt, aCorrer: !!k._currentRealTimeTimer.promise }, temporizadores: k._timers.size, primeiro: Math.min(...[...k._timers.values()].map(x => x.callAt)) } : "o verdadeiro"; return new Promise(r => setTimeout(() => r({ endereco: location.hash, pagina: document.readyState, app: !!(window.Sala && Sala.go), jogo: !document.getElementById("v-game").hidden, janela: document.getElementById("modal").open, texto: document.getElementById("v-game").innerText.slice(0, 300), relogio, "100 ms demoram": Math.round(performance.now() - t) }), 100)); }), new Promise(r => setTimeout(r, 3000, "não responde"))]).catch(String);
       e.message += "\nA página: " + JSON.stringify({ como, erros, perdidos }); throw e;
     }
   };
@@ -29,7 +29,7 @@ export async function pagina(b, url, o = {}) {
   conta(p, erros);
   if (o.api) await p.route("**/api/**", o.api); /* servidor a fingir, desde o primeiro pedido */
   if (o.antes) await o.antes(p);
-  await p.clock.install({ time: new Date((o.hora || HOJE + "T10:30:00") + "Z") });
+  if (!o.semRelogio) await p.clock.install({ time: new Date((o.hora || HOJE + "T10:30:00") + "Z") });
   await p.addInitScript(o => {
     if (sessionStorage.getItem("semeado")) return; sessionStorage.setItem("semeado", "1");
     localStorage.setItem("sde:settings", JSON.stringify({ sala3d: o.sala3d || "nao", theme: o.tema || "light", anim: o.parado ? "reduced" : "always", sound: false }));

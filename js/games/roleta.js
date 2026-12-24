@@ -166,9 +166,9 @@
     els = c; spinning = false;
     c.stats.innerHTML = C.statsHtml("rl");
 
-    const wheel = el("div", { class: "rl-wheel" }, '<canvas id="rl-cv" aria-label="Roda da roleta"></canvas><div class="rl-ballmark" id="rl-ballmark" hidden></div>');
+    const wheel = el("div", { class: "rl-wheel" }, '<canvas id="rl-cv" role="img" aria-label="Roda da roleta"></canvas><div class="rl-ballmark" id="rl-ballmark" hidden></div>');
     const result = el("div", { class: "rl-result", id: "rl-res", role: "status" });
-    const hist = el("div", { class: "rl-hist", id: "rl-hist", "aria-label": "Últimos números" });
+    const hist = el("div", { class: "rl-hist", id: "rl-hist", role: "group", "aria-label": "Últimos números" });
     const note = el("div", { class: "msg", id: "rl-note" });
     const left = el("div", { class: "rl-left" }); left.append(wheel, result, note, hist);
     const lay = el("div", { class: "rl-layout" }); lay.append(left, buildBoard());

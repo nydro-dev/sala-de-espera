@@ -14,10 +14,24 @@
 <link rel="apple-touch-icon" href="icone-senha-apple.png">
 <link rel="icon" type="image/png" href="icone-senha-192.png">
 <title>Sala de Espera</title>
+<link rel="canonical" href="https://saladeespera.pages.dev/">
+<!-- O cartão que aparece quando se manda o link numa conversa (scripts/fazer-cartao.js) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sala de Espera">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:url" content="https://saladeespera.pages.dev/">
+<meta property="og:title" content="Sala de Espera: jogos curtos para os intervalos">
+<meta property="og:description" content="Sudoku, Sueca, Bólide, Concelhos, Palavras e mais. Um desafio novo todos os dias, duelos com amigos e tudo a funcionar sem internet.">
+<meta property="og:image" content="https://saladeespera.pages.dev/cartao.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cartazes dos jogos da Sala de Espera numa parede de azulejo">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sala.css">
 <link rel="stylesheet" href="css/concelho.css">
+<link rel="stylesheet" href="css/deitado.css">
 <script>
 /* Aplica o tema antes de desenhar, para não piscar. */
 (function(){try{var s=JSON.parse(localStorage.getItem("sde:settings")||"{}");if(s.theme==="light"||s.theme==="dark")document.documentElement.dataset.theme=s.theme;var r=s.anim==="always"||(s.anim!=="reduced"&&!matchMedia("(prefers-reduced-motion: reduce)").matches);if(r)document.documentElement.classList.add("anim")}catch(e){}})();
@@ -57,7 +71,7 @@
   <main class="view game" id="v-game" hidden>
     <header class="topbar">
       <button class="icon-btn" id="g-back" aria-label="Voltar ao menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2 id="g-title">Jogo</h2>
+      <h2 id="g-title" tabindex="-1" role="heading" aria-level="1">Jogo</h2>
       <button class="icon-btn" id="g-help" aria-label="Como jogar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
       <button class="icon-btn" id="g-rank" aria-label="Ranking e estatísticas deste jogo"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/></svg></button>
     </header>
@@ -103,20 +117,15 @@
 <script src="js/cartazes.js"></script>
 <script src="js/mesa.js"></script>
 <script src="js/mesas.js"></script>
-<script src="js/data/concelhos.js"></script>
 <script src="js/passaporte.js"></script>
 <script src="js/games/bolide.js"></script>
 <script src="js/games/sudoku.js"></script>
 <script src="js/games/concelho.js"></script>
 <script src="js/games/minas.js"></script>
 <script src="js/games/dobra.js"></script>
-<script src="js/data/validas.js"></script>
 <script src="js/data/solucoes.js"></script>
-<script src="js/data/validas-4.js"></script>
 <script src="js/data/solucoes-4.js"></script>
-<script src="js/data/validas-6.js"></script>
 <script src="js/data/solucoes-6.js"></script>
-<script src="js/data/validas-7.js"></script>
 <script src="js/data/solucoes-7.js"></script>
 <script src="js/games/palavras.js"></script>
 <script src="js/games/solitario.js"></script>

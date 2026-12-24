@@ -86,9 +86,9 @@
     els = c; hist = []; anims = {};
     c.stats.innerHTML = ui.stat("Tempo", "s-time", "hl") + ui.stat("Erros", "s-err") + ui.stat("Pistas", "s-hint") + ui.stat("Recorde", "s-best");
 
-    const grid = el("div", { class: "sgrid", role: "grid", "aria-label": "Tabuleiro de Sudoku" });
+    const grid = el("div", { class: "sgrid", role: "group", "aria-label": "Tabuleiro de Sudoku" });
     for (let i = 0; i < 81; i++) {
-      const cell = el("div", { class: "sc", role: "gridcell" });
+      const cell = el("div", { class: "sc", role: "button", tabindex: "-1" });
       cell.addEventListener("click", () => { S.sel = i; marca = null; sound.tap(); render(); });
       cell.addEventListener("animationend", () => { delete anims[i]; cell.classList.remove("pop", "wave"); cell.style.removeProperty("--d"); });
       grid.appendChild(cell);
@@ -191,9 +191,12 @@
         c.innerHTML = h + "</div>";
       } else if (c.textContent) c.textContent = "";
       const r = rowOf(i) + 1, col = colOf(i) + 1;
-      c.setAttribute("aria-label", "Linha " + r + ", coluna " + col + (v ? ", " + v : ", vazia"));
-      c.setAttribute("aria-selected", String(i === S.sel));
+      const notas = !v && S.notes[i] ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => S.notes[i] & (1 << n)) : [];
+      c.setAttribute("aria-label", "Linha " + r + ", coluna " + col + (v ? ", " + v + (S.puzzle[i] ? ", dado" : v !== S.solution[i] ? ", errado" : "") : ", vazia" + (notas.length ? ", notas " + notas.join(" ") : "")));
+      c.setAttribute("aria-pressed", String(i === S.sel));
+      c.tabIndex = i === Math.max(0, S.sel) ? 0 : -1; /* com Tab entra-se uma vez no tabuleiro; lá dentro andam as setas */
     }
+    const f = document.activeElement; if (S.sel >= 0 && f && f !== cells[S.sel] && f.parentNode === grid) cells[S.sel].focus({ preventScroll: true });
     const pad = document.getElementById("s-pad");
     [...pad.children].forEach((b, k) => {
       const v = k + 1; let n = 0;

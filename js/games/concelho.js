@@ -5,7 +5,13 @@
   "use strict";
   const { el, esc, fmtNum, fmtTime, store, sound, vibrate, motion, toast, ranking, ui, finish, daily } = Sala;
   const LC = SalaLogica.concelho, { N, TRIES, POINTS, dayNumber, dailyIndex } = LC, PASS = Sala.passaporte;
-  const C = PASS.LISTA, nome = PASS.nome;
+  const nome = PASS.nome, vale = i => Number.isInteger(i) && i >= 0 && i < N;
+  /* A lista dos concelhos chega com o jogo (js/app.js); o menu passa sem ela. */
+  let C = null, PROCURA = null;
+  function prepara() {
+    if (C) return; PASS.prepara(); C = PASS.LISTA;
+    PROCURA = C.map((c, i) => { const p = c.nome.split(/[\s-]+/); return { i, k: p.map((_, j) => chave(p.slice(j).join(""))) }; });
+  }
   const DIFFS = [{ id: "dia", label: "Concelho do dia" }, { id: "livre", label: "Jogo livre" }];
 
   /* ---------- Distância, direção e proximidade, de centro a centro ---------- */
@@ -28,7 +34,6 @@
 
   /* ---------- Procura por nome ---------- */
   const chave = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
-  const PROCURA = C.map((c, i) => { const p = c.nome.split(/[\s-]+/); return { i, k: p.map((_, j) => chave(p.slice(j).join(""))) }; });
   function procura(t) {
     if (!t) return [];
     const usados = new Set(G().t), l = [];
@@ -39,12 +44,12 @@
   /* ---------- Estado ---------- */
   let P = null, els = null, escrito = "", foco = 0, timers = [];
   const G = () => P.games[P.mode];
-  const serve = g => g && Number.isInteger(g.alvo) && C[g.alvo] && Array.isArray(g.t) && g.t.length <= TRIES && g.t.every(i => C[i]);
+  const serve = g => g && vale(g.alvo) && Array.isArray(g.t) && g.t.length <= TRIES && g.t.every(vale);
   function novo(m) {
     if (m === "dia") { const d = daily.today(); return { mode: m, date: d, n: dayNumber(d), alvo: dailyIndex(d), t: [], done: false, won: false, time: 0 }; }
     /* No jogo livre saem primeiro os que faltam no Passaporte; nunca o de hoje, para não o estragar. */
     const hoje = dailyIndex(daily.today()), antes = P.games.livre ? P.games.livre.alvo : -1;
-    const todos = C.map((_, i) => i).filter(i => i !== hoje && i !== antes), faltam = todos.filter(i => !PASS.tem(i)), l = faltam.length ? faltam : todos;
+    const todos = Array.from({ length: N }, (_, i) => i).filter(i => i !== hoje && i !== antes), faltam = todos.filter(i => !PASS.tem(i)), l = faltam.length ? faltam : todos;
     return { mode: m, alvo: l[Math.random() * l.length | 0], t: [], done: false, won: false, time: 0 };
   }
   function load() {
@@ -153,13 +158,14 @@
   const envia = () => tenta(procura(escrito)[foco]);
 
   function mount(c, o) {
+    prepara();
     garante();
     P.mode = o && o.daily || !P.games.dia.done ? "dia" : "livre"; if (P.mode === "livre" && P.games.livre.done) P.games.livre = novo("livre");
     save(); els = c; escrito = ""; foco = 0;
     c.stats.innerHTML = ui.stat("Tentativa", "cc-tent", "hl") + ui.stat("Tempo", "cc-tempo") + ui.stat("Passaporte", "cc-pass");
     c.board.append(el("div", { id: "cc-quadro", class: "cc-quadro" }), el("ol", { id: "cc-l", class: "cc-l", "aria-label": "Tentativas" }), el("div", { id: "cc-msg", class: "msg cc-msg", role: "status" }));
     const seg = ui.seg(DIFFS, P.mode, m => { if (m === "livre" && P.games.livre.done) P.games.livre = novo("livre"); muda(m); }, "Modo"); seg.id = "cc-seg";
-    const caixa = el("div", { id: "cc-escrever", class: "cc-escrever" }), kb = el("div", { id: "cc-kb", class: "w-kb", "aria-label": "Teclado" });
+    const caixa = el("div", { id: "cc-escrever", class: "cc-escrever" }), kb = el("div", { id: "cc-kb", class: "w-kb", role: "group", "aria-label": "Teclado" });
     ["qwertyuiop", "asdfghjkl", "<zxcvbnm>"].forEach(r => {
       const d = el("div", { class: "w-kbrow" });
       for (const ch of r) {
@@ -204,7 +210,7 @@
   Sala.registerGame({
     id: "concelho", name: "Concelhos", ready: true, diffs: DIFFS, desc: "Descobrir o concelho pelo contorno, em seis tentativas.",
     lastDiff: () => P && P.mode || "dia",
-    daily: true, dailyLost: "Falhou", dailyTitle: "Concelho do dia",
+    daily: true, dailyLost: "Falhou", dailyTitle: "Concelho do dia", dados: PASS.DADOS,
     dailyPlaying() { garante(); const d = P.games.dia; return !d.done && d.t.length > 0; },
     dailyText: r => ((r.extra || {}).tries | 0) + "/" + TRIES + " · " + fmtNum(r.score) + " pts",
     meta() {
@@ -215,5 +221,5 @@
     },
     help, mount, unmount, tick, onKey, save
   });
-  Sala.concelhos = { pista, procura: t => { garante(); return procura(chave(t)); } }; /* para os testes */
+  Sala.concelhos = { prepara, pista, procura: t => { garante(); return procura(chave(t)); } }; /* para os testes */
 })();

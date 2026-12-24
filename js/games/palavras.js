@@ -17,9 +17,13 @@
   const SOLS = { 4: words(window.SALA_SOLUCOES_4), 5: words(window.SALA_SOLUCOES), 6: words(window.SALA_SOLUCOES_6), 7: words(window.SALA_SOLUCOES_7) };
   const SOL = SOLS[5];
   const SOLSET = new Set([].concat(SOLS[4], SOLS[5], SOLS[6], SOLS[7]));
-  const SHOWN = new Map();   /* forma sem acentos → forma escrita (as soluções têm prioridade) */
-  [window.SALA_VALIDAS_4, window.SALA_VALIDAS, window.SALA_VALIDAS_6, window.SALA_VALIDAS_7].map(words).flat().concat([...SOLSET])
-    .forEach(w => { const k = key(w); if (!SHOWN.has(k) || SOLSET.has(w)) SHOWN.set(k, w); });
+  /* Forma sem acentos → forma escrita (as soluções têm prioridade). As listas das palavras aceites chegam com o jogo (js/app.js). */
+  let SHOWN = null;
+  function prepara() {
+    if (SHOWN) return; SHOWN = new Map();
+    [window.SALA_VALIDAS_4, window.SALA_VALIDAS, window.SALA_VALIDAS_6, window.SALA_VALIDAS_7].map(words).flat().concat([...SOLSET])
+      .forEach(w => { const k = key(w); if (!SHOWN.has(k) || SOLSET.has(w)) SHOWN.set(k, w); });
+  }
 
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const dailyWord = ds => LP.dailyWord(ds, SOLS);
@@ -91,7 +95,7 @@
     save();
     busy = true;
     reveal(row, () => {
-      busy = false; renderKeys();
+      busy = false; renderKeys(); const voz = document.getElementById("w-voz"); if (voz) voz.textContent = porVoz(shown, g.word);
       if (won) { sound.win(); vibrate([30, 50, 30]); bounce(row); later(() => result(true), motion() ? 900 : 100); }
       else if (g.done) { sound.error(); later(() => result(false), motion() ? 500 : 100); }
       else sound.place();
@@ -172,6 +176,8 @@
   /* ---------- Ecrã ---------- */
   /* A palavra do dia abre-se pelo desafio do dia (#/palavras/dia); o cartão do menu abre o jogo livre. */
   function mount(c, opts) {
+    prepara();
+    if (opts && opts.duel && !SHOWN.has(key(opts.duel.b))) { toast("Este duelo não traz uma palavra que exista."); Sala.go(""); return; }
     if (!P) load(); else if (P.games.dia.date !== today()) load();
     duelD = (opts && opts.duel) || null;
     if (duelD && (!P.games.duelo || P.games.duelo.bid !== duelD.bid)) {
@@ -183,12 +189,12 @@
     save();
     els = c; typing = ""; busy = false;
     c.stats.innerHTML = ui.stat("Sequência", "w-streak", "hl") + ui.stat("Melhor", "w-bstreak") + ui.stat("Vitórias", "w-wins") + ui.stat("Recorde", "w-best");
-    c.board.append(el("div", { class: "w-grid", id: "w-grid", "aria-label": "Tentativas" }), el("div", { class: "msg", id: "w-msg", role: "status" }));
+    c.board.append(el("div", { class: "w-grid", id: "w-grid", role: "group", "aria-label": "Tentativas" }), el("div", { class: "msg", id: "w-msg", role: "status" }), el("div", { class: "sr", id: "w-voz", role: "status" }));
     let seg;
     if (duelD) seg = Sala.duel.tag(duelD);
     else if (P.mode === "dia") seg = el("div", { class: "mode-tag" }, ui.ICON.cal + "Palavra do dia nº " + P.games.dia.n + " · " + sizeLabel(P.games.dia.word.length) + " · " + Sala.daily.label(P.games.dia.date));
     else { seg = ui.seg(LENS.map(L => ({ id: modeOf(L), label: sizeLabel(L) })), P.mode, id => setMode(id), "Tamanho da palavra"); seg.id = "w-len"; }
-    const kb = el("div", { class: "w-kb", id: "w-kb", "aria-label": "Teclado" });
+    const kb = el("div", { class: "w-kb", id: "w-kb", role: "group", "aria-label": "Teclado" });
     ["qwertyuiop", "asdfghjkl", "<zxcvbnm>"].forEach(rowStr => {
       const row = el("div", { class: "w-kbrow" });
       for (const ch of rowStr) {
@@ -221,14 +227,17 @@
     const g = document.getElementById("w-grid"); if (!g) return; g.innerHTML = "";
     const L = wl(); g.dataset.l = L; g.style.setProperty("--wl", L);
     for (let r = 0; r < TRIES; r++) {
-      const row = el("div", { class: "w-row" });
+      const row = el("div", { class: "w-row", role: "img" });
       for (let i = 0; i < L; i++) row.appendChild(el("div", { class: "w-cell" }));
       g.appendChild(row);
     }
   }
+  /* O que as cores dizem, por palavras: "S certa, E noutro sítio, …". */
+  const porVoz = (w, alvo) => { const s = score(w, alvo); return w.toUpperCase() + ": " + [...w].map((l, i) => l.toUpperCase() + ({ correct: " certa", present: " noutro sítio", absent: " não" })[s[i]]).join(", "); };
   function renderRow(r, popLast) {
     const row = document.getElementById("w-grid").children[r]; if (!row) return;
     const g = G(), word = g.guesses[r];
+    row.setAttribute("aria-label", "Tentativa " + (r + 1) + ", " + (word ? porVoz(word, g.word) : r === g.guesses.length && typing ? typing.toUpperCase() : "por fazer"));
     [...row.children].forEach((c, i) => {
       if (word) { c.textContent = word[i].toUpperCase(); c.className = "w-cell " + score(word, g.word)[i]; }
       else if (r === g.guesses.length && !g.done) {
@@ -342,11 +351,11 @@
       ctx: x => key(x.b)
     },
     codes: [4, 6, 7].map(sizeCode),
-    duelOk: D => isFree(D.d) && typeof D.b === "string" && D.b.length === lenOf(D.d) && SHOWN.has(key(D.b)),
+    duelOk: D => isFree(D.d) && typeof D.b === "string" && D.b.length === lenOf(D.d) && (SHOWN ? SHOWN.has(key(D.b)) : /^\p{Ll}+$/u.test(D.b)), /* sem as listas ainda, só a forma; o mount confirma a palavra */
     duelNovo: d => { const l = SOLS[lenOf(d)]; return l[Math.random() * l.length | 0]; }, /* palavra ao acaso, para desafiar um amigo */
     duelLabel: d => "Jogo livre · " + sizeLabel(isFree(d) ? lenOf(d) : 5),
     duelText: r => r.w ? (POINTS.indexOf(r.s) + 1 || "?") + "/" + TRIES + " · " + fmtTime(r.t) : "X/" + TRIES,
-    daily: true, dailyLost: "Falhou", dailyTitle: "Palavra do dia",
+    daily: true, dailyLost: "Falhou", dailyTitle: "Palavra do dia", dados: ["js/data/validas.js", "js/data/validas-4.js", "js/data/validas-6.js", "js/data/validas-7.js"],
     dailyPlaying() { if (!P || P.games.dia.date !== today()) load(); const d = P.games.dia; return !d.done && d.guesses.length > 0; },
     /* O resultado do dia vem do próprio jogo (as Palavras já tinham a palavra do dia antes do desafio). */
     dailyResult() {
