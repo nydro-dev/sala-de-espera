@@ -1,7 +1,7 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v44 → sala-v45).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v45 → sala-v46).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v44", CONTEUDO = "";
+const VERSION = "sala-v45", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
@@ -14,7 +14,7 @@ const CORE = [
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
-  "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js",
+  "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/bolide/amigos.js", "js/bolide/convite.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/logic/rede.js", "js/logic/aparelho.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js",
   "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
   "icone-senha-192.png", "icone-senha-512.png", "icone-senha-maskable-512.png", "icone-senha-apple.png"
 ];
