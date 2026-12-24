@@ -15,7 +15,7 @@ export const CORES = ["casa", "maximo", "luis", "oscar", "jorge", "lanca", "valt
 export const OPCOES = { pista: Object.keys(globalThis.SALA_CIRCUITOS), voltas: [1, 3, 5, 10], nivel: C.NIVEIS.map(n => n.id), carros: [0, 4, 6, 8, 10], partida: ["frente", "meio", "tras"] }; /* carros: até quantos se completa a grelha com o computador (0: só pessoas) */
 const PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 const PREPARA = 20 * SEG, AVISO = .7 * SEG, LUZ1 = .9 * SEG, LUZ = .6 * SEG; /* o mais que se espera por quem ainda está a abrir o circuito; tempo para a hora da partida chegar a todos; até à primeira luz e entre luzes */
-const CALADO = 2.5 * SEG, DONO = 15 * SEG, FORA = 60 * SEG, NUNCA = 20 * SEG, VAZIA = 10 * 60 * SEG, VELHA = 12 * 3600 * SEG; /* sem notícias, o computador pega no carro; quem fez a sala e saiu deixa de mandar; quem saiu perde o lugar; quem o pediu e nunca se ligou; sala sem ninguém; idade máxima */
+const CALADO = 2.5 * SEG, DONO = 60 * SEG, FORA = 5 * 60 * SEG, NUNCA = 20 * SEG, VAZIA = 10 * 60 * SEG, VELHA = 12 * 3600 * SEG; /* sem notícias, o computador pega no carro; quem manda e saiu passa a vez; quem saiu perde o lugar (há de poder ir mandar o convite aos amigos e voltar); quem o pediu e nunca se ligou; sala sem ninguém; idade máxima */
 const prazo = g => g.visto ? FORA : NUNCA;
 const RESTO = 25, ATRASO = 150; /* segundos de corrida a dar aos carros do computador depois de acabarem as pessoas, e a toda a gente depois de haver vencedor */
 const opcoes = (o, antes) => { const r = Object.assign({}, antes); for (const k in OPCOES) if (o && OPCOES[k].includes(o[k])) r[k] = o[k]; return r; };
@@ -24,7 +24,7 @@ export const DE_ORIGEM = { pista: "barlavento", voltas: 3, nivel: "medio", carro
 /* x: { agora(), sorte() de 0 a 1, bilhete(), guarda(dados), acorda(ms ou 0), relogio(ligado), apaga() }. d: o que ficou guardado, se a sala já existia. */
 export class Sala {
   constructor(x, d) {
-    this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [] }; /* vazia: desde quando não há ninguém ligado */
+    this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, criador: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [] }; /* vazia: desde quando não há ninguém ligado */
     this.on = new Map(); /* id da pessoa -> { L, fora, ouvida, pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null;
   }
   get existe() { return !!this.d.codigo; }
@@ -34,22 +34,25 @@ export class Sala {
   ligada(id) { const o = this.on.get(id); return o && o.L ? o : null; }
 
   /* ---------- Entrar e sair ---------- */
-  cria(codigo, o) { this.d.codigo = codigo; this.d.opc = opcoes(o.opc, DE_ORIGEM); const r = this.entra(o); this.d.dono = r.id; this.guarda(); return r; }
+  cria(codigo, o) { this.d.codigo = codigo; this.d.opc = opcoes(o.opc, DE_ORIGEM); const r = this.entra(o); this.d.dono = r.id; this.d.criador = o.conta || 0; this.guarda(); return r; }
   /* o: { nome, conta, cor, bilhete }. Quem já cá tinha lugar volta para ele. */
   entra(o) {
     const d = this.d, agora = this.x.agora(); let g = o.bilhete ? d.gente.find(q => q.b === o.bilhete) : null; if (!g && o.conta) g = d.gente.find(q => q.conta === o.conta) || null;
     if (!g) {
-      if (o.conta && d.tirados.includes(o.conta)) return { erro: "tirado" }; this.arruma(); if (d.gente.length >= MAX) return { erro: "cheia" }; const usadas = d.gente.map(q => q.c), livre = CORES.includes(o.cor) && !usadas.includes(o.cor) ? o.cor : CORES.find(c => !usadas.includes(c));
+      if (o.conta && d.tirados.includes(o.conta)) return { erro: "tirado" }; this.arruma(); if (this.cheia) return { erro: "cheia" }; if (d.gente.length >= MAX) { const f = this.ausentes().sort((a, b) => a.saiu - b.saiu)[0]; d.gente = d.gente.filter(q => q !== f); } const usadas = d.gente.map(q => q.c), livre = CORES.includes(o.cor) && !usadas.includes(o.cor) ? o.cor : CORES.find(c => !usadas.includes(c));
       let nome = o.nome, k = 2; while (d.gente.some(q => q.n.toLowerCase() === nome.toLowerCase())) nome = o.nome.slice(0, 13) + " " + k++;
       g = { id: d.prox++, b: this.x.bilhete(), n: nome, c: livre, conta: o.conta || 0, p: 0, v: 0, saiu: agora, visto: false }; d.gente.push(g); this.guarda();
     }
     return { id: g.id, bilhete: g.b, codigo: d.codigo };
   }
+  /* Numa sala cheia, quem chega fica com o lugar de quem se ausentou há mais tempo; a meio de uma corrida não se mexe em ninguém. */
+  ausentes() { return this.fase === "sala" ? this.d.gente.filter(q => q.visto && !this.ligada(q.id)) : []; }
+  get cheia() { return this.d.gente.length >= MAX && !this.ausentes().length; }
   /* Quem abre o convite vê isto antes de entrar. */
-  resumo() { const g = this.pessoa(this.d.dono); return { de: g ? g.n : "", nomes: this.d.gente.filter(q => this.ligada(q.id)).map(q => q.n), cheia: this.d.gente.length >= MAX, aCorrer: this.fase !== "sala", pista: this.d.opc.pista, voltas: this.d.opc.voltas }; }
+  resumo() { const g = this.pessoa(this.d.dono); return { de: g ? g.n : "", nomes: this.d.gente.filter(q => this.ligada(q.id)).map(q => q.n), cheia: this.cheia, aCorrer: this.fase !== "sala", pista: this.d.opc.pista, voltas: this.d.opc.voltas }; }
   liga(L, bilhete) {
     const g = this.d.gente.find(q => q.b === bilhete); if (!g) return false; const antes = this.on.get(g.id); if (antes && antes.L && antes.L !== L) { const v = antes.L; antes.L = null; v.id = 0; v.fecha(4001, "noutro sitio"); }
-    L.id = g.id; const o = antes || { vez: 0, pronto: 0 }; Object.assign(o, { L, fora: false, ouvida: this.x.agora() }); this.on.set(g.id, o); g.saiu = 0; g.visto = true; if (this.semDono()) this.passaDono(); this.guarda(); this.todos();
+    L.id = g.id; const o = antes || { vez: 0, pronto: 0 }; Object.assign(o, { L, fora: false, ouvida: this.x.agora() }); this.on.set(g.id, o); g.saiu = 0; g.visto = true; if (g.conta && g.conta === this.d.criador) this.d.dono = g.id; else if (this.semDono()) this.passaDono(); this.guarda(); this.todos();
     if (this.fase !== "sala") { L.envia(this.cfg); if (this.fase === "corre") { L.envia(this.partida); L.envia(this.tabela()); } } else if (this.d.ultima) L.envia(this.d.ultima); return true;
   }
   /* A Cloudflare adormece uma sala parada e guarda as ligações: ao acordar, voltam a pôr-se no sítio, sem ninguém dar por isso. */
@@ -59,7 +62,7 @@ export class Sala {
     this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto();
   }
   sai(id) { const o = this.on.get(id); this.d.gente = this.d.gente.filter(g => g.id !== id); if (o) { const L = o.L; o.L = null; this.on.delete(id); if (L) { L.id = 0; L.fecha(4000, "saiu"); } } if (this.d.dono === id) this.passaDono(); if (!this.alguem) this.d.vazia = this.x.agora(); this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto(); }
-  /* Quem fez a sala manda nela. Se sair, espera-se um bocado por essa pessoa antes de passar a vez. */
+  /* Quem fez a sala manda nela. Se sair, espera-se um bocado por essa pessoa antes de passar a vez; quando volta, volta a mandar. */
   semDono() { const g = this.pessoa(this.d.dono); return !g || !this.ligada(g.id) && this.x.agora() - g.saiu >= DONO; }
   passaDono() { const g = this.d.gente.find(q => this.ligada(q.id)); if (g) this.d.dono = g.id; }
   /* Tira da lista quem saiu há muito, menos a meio de uma corrida. */
@@ -87,7 +90,7 @@ export class Sala {
     if (m.t === "cor") { if (this.fase === "sala" && CORES.includes(m.c) && !d.gente.some(q => q.c === m.c)) { g.c = m.c; this.guarda(); } this.todos(); }
     else if (m.t === "opc") { if (dono && this.fase === "sala") { d.opc = opcoes(m, d.opc); this.guarda(); } this.todos(); }
     else if (m.t === "comeca") { if (dono) this.comeca(); }
-    else if (m.t === "pronto") { if (this.cfg && m.r === this.cfg.r) { o.pronto = m.r; if (this.fase === "prepara") this.vePronto(); else if (this.fase === "corre") this.entrega(id); } }
+    else if (m.t === "pronto") { if (this.cfg && m.r === this.cfg.r) { o.pronto = m.r; if (this.fase === "prepara") this.vePronto(); else if (this.fase === "corre") { if (m.novo) this.assume(this.carroDe(id)); this.entrega(id); } } } /* novo: abriu a página a meio da corrida e não sabe por onde anda o seu carro */
     else if (m.t === "volta") this.passou(id, m);
     else if (m.t === "fora" || m.t === "aqui") { const f = m.t === "fora"; if (o.fora !== f) { o.fora = f; this.todos(); } if (this.fase === "prepara") this.vePronto(); if (this.fase === "corre") f ? this.assume(this.carroDe(id)) : this.entrega(id); }
     else if (m.t === "tira") { if (dono && m.id !== id && this.pessoa(m.id)) { const c = this.pessoa(m.id).conta; if (c) d.tirados.push(c); const q = this.on.get(m.id); if (q && q.L) { const l = q.L; q.L = null; l.id = 0; l.fecha(4003, "tirado"); } this.sai(m.id); } }
@@ -96,8 +99,8 @@ export class Sala {
   bytes(L, b) {
     const id = L.id, o = this.on.get(id), v = b instanceof DataView ? b : new DataView(b.buffer || b, b.byteOffset || 0, b.byteLength), tipo = v.byteLength ? v.getUint8(0) : 0;
     if (tipo === N.HORA && v.byteLength === 9) { L.envia(new Uint8Array(N.resposta(v.getFloat64(1), this.x.agora()))); return; }
-    if (tipo !== N.CARRO || v.byteLength !== 2 + N.TAM || !o || !this.R || this.fase !== "corre") return; const k = this.carroDe(id); if (!k) return; o.ouvida = this.x.agora();
-    if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */
+    if (tipo !== N.CARRO || v.byteLength !== 2 + N.TAM || !o || !this.R || this.fase !== "corre") return; const k = this.carroDe(id); if (!k) return;
+    if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */ o.ouvida = this.x.agora();
     B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - 180 || !this.podeSer(k, e)) return; if (k.auto) { k.auto = false; k.longe = N.longe(k, false); this.mudou = true; }
     e.n = k.n; k.longe.chega(e); const c = new DataView(new ArrayBuffer(N.TAM)); for (let j = 0; j < N.TAM; j++) c.setUint8(j, v.getUint8(2 + j)); c.setUint8(0, k.n); this.novas.set(k.n, c);
   }

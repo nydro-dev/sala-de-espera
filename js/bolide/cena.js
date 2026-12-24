@@ -71,6 +71,11 @@ export async function cena(tela, o = {}) {
     let m = 0, mm = 1e9; TV.forEach((q, j) => { let f = q.s - e.s; f = ((f % P.L) + P.L) % P.L; if (f > P.L - 70) f -= P.L; const p = f < 0 ? -f * 1.6 : f; if (p < mm) { mm = p; m = j; } }); const corta = m !== tvA; tvA = m; const q = TV[m], i = q.i; cam.position.set(P.x[i] - P.tz[i] * q.d, W.pistaY(i, q.d) + q.h, P.z[i] + P.tx[i] * q.d); alvo.set(e.x + Math.cos(e.h) * 1, y + .7, e.z + Math.sin(e.h) * 1); cam.up.set(0, 1, 0); cam.lookAt(alvo);
     const l = cam.position.distanceTo(alvo), f = lim(2 * Math.atan((larg < alt ? 7.5 : 5) / l) * 57.3, 8, 62); if (corta) { vis.fov = f; } fov(f, dt, 6); vis.ok = false;
   }
+  /* Na sala com amigos: os carros parados na grelha, vistos por quem está à frente deles, quase ao nível do chão, a deslizar devagar de um lado para o outro. */
+  function naGrelha(dt) {
+    const alto = larg < alt, s = P.grelha - 3.7, lado = P.polo > 0 ? -1 : 1, em = (s, d, h, v) => { const i = ((Math.round(s / P.ds) % P.n) + P.n) % P.n; return v.set(P.x[i] - P.tz[i] * d, W.pistaY(i, d) + h, P.z[i] + P.tx[i] * d); };
+    em(s + 9, lado * (3.6 + Math.sin(tempo * .17) * 1.3), 1.5, cam.position); em(s - 7, lado * -.4, .55, alvo); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(alto ? 50 : 34, dt, 6); vis.ok = false; tvA = -1;
+  }
   function fov(f, dt, k = 4) { vis.fov = Math.abs(vis.fov - f) > 30 ? f : mist(vis.fov, f, chega(dt, k)); if (Math.abs(cam.fov - vis.fov) > .01) { cam.fov = vis.fov; cam.updateProjectionMatrix(); } }
 
   /* ---------- Painel do volante ---------- */
@@ -104,11 +109,11 @@ export async function cena(tela, o = {}) {
     desvia(x, y) { dvx = x; dvy = y; if (x || y) cam.setViewOffset(larg, alt, x * larg, y * alt, larg, alt); else cam.clearViewOffset(); cam.updateProjectionMatrix(); },
     guia(s, v, forca) { uG.set(s, v, 0, forca); },
     fantasma(j, cor) { let f = fant[j]; if (!cor) { if (f) f.g.visible = false; return; } if (!f || f.cor !== cor) { if (f) c.remove(f.g); f = fant[j] = carro({ fantasma: cor }); f.cor = cor; f.g.rotation.order = "YZX"; c.add(f.g); } f.g.visible = true; return f; },
-    /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante; rs: os adversários, já interpolados e pela ordem em que vieram */
+    /* e: o carro já interpolado; gs: fantasmas [{ e, forca }]; p: o que mostra o painel do volante; soTV: visto da beira da pista ("grelha": parado, na partida); rs: os adversários, já interpolados e pela ordem em que vieram */
     desenha(e, dt, gs, p, soTV, rs) {
       tempo += dt; U.uTempo.value = tempo; U.uVel.value = lim((e.v - 25) / 45, 0, .9); const y = assenta(eu, e, dt, dentro ? 0 : 1); asa = asas(eu, e, dt); U.uCarro.value.set(e.x, e.z, Math.cos(e.h), Math.sin(e.h)); U.uCarroY.value = eu.y; eu.mat.uniforms.uLuzes.value = e.tr > .1 ? (Math.sin(tempo * 38) > -.2 ? 1 : .2) : 0; for (let j = 0; j < fant.length; j++) if (fant[j]) { const g = gs && gs[j]; fant[j].g.visible = !!g; if (g) { assenta(fant[j], g.e, dt, .6); asas(fant[j], g.e, dt); fant[j].mat.uniforms.uForca.value = g.forca; } }
       if (rv) { rv.grupo.visible = !!rs; if (rs) rs.forEach((q, j) => { const k = rv.carros[j]; k.fora = !q; if (q) { assenta(k, q, dt, 1); asas(k, q, dt); } }); }
-      fx.anda(e, eu, dt, cam, P); if (soTV) televisao(e, y, dt); else if (dentro) noCarro(e, dt, NELE[modo]); else deLonge(e, y, dt); if (modo === "cabina") { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
+      fx.anda(e, eu, dt, cam, P); if (soTV === "grelha") naGrelha(dt); else if (soTV) televisao(e, y, dt); else if (dentro) noCarro(e, dt, NELE[modo]); else deLonge(e, y, dt); if (modo === "cabina") { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * 1.35, chega(dt, 20))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .07; desenhaPainel(p); } }
       if (rv && rs) rv.desenha(cam, alt * r.getPixelRatio(), tempo); r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); r.clearDepth(); r.render(c2, cam2); }
     },
     /* onde se vê no ecrã, e a que distância, um ponto por cima do fantasma j ou do adversário j */
