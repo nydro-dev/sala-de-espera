@@ -53,6 +53,7 @@ test("uma mão no ecrã: só deixa assistir, guarda a meio e conta no fim", asyn
   const f = await estado(); assert.ok(f.fim); assert.equal(f.j.pontos[0] + f.j.pontos[1], 120);
   const v = R.valor(Math.max(...f.j.pontos), f.j.vazas[f.j.pontos[0] > f.j.pontos[1] ? 0 : 1]); assert.equal(f.placar[0] + f.placar[1], v);
   assert.match(await p.locator("#modal .big").textContent(), new RegExp(f.j.pontos[0] + "a " + f.j.pontos[1]));
-  await p.getByRole("button", { name: "Dar outra vez" }).click(); await p.waitForFunction(q => JSON.parse(localStorage.getItem("sde:sueca")).quemDa === (q + 1) % 4, f.quemDa);
+  /* Quem faz todas as vazas ganha logo a partida: o botão muda de nome. */
+  await p.getByRole("button", { name: Math.max(...f.placar) >= 4 ? "Nova partida" : "Dar outra vez" }).last().click(); await p.waitForFunction(q => JSON.parse(localStorage.getItem("sde:sueca")).quemDa === (q + 1) % 4, f.quemDa);
   assert.deepEqual(erros, []); await c.close();
 });
