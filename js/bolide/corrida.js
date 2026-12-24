@@ -56,10 +56,10 @@ export function corridas(J) {
   function passa(X, m) { for (const k of X.carros) copia(k.a, k.c); if (X.rede) X.rede.passo(m); else LC.passo(X, m); for (const k of X.carros) if (Math.abs(k.c.x - k.a.x) + Math.abs(k.c.z - k.a.z) > 9) copia(k.a, k.c); }
   const interpola = (X, f) => { for (const k of X.carros) { entre(k.E, k.a, k.c, f); if (k.vaga >= 0) X.vistos[k.vaga] = k === X.foco ? null : k.E; } return X.vistos; };
   /* Quanto tempo há para andar nesta imagem. Contra o computador, o que passou. Com amigos, o que puser a corrida à hora do servidor: um desacerto pequeno desfaz-se aos poucos,
-     sem se dar por ele; um grande (a app esteve escondida, a ligação mudou), de uma vez. */
+     sem se dar por ele; um grande (a app esteve escondida, a ligação mudou), ou depois de uma imagem que demorou, de uma vez. */
   function hora(X, sobra, dt) {
     const ap = X.rede; if (!ap) return sobra + dt; if (!ap.t0 || !ap.horas.certo) return sobra; const a = ap.alvo() - X.k, e = a - (sobra + dt) / DT;
-    return e > 15 || e < -15 ? Math.max(0, a) * DT : sobra + dt + lim(e * DT * .05, -.03 * dt, .03 * dt);
+    return dt > .09 || e > 15 || e < -15 ? Math.max(0, a) * DT : sobra + dt + lim(e * DT * .05, -.03 * dt, .03 * dt);
   }
 
   /* Segundos entre o carro a e o b, que vai atrás dele: há quanto tempo passou a por onde está b. */

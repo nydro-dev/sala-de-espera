@@ -101,7 +101,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/natal.js`: o Natal na sala, de 8 de dezembro a 6 de janeiro: datas, frases, caixa de música e azulejos das datas especiais. `js/natal3d.js` (grinalda, luzes e câmara) e `js/presepio3d.js` (as figuras de barro) só se carregam nessa época.
 - `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar). `img/natal/`: a sala enfeitada e, em folhas transparentes, os Reis e o Menino (repetir também quando mudarem `js/natal3d.js` ou `js/presepio3d.js`).
 - `img/parede-dia.webp` e `img/parede-noite.webp`: a parede de azulejo por trás dos ecrãs, gerada por `scripts/pintar-parede.js`.
-- `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor).
+- `testes/`: testes automáticos (menu e jogos, sala, 3D, sem rede e servidor). `testes/ao-vivo/` experimenta o site já publicado, com três navegadores a correr uns contra os outros no Bólide: só corre quando se pede (no GitHub, Actions, "Experimentar ao vivo").
 - `css/deitado.css`: o telemóvel deitado (tabuleiro à esquerda, o resto ao lado). O mesmo limite está em `ui.deitado()` (`js/core.js`).
 - `privacidade.html`: política de privacidade.
 - `404.html`, `robots.txt` e `cartao.jpg`: página de endereço errado, regras para motores de busca e a imagem que aparece ao partilhar o link (gerada por `scripts/fazer-cartao.js`).
