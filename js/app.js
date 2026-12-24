@@ -133,7 +133,19 @@
   let active = null, fromMenu = false, passOk = false, casinoOk = null;
   function go(id) { fromMenu = !!id && !active; location.hash = id ? "#/" + id : ""; }
   Sala.go = go;
+  /* Jogos com listas ou mapas grandes ("dados"): chegam ao abrir. Quem sair a meio já não é levado para o jogo. */
+  let volta = 0;
+  let menuY = 0, saiuDe = ""; /* onde se ia no menu e em que jogo se entrou, para voltar ao mesmo sítio */
+  function espera(p, board, g, abreJogo) {
+    const eu = volta, m = el("p", { class: "msg", role: "status" }, "A abrir…"); board.appendChild(m);
+    p.then(() => { if (eu !== volta) return; m.remove(); abreJogo(); }, () => {
+      if (eu !== volta) return;
+      m.textContent = navigator.onLine === false ? "Falta a internet para abrir este jogo pela primeira vez." : "Não foi possível abrir o jogo.";
+      const b = el("button", { class: "btn primary", type: "button" }, "Tentar outra vez"); b.onclick = route; m.after(b);
+    });
+  }
   function route() {
+    volta++;
     /* Endereço antigo: "Mudámo-nos" em vez da app (js/mudanca.js). */
     if (Sala.moving && Sala.moving.active()) { Sala.moving.show(); return; }
     /* O jogo que se chamava 2048 passou a chamar-se Dobra: os links antigos continuam a funcionar. */
@@ -192,6 +204,7 @@
     }
     if (!g || g.rankAs !== "casino") casinoOk = null;
     if (g && g.ready) {
+      if (!$("v-menu").hidden) menuY = scrollY; saiuDe = g.id; if (isDaily) menuY = 0; /* do desafio do dia volta-se à sala, onde o azulejo assenta */
       $("v-menu").hidden = true; $("v-game").hidden = false; if (Sala.sala) Sala.sala.esconder();
       const t = duelData ? "Duelo · " + g.name : isDaily ? (g.dailyTitle || g.name + " do dia") : g.name;
       $("g-title").textContent = t; document.title = t + " · Sala de Espera";
@@ -199,13 +212,18 @@
       $("v-game").dataset.g = g.id; /* cada jogo tem o seu material (css) */
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       if (duelData) Sala.duel.meio.troca(g.id, duelData.bid);
-      active = g; g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 });
-      if (!store.get("seenHelp:" + g.id, false) && !mesa) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
+      const abreJogo = () => {
+        active = g; g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 });
+        if (!store.get("seenHelp:" + g.id, false) && !mesa) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
+      };
+      const falta = g.dados && Sala.traz(g.dados); if (falta) espera(falta, body.board, g, abreJogo); else abreJogo();
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
       drawMenu();
+      const t = saiuDe && document.querySelector('.mn-tile[data-g="' + saiuDe + '"]'); saiuDe = "";
+      if (t) { if (menuY) t.focus({ preventScroll: true }); scrollTo(0, menuY); return; }
     }
-    scrollTo(0, 0);
+    scrollTo(0, 0); if (g && !modal.isOpen) $("g-title").focus({ preventScroll: true });
   }
   addEventListener("hashchange", route);
 
@@ -286,7 +304,8 @@
   if (SW) {
     let had = !!navigator.serviceWorker.controller; /* na primeira instalação não há nada a atualizar */
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) showUpdateBar(); had = true; });
-    addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => { reg = r; }).catch(() => {}));
+    /* Na primeira visita, a cópia para usar sem rede espera que a sala apareça: são muitos ficheiros a disputar a mesma ligação. */
+    addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("sw.js").then(r => { reg = r; }).catch(() => {}), had ? 0 : 3000));
     /* Sempre que se volta à app espreita se há versão nova (no máximo uma vez por minuto):
        no iPhone, a app instalada costuma voltar do fundo sem recarregar, e sem isto nunca via as novidades. */
     let lastCheck = Date.now();

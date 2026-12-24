@@ -66,6 +66,7 @@ body::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;backgrou
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+#g-title:focus{outline:none} /* recebe o foco ao abrir um jogo, só para o leitor de ecrã dizer onde se está */
 h1,h2,h3{margin:0;line-height:1.12}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -171,6 +172,9 @@ h1,h2,h3{margin:0;line-height:1.12}
 /* Textos só para rato e teclado, ou só para toque */
 @media (hover:none) and (pointer:coarse){.for-mouse{display:none!important}}
 @media (hover:hover),(pointer:fine){.for-touch{display:none!important}}
+
+/* Ecrãs muito estreitos: os números e o título cabem inteiros. */
+@media (max-width:339px){.stats{gap:6px 8px}.stat small{font-size:.76rem}.stat b{font-size:1.1rem}.stat.hl b{font-size:1.5rem}.topbar{gap:5px}.topbar h2{font-size:1.2rem;padding-left:0}.topbar .btn.ms-topo{padding:0 10px;font-size:.86rem}}
 
 @media (min-width:900px){
   .game{padding-top:20px;gap:18px}
@@ -391,7 +395,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .table .note{min-height:1.4em;text-align:center;font-weight:700;font-size:1rem;align-self:center}
 .table .note:not(:empty){margin:-4px 0;padding:4px 18px;border-radius:99px;background:rgba(5,30,22,.85)}
 .table>*{position:relative}
-.bj-pano{position:absolute!important;left:50%;top:50%;width:min(96%,560px);transform:translate(-50%,-50%)}
+.bj-pano{position:absolute!important;left:50%;top:42%;width:min(96%,560px);transform:translate(-50%,-50%)}
 .bj-aposta{display:grid;place-items:center;width:calc(var(--cw) * 1.5);height:calc(var(--cw) * 1.5);padding:6px;border-radius:50%;border:2px dashed rgba(246,244,236,.5);font-size:.86rem;font-weight:600;line-height:1.15;text-align:center}
 
 /* ===================== Blackjack ===================== */
@@ -519,6 +523,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .sl-slot svg{width:45%;height:45%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:0}
 .sl-slot.again{border-style:solid;border-color:var(--blue);color:var(--blue-ink)}
 .sl-slot.again svg{opacity:1}
+.sl-board .cur{outline:3px solid #E9AE2B;outline-offset:1px;visibility:visible}
 .sl-card{background:#FFFDF6;color:#101B36;border:1px solid #cfc8b2;box-shadow:0 1px 2px rgba(0,0,0,.18);font-weight:700;cursor:pointer;touch-action:none;will-change:transform;overflow:hidden}
 .sl-card.red{color:#C2452D}
 .sl-card .r{position:absolute;top:3%;left:6%;font-size:calc(var(--cw) * .3);line-height:1;letter-spacing:-.04em}
@@ -688,7 +693,7 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .nt-tx span{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nt-cost{flex:none;font-weight:700;font-size:.88rem;font-variant-numeric:tabular-nums;padding:4px 9px;border-radius:999px;background:var(--sunken);color:var(--ink)}
 .nt-row.ok .nt-cost{background:var(--yellow);color:var(--on-accent)}
-.nt-locked{opacity:.55}
+.nt-locked{opacity:.86}.nt-locked .nt-ic{opacity:.6}
 .nt-empty{text-align:left}
 .nt-dot{position:relative}
 .nt-dot::after{content:"";position:absolute;top:6px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--yellow)}

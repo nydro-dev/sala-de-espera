@@ -39,7 +39,8 @@ test("os adversários não espreitam: com as outras mãos trocadas, jogam a mesm
 });
 
 test("uma mão no ecrã: só deixa assistir, guarda a meio e conta no fim", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { parado: true, guardado: { "seenHelp:sueca": true } }), estado = () => p.evaluate(() => JSON.parse(localStorage.getItem("sde:sueca")));
+  /* Com o relógio verdadeiro: no simulado, os temporizadores da página já pararam duas vezes depois de a recarregar, só na máquina do GitHub. */
+  const { p, c, erros } = await pagina(A.b, A.url, { parado: true, semRelogio: true, guardado: { "seenHelp:sueca": true } }), estado = () => p.evaluate(() => JSON.parse(localStorage.getItem("sde:sueca")));
   const aVez = () => p.waitForFunction(() => /tua vez/.test(document.querySelector(".su-convite").textContent) || document.getElementById("modal").open, null, { timeout: 20000 });
   const joga = async () => { const d = await p.evaluate(() => { const l = [...document.querySelectorAll(".su-carta:not(:disabled)")]; if (l.length) l[0].click(); return l.length; }); return d; };
   await p.evaluate(() => { location.hash = "#/sueca"; }); await aVez();
@@ -52,6 +53,7 @@ test("uma mão no ecrã: só deixa assistir, guarda a meio e conta no fim", asyn
   const f = await estado(); assert.ok(f.fim); assert.equal(f.j.pontos[0] + f.j.pontos[1], 120);
   const v = R.valor(Math.max(...f.j.pontos), f.j.vazas[f.j.pontos[0] > f.j.pontos[1] ? 0 : 1]); assert.equal(f.placar[0] + f.placar[1], v);
   assert.match(await p.locator("#modal .big").textContent(), new RegExp(f.j.pontos[0] + "a " + f.j.pontos[1]));
-  await p.getByRole("button", { name: "Dar outra vez" }).click(); await p.waitForFunction(q => JSON.parse(localStorage.getItem("sde:sueca")).quemDa === (q + 1) % 4, f.quemDa);
+  /* Quem faz todas as vazas ganha logo a partida: o botão muda de nome. */
+  await p.getByRole("button", { name: Math.max(...f.placar) >= 4 ? "Nova partida" : "Dar outra vez" }).last().click(); await p.waitForFunction(q => JSON.parse(localStorage.getItem("sde:sueca")).quemDa === (q + 1) % 4, f.quemDa);
   assert.deepEqual(erros, []); await c.close();
 });

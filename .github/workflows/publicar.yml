@@ -45,7 +45,7 @@ jobs:
       - name: Confirmar o que está no ar
         run: |
           for i in 1 2 3 4 5 6; do
-            curl -fsS "https://saladeespera.pages.dev/sw.js?c=$GITHUB_SHA-$i" -o no-ar.js && cmp -s no-ar.js sw.js && { echo "No ar: $(grep -o 'sala-v[0-9]*' sw.js | tail -1)"; exit 0; }
+            curl -fsS "https://saladeespera.pages.dev/sw.js?c=$GITHUB_SHA-$i" -o no-ar.js && cmp -s no-ar.js .publicar/sw.js && { echo "No ar: $(grep -o 'sala-v[0-9]*' sw.js | tail -1)"; exit 0; }
             sleep 10
           done
           echo "::error::O site não está a servir a versão nova."; exit 1

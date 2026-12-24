@@ -118,7 +118,7 @@
     els = c; cur = -1; kbd = false;
     c.stats.innerHTML = ui.stat("Minas", "m-left", "hl") + ui.stat("Tempo", "m-time") + ui.stat("Recorde", "m-best");
     const scroll = el("div", { class: "mscroll" });
-    const grid = el("div", { class: "mgrid", id: "m-grid", role: "grid", "aria-label": "Campo de minas" });
+    const grid = el("div", { class: "mgrid", id: "m-grid", role: "group", "aria-label": "Campo de minas" });
     scroll.appendChild(grid);
     c.board.append(scroll, el("div", { class: "msg", id: "m-msg", role: "status" }));
 
@@ -152,6 +152,11 @@
       const t = e.target.closest(".mc"); if (!t) return;
       if (lpFired || lpCancel) { lpFired = lpCancel = false; return; }
       kbd = false; act(+t.dataset.i, M.flagMode ? "flag" : "open");
+    });
+    /* Com Tab entra-se no tabuleiro, e as setas partem daí. */
+    grid.addEventListener("focusin", e => {
+      const t = e.target.closest(".mc"), i = t && +t.dataset.i; if (!t || (kbd && cur === i) || !t.matches(":focus-visible")) return;
+      cur = i; kbd = true; render();
     });
     grid.addEventListener("contextmenu", e => {
       e.preventDefault();
@@ -200,7 +205,7 @@
     const g = document.getElementById("m-grid"); g.innerHTML = "";
     g.style.gridTemplateColumns = "repeat(" + M.w + ",var(--cs))";
     const frag = document.createDocumentFragment();
-    for (let i = 0; i < M.w * M.h; i++) frag.appendChild(el("div", { class: "mc", "data-i": i, role: "gridcell" }));
+    for (let i = 0; i < M.w * M.h; i++) frag.appendChild(el("div", { class: "mc", "data-i": i, role: "button", tabindex: "-1" }));
     g.appendChild(frag);
     sizeGrid();
   }
@@ -209,15 +214,16 @@
   function sizeGrid() {
     if (!els) return;
     /* No PC, os tabuleiros largos ocupam a largura toda e as estatísticas passam para baixo. */
-    els.board.parentNode.classList.toggle("wide-board", M.w > 16 && innerWidth >= 900);
+    els.board.parentNode.classList.toggle("wide-board", M.w > 16 && innerWidth >= 900 && !ui.deitado());
     const avail = els.board.clientWidth || innerWidth - 32;
-    const fit = Math.floor((avail - 10 - 2 * (M.w - 1)) / M.w);
+    const cabe = (px, n) => Math.floor((px - 10 - 2 * (n - 1)) / n), alto = innerHeight - 24;
+    const fit = ui.deitado() ? Math.min(cabe(avail, M.w), cabe(alto, M.h)) : cabe(avail, M.w);
     const small = fit < 28, zoom = small && zoomOn();
     const cs = zoom ? TOUCH_CS : clamp(fit, 16, 40);
     document.getElementById("m-grid").style.setProperty("--cs", cs + "px");
     const sc = els.board.querySelector(".mscroll");
     sc.classList.toggle("zoomed", zoom);
-    sc.style.maxHeight = zoom ? Math.max(300, ui.sobra(sc)) + "px" : "";
+    sc.style.maxHeight = zoom ? (ui.deitado() ? alto : Math.max(300, ui.sobra(sc))) + "px" : "";
     const b = document.getElementById("m-zoom");
     if (b) {
       b.hidden = !small;
@@ -293,6 +299,10 @@
       if (c.className !== cls) c.className = cls;
       if (c.dataset.h !== html) { c.innerHTML = html; c.dataset.h = html; }
       c.style.color = color;
+      /* O que um leitor de ecrã diz de cada casa; são centenas, por isso só se mexe nas que mudaram. */
+      const diz = M.open[i] ? M.num[i] ? M.num[i] + (M.num[i] > 1 ? " minas à volta" : " mina à volta") : "aberta" : M.flag[i] ? cls.includes("wrong") ? "bandeira errada" : "bandeira" : cls.includes("mine-show") ? "mina" : "tapada";
+      if (c.dataset.diz !== diz) { c.dataset.diz = diz; c.setAttribute("aria-label", "Linha " + ((i / M.w | 0) + 1) + ", coluna " + (i % M.w + 1) + ", " + diz); }
+      const tab = i === Math.max(0, cur) ? 0 : -1; if (c.tabIndex !== tab) c.tabIndex = tab;
     }
     const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
     set("m-left", M.m - f); set("m-time", fmtTime(M.time));
@@ -405,7 +415,7 @@
         if (k === "ArrowUp") cur = ((y + M.h - 1) % M.h) * M.w + x; if (k === "ArrowDown") cur = ((y + 1) % M.h) * M.w + x;
         if (k === "ArrowLeft") cur = y * M.w + (x + M.w - 1) % M.w; if (k === "ArrowRight") cur = y * M.w + (x + 1) % M.w;
       }
-      render(); const c = document.getElementById("m-grid").children[cur]; if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest", inline: "nearest" });
+      render(); const c = document.getElementById("m-grid").children[cur]; if (c && c.scrollIntoView) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: "nearest", inline: "nearest" }); }
       e.preventDefault();
     } else if ((k === " " || k === "Enter") && kbd && cur >= 0 && cur < n) { act(cur, "open"); e.preventDefault(); }
     else if ((k === "f" || k === "F") && kbd && cur >= 0) { act(cur, "flag"); e.preventDefault(); }

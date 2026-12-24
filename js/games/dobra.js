@@ -113,7 +113,7 @@
     if (!S && !load()) newGame(lastDiff());
     els = c; busy = false;
     c.stats.innerHTML = ui.stat("Pontos", "t-score", "hl") + ui.stat("Recorde", "t-best") + ui.stat("Maior peça", "t-big") + ui.stat("Desfazer", "t-undo");
-    const board = el("div", { class: "t-board", id: "t-board", role: "grid", "aria-label": "Tabuleiro" });
+    const board = el("div", { class: "t-board", id: "t-board", role: "img", "aria-label": "Tabuleiro" });
     c.board.append(board, el("div", { class: "msg", id: "t-msg", role: "status" }));
     const seg = duelD ? Sala.duel.tag(duelD) : ui.seg(DIFFS, S.diff, id => askNew(id), "Tabuleiro"); if (!duelD) seg.id = "t-diff";
     const row = el("div", { class: "casino-actions" });
@@ -169,10 +169,13 @@
         const v = t.v;
         node.className = "tile v" + Math.min(v, 4096) + (String(v).length > 3 ? " d" + String(v).length : "") + (t.born ? " born" : "") + (t.merged ? " merged" : "");
         node.firstChild.textContent = v;
-        node.setAttribute("aria-label", String(v));
       }
     }
-    if (!sliding) have.forEach(n => n.remove());
+    if (!sliding) {
+      have.forEach(n => n.remove());
+      const l = Array.from({ length: S.n }, () => Array(S.n).fill("vazia")); S.tiles.forEach(t => { if (!t.dead) l[t.r][t.c] = t.v; });
+      b.setAttribute("aria-label", "Tabuleiro. " + l.map((q, i) => "Linha " + (i + 1) + ": " + q.join(", ")).join(". "));
+    }
     const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
     set("t-score", fmtNum(S.score));
     const best = ranking.best("dobra", S.diff); set("t-best", best ? fmtNum(Math.max(best.score, S.score)) : (S.score ? fmtNum(S.score) : "—"));

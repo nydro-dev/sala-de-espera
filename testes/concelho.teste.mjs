@@ -7,6 +7,7 @@ import "../js/logic/concelho.js";
 const L = globalThis.SalaLogica.concelho, DIA = "2026-12-24", hora = DIA + "T10:30:00", visto = { "seenHelp:concelho": true };
 let A; before(async () => { A = await arranca(); }); after(() => A.fim());
 const guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:" + k)), k);
+const traz = p => p.evaluate(async () => { await Sala.traz(Sala.passaporte.DADOS); Sala.concelhos.prepara(); }); /* os contornos só chegam com o jogo */
 const abre = async (p, h) => { await p.evaluate(h => { location.hash = h; }, h); await p.locator(".cc-painel").waitFor(); };
 /* Escreve o nome no teclado do ecrã e toca no concelho certo (há nomes repetidos). */
 const tenta = (p, i) => p.evaluate(i => {
@@ -25,7 +26,7 @@ test("o calendário dá os 308 sem repetir, e as tentativas verificam-se", () =>
 });
 
 test("os dados: 308 concelhos, distritos certos, distâncias, rumos e vizinhos", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url);
+  const { p, c, erros } = await pagina(A.b, A.url); await traz(p);
   const r = await p.evaluate(() => {
     const P = Sala.passaporte, l = P.LISTA, de = (n, d) => l.findIndex(x => x.nome === n && (!d || x.d === d)), q = (a, b, d) => { const x = Sala.concelhos.pista(de(a), de(b, d)); return [x.km, x.r, !!x.viz]; };
     return { n: l.length, por: Object.fromEntries(Object.entries(P.DE).map(([d, x]) => [d, x.length])), nomes: new Set(l.map((_, i) => P.nome(i))).size, formas: l.every(x => /^M[\d-]/.test(x.forma) && /^M[\d-]/.test(x.mapa)),
@@ -67,7 +68,7 @@ test("seis falhas dizem qual era e não carimbam; o jogo livre carimba a azul", 
 
 test("o Passaporte: mapa, distritos, nomes só dos descobertos e dados estragados", async () => {
   const { p, c, erros } = await pagina(A.b, A.url, { hora, guardado: { passaporte: { 0: [DIA, 3, 1], 1: ["<img src=x>", 2, 0], 999: [DIA, 1, 0], x: 5 } } });
-  await p.evaluate(() => Sala.passaporte.abrir()); await p.locator(".pp-mapa path").first().waitFor();
+  await traz(p); await p.evaluate(() => Sala.passaporte.abrir()); await p.locator(".pp-mapa path").first().waitFor();
   assert.equal(await p.locator(".pp-mapa path").count(), 308); assert.equal(await p.locator(".pp-topo b").textContent(), "1"); assert.equal(await p.locator(".pp-mapa path.dia").count(), 1);
   await p.locator('.pp-regioes [data-d="1"]').click(); await p.waitForTimeout(600); assert.match(await p.locator(".pp-nota").textContent(), /Distrito de Aveiro: 1 de 19\. Águeda\./);
   const toca = i => p.evaluate(i => document.querySelector('.pp-mapa path[data-i="' + i + '"]').dispatchEvent(new MouseEvent("click", { bubbles: true })), i);

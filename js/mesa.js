@@ -62,16 +62,19 @@
     }
 
     const larga = () => W >= 700;
-    const lados = () => larga() ? [W / 2 - Math.min(250, W * .3), W / 2 + Math.min(250, W * .3)] : [W * .165, W * .84];
-    function lugares() { const y = T + (H - T) * .37 + 12, x = Math.max(46, W / 2 - 430), l = { centro: [W / 2, y], 1: [W - x, y - 8], 2: [W / 2, T + 46], 3: [x, y - 8] }; if (n === 2) l[1] = l[2]; return l; }
+    /* Telemóvel deitado: tudo sobe para os lados do centro, e a mão fica inteira à vista em baixo. */
+    const baixa = () => H < 500, k = () => Math.min(1, W / 812), alto = () => H - B - cw * 1.45 - (baixa() ? 66 : (W < 560 && !R.NA_MAO ? cw * 1.1 : 0) + (H < 700 ? 60 : 76));
+    const lados = () => baixa() ? [W / 2 - 215 * k(), W / 2 + 215 * k()] : larga() ? [W / 2 - Math.min(250, W * .3), W / 2 + Math.min(250, W * .3)] : [W * .165, W * .84];
+    function lugares() {
+      if (baixa()) { const x = 30 + parseFloat(getComputedStyle(barra).paddingLeft), y = alto() / 2, l = { centro: [W / 2, y], 1: [W - x, y + 8], 2: [W / 2 - 125 * k(), 44], 3: [x, y + 8] }; if (n === 2) l[1] = l[2]; return l; }
+      const y = T + (H - T) * .37 + 12, x = Math.max(46, W / 2 - 430), l = { centro: [W / 2, y], 1: [W - x, y - 8], 2: [W / 2, T + 46], 3: [x, y - 8] }; if (n === 2) l[1] = l[2]; return l; }
     function mede() {
       W = M.clientWidth; H = M.clientHeight; T = barra.offsetHeight; B = parseFloat(getComputedStyle(M).paddingBottom) || 0;
-      cw = Math.min(W * .205, H * .135, 104); M.style.setProperty("--cw", cw + "px");
-      const l = lugares(), [e, d] = lados(), curta = R.NA_MAO; outros.forEach(i => { if (!gente[i]) return; gente[i].style.left = l[i][0] + "px"; gente[i].style.top = l[i][1] + "px"; });
-      $m(".su-trunfo").style.cssText = "left:" + e + "px;top:" + (T + 6) + "px"; $m(".su-conta").style.cssText = "left:" + d + "px;top:" + (T + 6) + "px";
-      const alto = H - B - cw * 1.45 - (W < 560 && !curta ? cw * 1.1 : 0) - (H < 700 ? 60 : 76);
-      M.style.setProperty("--alto", alto + "px"); $m(".su-convite").style.top = alto + "px"; $m(".su-dar").style.top = l.centro[1] - 24 + "px";
-      $m(".su-monte").style.cssText = "left:" + lados()[0] + "px;top:" + (T + 88 + cw * 1.02) + "px";
+      cw = Math.min(W * .205, H * (baixa() ? .17 : .135), 104); M.style.setProperty("--cw", cw + "px");
+      const l = lugares(), [e, d] = lados(), topo = baixa() ? 72 : T + 6; M.classList.toggle("baixa", baixa()); outros.forEach(i => { if (!gente[i]) return; gente[i].style.left = l[i][0] + "px"; gente[i].style.top = l[i][1] + "px"; });
+      $m(".su-trunfo").style.cssText = "left:" + e + "px;top:" + topo + "px"; $m(".su-conta").style.cssText = "left:" + d + "px;top:" + topo + "px";
+      M.style.setProperty("--alto", alto() + "px"); $m(".su-convite").style.top = alto() + "px"; $m(".su-dar").style.top = l.centro[1] - 24 + "px";
+      $m(".su-monte").style.cssText = "left:" + lados()[0] + "px;top:" + (emMonte()[1] + cw * .54) + "px";
       if (j) arruma();
     }
     const poe = (e, x, y, r, z, s) => { e.style.transform = `translate(${x - cw / 2}px,${y - cw * .725}px) rotate(${r}deg) scale(${s == null ? 1 : s})`; e.style.zIndex = z; };
@@ -79,7 +82,7 @@
     function mostra(x) { const e = x.e; if (e.dataset.f !== x.c) { e.innerHTML = face(x.c); e.dataset.f = x.c; e.setAttribute("aria-label", nome(x.c)); e.removeAttribute("aria-hidden"); } return e; }
     const minha = c => m[0].find(x => x.c === c).e;
     const ordena = () => { if (!R.NA_MAO) j.maos[0].sort((a, b) => (a[0] === j.trunfo) - (b[0] === j.trunfo) || "ECPO".indexOf(a[0]) - "ECPO".indexOf(b[0]) || R.forca(a) - R.forca(b)); };
-    const emMonte = () => [lados()[0], T + 88 + cw * .48];
+    const emMonte = () => [lados()[0], (baixa() ? 140 : T + 88) + cw * .48];
     /* A tua mão: em leque numa fila no PC, em duas filas no telemóvel, para tocar sem falhar. */
     function arruma() {
       const mao = j.maos[0].filter(c => m[0].some(x => x.c === c)), estreita = W < 560, filas = estreita && mao.length > 5 ? [mao.slice(0, Math.ceil(mao.length / 2)), mao.slice(Math.ceil(mao.length / 2))] : [mao];
@@ -88,7 +91,7 @@
         const d = i - (m[p].length - 1) / 2, e = x.e, s = sitio(p);
         /* A carta do trunfo de quem deu fica à vista até sair. */
         if (x === indicador) { mostra(x); poe(e, ...emMonte(), -6, 2, .66); return; }
-        if (s === 2) larga() ? poe(e, l[p][0] + d * 5 + 62 + cw * .34, l[p][1] + 6, d * 5, 3 + i, .5) : poe(e, l[p][0] + d * 6, l[p][1] + 58 + cw * .36 + Math.abs(d) * .8, d * 3, 3 + i, .46); else poe(e, l[p][0] + (s === 1 ? 1 : -1) * 4, l[p][1] + (H < 700 ? 54 : 62) + cw * .4 + d * 3, 90 + d * 4, 3 + i, H < 700 ? .42 : .5);
+        if (s === 2) baixa() ? poe(e, l[p][0] - 54 - cw * .34 + d * 4, l[p][1] - 6, d * 5, 3 + i, .42) : larga() ? poe(e, l[p][0] + d * 5 + 62 + cw * .34, l[p][1] + 6, d * 5, 3 + i, .5) : poe(e, l[p][0] + d * 6, l[p][1] + 58 + cw * .36 + Math.abs(d) * .8, d * 3, 3 + i, .46); else poe(e, l[p][0] + (s === 1 ? 1 : -1) * 4, l[p][1] + (H < 700 ? 54 : 62) + cw * .4 + d * 3, 90 + d * 4, 3 + i, H < 700 ? .42 : .5);
       }));
       /* O monte (Bisca): a carta do trunfo atravessada por baixo, e quantas faltam. */
       const [mx, my] = emMonte(), falta = noMonte;
@@ -103,7 +106,7 @@
     const convite = t => { const e = $m(".su-convite"); if (e.textContent !== t) e.textContent = t; };
     function conta(pl) {
       if (pl) placar = pl;
-      const lado = (t, k) => `<div aria-label="${t}: ${j ? j.pontos[k] : 0} pontos, ${placar[k]} jogos"><b>${j ? j.pontos[k] : 0}</b><span>${t}</span><i>${vezes(ATE, q => `<u${q < placar[k] ? ' class="on"' : ""}></u>`)}</i></div>`;
+      const lado = (t, k) => `<div role="group" aria-label="${t}: ${j ? j.pontos[k] : 0} pontos, ${placar[k]} jogos"><b>${j ? j.pontos[k] : 0}</b><span>${t}</span><i>${vezes(ATE, q => `<u${q < placar[k] ? ' class="on"' : ""}></u>`)}</i></div>`;
       $m(".su-conta").innerHTML = lado(o.lados[0], 0) + lado(o.lados[1], 1);
     }
     const trunfo = t => { $m(".su-trunfo").innerHTML = t ? `<svg viewBox="-44 -48 88 92" aria-hidden="true">${naipeSVG(t, 0, 0, 1, cor(t))}</svg><span>Trunfo: ${NOMES[t]}</span>` : ""; };

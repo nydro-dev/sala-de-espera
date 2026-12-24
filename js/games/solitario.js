@@ -179,10 +179,10 @@
     duelD = wantDuel;
     if (duelD && S && S.bid !== duelD.bid) S = null;
     if (!S && !load()) newGame();
-    els = c; busy = false; drag = null;
+    els = c; busy = false; drag = null; K = null;
     c.stats.innerHTML = ui.stat("Pontos", "sl-score", "hl") + ui.stat("Tempo", "sl-time") + ui.stat("Jogadas", "sl-moves") + ui.stat("Recorde", "sl-best");
     const board = el("div", { class: "sl-board", id: "sl-board", role: "application", "aria-label": "Mesa do Solitário" });
-    c.board.append(board, el("div", { class: "msg", id: "sl-msg", role: "status" }));
+    c.board.append(board, el("div", { class: "msg", id: "sl-msg", role: "status" }), el("div", { class: "sr", id: "sl-voz", role: "status" }));
     els.board = board;
     const auto = el("button", { class: "btn primary block", type: "button", id: "sl-auto", hidden: true }, "Completar sozinho");
     auto.onclick = autoFinish;
@@ -197,7 +197,7 @@
       const bNew = el("button", { class: "btn", type: "button" }, ui.ICON.plus + "Novo jogo"); bNew.onclick = askNew;
       row.append(bUndo, bNew);
     }
-    const tip = el("p", { class: "hint" }, '<span class="for-touch">Toca numa carta para a mandar para o melhor sítio, ou arrasta-a.</span><span class="for-mouse">Clica numa carta para a mandar para o melhor sítio, ou arrasta-a. <kbd>Espaço</kbd> vira o baralho, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</span>');
+    const tip = el("p", { class: "hint" }, '<span class="for-touch">Toca numa carta para a mandar para o melhor sítio, ou arrasta-a.</span><span class="for-mouse">Clica numa carta para a mandar para o melhor sítio, ou arrasta-a. Teclado: setas, <kbd>Enter</kbd> joga, <kbd>Espaço</kbd> vira o baralho, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</span>');
     if (duelD) c.controls.append(Sala.duel.tag(duelD));
     else if (isDaily) c.controls.append(el("div", { class: "mode-tag" }, ui.ICON.cal + "Desafio de " + esc(daily.label(S.daily)) + " · 3 cartas"));
     c.controls.append(auto, row, tip);
@@ -218,14 +218,15 @@
   function build() {
     const b = els && els.board; if (!b) return;
     b.innerHTML = "";
-    const slot = (pile, i, text) => b.appendChild(el("div", { class: "sl-slot", "data-pile": pile, "data-i": i }, text || ""));
+    const LUGAR = { stock: "Baralho", waste: "Cartas viradas", found: "Fundação vazia", tab: "Coluna vazia" };
+    const slot = (pile, i, text) => b.appendChild(el("div", { class: "sl-slot", "data-pile": pile, "data-i": i, role: "img", "aria-label": LUGAR[pile] }, text || ""));
     slot("stock", 0, '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>');
     slot("waste", 0);
     for (let i = 0; i < 4; i++) slot("found", i, "A");
     for (let i = 0; i < 7; i++) slot("tab", i, "K");
     for (let c = 0; c < 52; c++) {
       const r = RANKS[rk(c)], s = SUITS[st(c)];
-      b.appendChild(el("div", { class: "sl-card" + (isRed(c) ? " red" : ""), "data-c": c, "aria-label": r + s }, '<span class="r">' + r + '</span><span class="s">' + s + '</span><span class="b">' + s + "</span>"));
+      b.appendChild(el("div", { class: "sl-card" + (isRed(c) ? " red" : ""), "data-c": c, role: "img" }, '<span class="r">' + r + '</span><span class="s">' + s + '</span><span class="b">' + s + "</span>"));
     }
     layout();
   }
@@ -234,7 +235,7 @@
     const W = b.clientWidth, gap = Math.max(4, Math.round(W * .013)), cw = (W - gap * 8) / 7, ch = cw * 1.4;
     const wide = innerWidth >= 900;
     const y0 = gap + ch + Math.max(10, gap * 2.5);
-    const maxH = Math.max(y0 + ch * 3.6, innerHeight - (wide ? 120 : 175));
+    const maxH = Math.max(y0 + ch * 3.6, innerHeight - (ui.deitado() ? 44 : wide ? 120 : 175));
     geo = { W, gap, cw, ch, y0, maxH, colX: i => gap + i * (cw + gap) };
     b.style.setProperty("--cw", cw + "px"); b.style.setProperty("--ch", ch + "px");
     b.querySelectorAll(".sl-slot").forEach(n => {
@@ -272,11 +273,11 @@
     const dragging = new Set(drag && drag.moved ? drag.cards : []);
     b.querySelectorAll(".sl-card").forEach(n => {
       const c = +n.dataset.c, p = P.get(c); if (!p) return;
-      n.classList.toggle("back", !p.up);
+      n.classList.toggle("back", !p.up); const diz = p.up ? falada(c) : "Carta tapada"; if (n.getAttribute("aria-label") !== diz) n.setAttribute("aria-label", diz);
       if (!dragging.has(c)) { n.style.transform = "translate(" + p.x + "px," + p.y + "px)"; n.style.zIndex = p.z; }
       if (flipped.has(c) && p.up) { n.classList.remove("flip"); void n.offsetWidth; n.classList.add("flip"); }
     });
-    flipped.clear();
+    flipped.clear(); marca();
     const stockSlot = b.querySelector('.sl-slot[data-pile="stock"]');
     if (stockSlot) stockSlot.classList.toggle("again", !S.stock.length && S.waste.length > 0);
     const set = (id, v) => { const x = document.getElementById(id); if (x) x.textContent = v; };
@@ -291,6 +292,7 @@
   /* ---------- Toque e arrastar ---------- */
   function down(e) {
     if (busy || S.over || (e.button && e.button > 0) || drag) return;
+    if (K) { K = null; marca(); }
     const n = e.target.closest(".sl-card,.sl-slot"); if (!n) return;
     if (n.classList.contains("sl-slot")) { if (n.dataset.pile === "stock") drawCards(); return; }
     const loc = where(+n.dataset.c); if (!loc) return;
@@ -337,9 +339,39 @@
     cards.forEach(c => { const n = node(c); n.classList.remove("nope"); void n.offsetWidth; n.classList.add("nope"); });
   }
 
+  /* ---------- Teclado ----------
+     Setas para andar de carta em carta (as sete colunas e, por cima, o baralho, as viradas e as fundações); Enter joga a carta. */
+  const falada = c => ({ A: "ás", J: "valete", Q: "dama", K: "rei" }[RANKS[rk(c)]] || RANKS[rk(c)]) + " de " + ["espadas", "copas", "ouros", "paus"][st(c)];
+  let K = null; /* { x: coluna de 0 a 6, y: -1 em cima, 0 ou mais nas cartas viradas da coluna } */
+  const LINHA = [["stock", 0], ["waste", 0], null, ["found", 0], ["found", 1], ["found", 2], ["found", 3]];
+  const viradas = x => S.tab[x].filter(o => o.up);
+  function alvo() {
+    if (!K || !els) return null;
+    const lugar = (p, i) => els.board.querySelector('.sl-slot[data-pile="' + p + '"][data-i="' + i + '"]');
+    if (K.y < 0) { const [p, i] = LINHA[K.x], l = p === "found" ? S.found[i] : S[p]; return l.length ? node(l[l.length - 1]) : lugar(p, i); }
+    const v = viradas(K.x); K.y = clamp(K.y, 0, Math.max(0, v.length - 1)); return v.length ? node(v[K.y].c) : lugar("tab", K.x);
+  }
+  function marca() { if (!els) return; const n = alvo(); els.board.querySelectorAll(".cur").forEach(x => x !== n && x.classList.remove("cur")); if (n) n.classList.add("cur"); }
+  function anda(k) {
+    if (!K) K = { x: 0, y: 99 };
+    else if (k === "ArrowLeft" || k === "ArrowRight") { const d = k === "ArrowLeft" ? 6 : 1; do K.x = (K.x + d) % 7; while (K.y < 0 && !LINHA[K.x]); if (K.y >= 0) K.y = 99; }
+    else if (k === "ArrowUp") { if (K.y > 0) K.y--; else if (K.y === 0) { if (!LINHA[K.x]) K.x = 1; K.y = -1; } }
+    else K.y = K.y < 0 ? 99 : K.y + 1;
+    marca(); const n = alvo(), v = document.getElementById("sl-voz"); if (n && v) v.textContent = n.getAttribute("aria-label") + (K.y >= 0 ? ", coluna " + (K.x + 1) : "");
+  }
+  function joga() {
+    const n = alvo(); if (!n || busy || S.over) return;
+    if (n.dataset.pile) { if (n.dataset.pile === "stock") drawCards(); return; }
+    const loc = where(+n.dataset.c); if (!loc) return; if (loc.type === "stock") return drawCards(); if (!loc.movable) return;
+    const t = bestTarget(loc); if (t) doMove(loc, t); else { nope(cardsAt(loc)); render(); }
+  }
+
   function onKey(e) {
     if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey)) { undo(); e.preventDefault(); return; }
-    if (e.key === " " || e.key === "Enter") { drawCards(); e.preventDefault(); }
+    if (e.target.closest && e.target.closest("button")) return;
+    if (/^Arrow(Up|Down|Left|Right)$/.test(e.key)) { anda(e.key); e.preventDefault(); }
+    else if (e.key === "Enter" && K) { joga(); e.preventDefault(); }
+    else if (e.key === " " || e.key === "Enter") { drawCards(); e.preventDefault(); }
   }
   function tick() {
     if (S && !S.over && S.moves) { S.time++; const t = document.getElementById("sl-time"); if (t) t.textContent = fmtTime(S.time); if (S.time % 10 === 0) save(); }
@@ -352,7 +384,7 @@
       "<li>Numa coluna vazia só entra um Rei (ou um grupo que comece por um Rei).</li>" +
       "<li>O baralho (em cima, à esquerda) vira 3 cartas de cada vez; só a de cima pode ser jogada. Quando acaba, toca no lugar vazio para voltar a virá-lo.</li></ul>" +
       "<h4>Controlos</h4><ul><li><b>Toque ou clique:</b> manda a carta para o melhor sítio possível (as fundações primeiro).</li><li><b>Arrastar:</b> leva a carta, ou o grupo, para onde quiseres.</li>" +
-      "<li><b>Teclado:</b> <kbd>Espaço</kbd> vira o baralho, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</li><li><b>Completar sozinho:</b> aparece quando já estão todas as cartas viradas.</li></ul>" +
+      "<li><b>Teclado:</b> as setas escolhem a carta, <kbd>Enter</kbd> manda-a para o melhor sítio, <kbd>Espaço</kbd> vira o baralho, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</li><li><b>Completar sozinho:</b> aparece quando já estão todas as cartas viradas.</li></ul>" +
       "<h4>Pontuação</h4><ul><li>+10 por carta nas fundações; +5 por carta do baralho levada para as colunas; +5 por cada carta tapada que se vira.</li>" +
       "<li>−15 se uma carta sair das fundações; −20 por cada volta ao baralho; −10 por cada desfazer.</li>" +
       "<li>Ao ganhar soma-se o bónus de tempo: 1000 pontos, que descem até 0 aos 15 minutos.</li><li>Só os jogos ganhos entram no top 10.</li></ul>" +
