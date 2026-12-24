@@ -1,4 +1,4 @@
-/* Sala de Espera — Circuito do Barlavento, a pista do Bólide (serve ao jogo e ao servidor, que confirma os tempos).
+/* Sala de Espera — Circuito do Barlavento, uma pista do Bólide (serve ao jogo e ao servidor, que confirma os tempos).
    A forma e as subidas são as de um circuito a sério do sul de Portugal; o nome é nosso.
    x, z, y: pontos de controlo de uma curva suave fechada, de 10 em 10 m a partir da meta, em centímetros (o primeiro e depois
    as diferenças). meia: meia largura; muroE e muroD: distância do eixo aos muros, à esquerda e à direita (decímetros).

@@ -35,8 +35,9 @@ test("abre sem rede", async () => {
   await p.waitForFunction(() => { const i = document.querySelector("#m-sala img"); return i.complete && i.naturalWidth > 0; }); assert.equal(await p.locator("#m-sala.natal").count(), 0);
   assert.equal(await p.evaluate(async () => typeof (await import(new URL("js/sala3d.js", document.baseURI).href)).criar), "function");
   await p.evaluate(() => { location.hash = "#/sudoku"; }); await p.locator("#g-board > *").first().waitFor();
-  /* O Bólide só se carrega ao abrir, mas os ficheiros dele também já cá estão. */
+  /* O Bólide só se carrega ao abrir, e o segundo circuito só quando se escolhe, mas os ficheiros deles também já cá estão. */
   await p.evaluate(() => { localStorage.setItem("sde:seenHelp:bolide", "true"); location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
+  await p.evaluate(() => Sala.modal.close(true)); await p.locator('[data-pista="linha"]').click(); await p.locator('.bo[data-modo="menu"] [data-pista="linha"][aria-checked="true"]').waitFor({ timeout: 90000 });
   /* o motor corre à parte da página e é carregado de outra maneira: tem de vir da cópia guardada na mesma */
   assert.equal(await p.evaluate(async () => { const a = new OfflineAudioContext(2, 4800, 48000); await a.audioWorklet.addModule(new URL("js/bolide/motor.js", document.baseURI)); return new AudioWorkletNode(a, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }).numberOfOutputs; }), 1);
   assert.deepEqual(erros.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);

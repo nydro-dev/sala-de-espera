@@ -186,6 +186,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-pistas .valter{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}
 .bo-fita{position:relative}
 .bo-dados{margin-top:3px;font-size:.93rem;line-height:1.350}
+.bo-pistas:not([hidden]) + .bo-dados{margin-top:9px}
 .bo-dados:empty{display:none}
 .bo-lado{display:grid;gap:10px;width:100%;max-width:520px}
 .bo-modos{display:grid;grid-template-columns:minmax(0,1.240fr) repeat(2,minmax(0,1fr));gap:3px;padding:4px;border-radius:18px;background:rgba(5,10,26,.72)}

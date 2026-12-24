@@ -12,6 +12,7 @@ import "../../js/logic/solitario.js";
 import "../../js/logic/palavras.js";
 import "../../js/logic/concelho.js";
 import "../../js/data/circuito-barlavento.js";
+import "../../js/data/circuito-linha.js";
 import "../../js/logic/bolide.js";
 import "../../js/data/validas.js";
 import "../../js/data/solucoes.js";
@@ -36,7 +37,7 @@ export const JOGOS = {
   dobra: ["s3", "s4", "s5"],
   palavras: ["dia"],
   concelho: ["dia"],
-  bolide: ["barlavento"]
+  bolide: ["barlavento", "linha"]
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */

@@ -1,6 +1,7 @@
 /* Bólide — o jogo: escolha do circuito, menu, partida lançada, relógio, comandos, fantasmas e gravação das voltas.
    A física está em js/logic/bolide.js (o servidor corre a mesma) e o desenho em cena.js; aqui decide-se o que acontece e quando. */
 import "../data/circuito-barlavento.js";
+import "../data/circuito-linha.js";
 import "../logic/bolide.js";
 import { cena } from "./cena.js";
 import { horaDe } from "./luz.js";
