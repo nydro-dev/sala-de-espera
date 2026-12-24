@@ -36,7 +36,9 @@ const TABELAS_AMIGOS = [
   "CREATE INDEX IF NOT EXISTS mesas_dono ON mesas (dono, criada)",
   /* estado: convite | lugar. */
   "CREATE TABLE IF NOT EXISTS mesa_gente (mesa INTEGER NOT NULL, conta INTEGER NOT NULL, estado TEXT NOT NULL, PRIMARY KEY (mesa, conta))",
-  "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)"
+  "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)",
+  /* Quantas salas de corridas (functions/api/corrida.js) cada conta abriu no dia. As salas em si não estão aqui: vivem em corridas/ e apagam-se sozinhas. */
+  "CREATE TABLE IF NOT EXISTS corridas (conta INTEGER NOT NULL, dia TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (conta, dia))"
 ];
 let prontas = false;
 export async function tabelasAmigos(env) {
@@ -193,6 +195,7 @@ export async function limpar(env) {
   await DB.batch([
     DB.prepare("DELETE FROM mesas WHERE mexida < ?1").bind(Date.now() - 12 * 36e5),
     DB.prepare("DELETE FROM mesa_gente WHERE mesa NOT IN (SELECT id FROM mesas)"),
+    DB.prepare("DELETE FROM corridas WHERE dia < ?1").bind(hoje()),
     DB.prepare("DELETE FROM duelos WHERE quando < ?1 OR (venceu IS NULL AND quando < ?2)").bind(d90, diasAtras(30)),
     DB.prepare("DELETE FROM amigos WHERE estado = 'pedido' AND quando < ?1").bind(d90),
     DB.prepare("UPDATE amigos SET estado = 'bloqueado' WHERE estado = 'recusado' AND quando < ?1").bind(d90),
@@ -218,7 +221,7 @@ export async function limpar(env) {
 export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncias WHERE autor = ?1 OR nome = (SELECT nome FROM contas WHERE id = ?1)").bind(id)]
   .concat(env.DB.prepare("DELETE FROM mesas WHERE id IN (SELECT mesa FROM mesa_gente WHERE conta = ?1 AND estado = 'lugar')").bind(id), env.DB.prepare("DELETE FROM mesa_gente WHERE conta = ?1 OR mesa NOT IN (SELECT id FROM mesas)").bind(id))
   .concat(["amigos", "duelos"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE de = ?1 OR para = ?1").bind(id)))
-  .concat(["convites", "melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
+  .concat(["convites", "corridas", "melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));
 export const apagarConta = async (env, id) => { await tabelasAmigos(env); return env.DB.batch(apagarContaSQL(env, id)); };
 

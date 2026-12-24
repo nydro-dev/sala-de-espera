@@ -7,6 +7,9 @@
   "use strict";
   const LG = raiz.SalaLogica, B = LG.bolide, { DT, PI } = B, lim = (v, a, b) => v < a ? a : v > b ? b : v;
 
+  /* Os aparelhos e o servidor têm de fazer exatamente as mesmas contas. Sobe-se este número quando mudam a física, os adversários ou o que vai pela rede: quem tiver a app de antes é convidado a atualizar. */
+  const VERSAO = 1;
+
   /* ---------- Um carro em 29 bytes ----------
      n: qual é (a ordem na grelha); marcas: 1 imune, 2 mudou de sítio num instante; q: em que passo estava assim (os 16 bits de baixo); m: o comando (ver codigo() em bolide.js) */
   const TAM = 29, IMUNE = 1, SALTO = 2, GRAU = 32767 / PI, dobra = h => { h = (h + PI) % (2 * PI); return h < 0 ? h + PI : h - PI; };
@@ -73,7 +76,8 @@
      menos se pode enganar. Aqui as horas são as do relógio do aparelho (ms), que nunca anda para trás. */
   function horas() {
     const l = []; return {
-      acerta(ida, la, volta) { l.push({ d: la - (ida + volta) / 2, r: volta - ida }); if (l.length > 9) l.shift(); },
+      /* Cada resposta só se pode enganar em metade do que demorou. Se duas não podem estar ambas certas, o relógio do aparelho parou pelo meio (dormiu): valem só as novas. */
+      acerta(ida, la, volta) { const n = { d: la - (ida + volta) / 2, r: volta - ida }; if (l.some(x => Math.abs(x.d - n.d) > (x.r + n.r) / 2 + 20)) l.length = 0; l.push(n); if (l.length > 9) l.shift(); }, esquece() { l.length = 0; },
       get certo() { return l.length > 0; }, get ida() { return l.length ? Math.min(...l.map(x => x.r)) : 0; },
       get dif() { let m = l[0]; for (const x of l) if (x.r <= m.r) m = x; return m ? m.d : 0; }
     };
@@ -92,6 +96,6 @@
   const pergunta = t => { const v = new DataView(new ArrayBuffer(9)); v.setUint8(0, HORA); v.setFloat64(1, t); return v.buffer; };
   const resposta = (t, la) => { const v = new DataView(new ArrayBuffer(17)); v.setUint8(0, HORA); v.setFloat64(1, t); v.setFloat64(9, la); return v.buffer; };
 
-  LG.rede = { TAM, IMUNE, SALTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, pergunta, resposta };
+  LG.rede = { VERSAO, TAM, IMUNE, SALTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, pergunta, resposta };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.rede;
 })(typeof globalThis !== "undefined" ? globalThis : this);

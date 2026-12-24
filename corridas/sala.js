@@ -23,9 +23,11 @@ export const DE_ORIGEM = { pista: "barlavento", voltas: 3, nivel: "medio", carro
 /* x: { agora(), sorte() de 0 a 1, bilhete(), guarda(dados), acorda(ms ou 0), relogio(ligado), apaga() }. d: o que ficou guardado, se a sala já existia. */
 export class Sala {
   constructor(x, d) {
-    this.x = x; this.d = d || { codigo: "", criada: x.agora(), dono: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null };
-    this.on = new Map(); /* id da pessoa -> { L, fora, ouvida, pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null; this.vazia = x.agora();
+    this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [] }; /* vazia: desde quando não há ninguém ligado */
+    this.on = new Map(); /* id da pessoa -> { L, fora, ouvida, pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null;
   }
+  get existe() { return !!this.d.codigo; }
+  get alguem() { for (const o of this.on.values()) if (o.L) return true; return false; }
   guarda() { this.x.guarda(this.d); this.marcaHora(); }
   pessoa(id) { return this.d.gente.find(g => g.id === id) || null; }
   ligada(id) { const o = this.on.get(id); return o && o.L ? o : null; }
@@ -36,24 +38,26 @@ export class Sala {
   entra(o) {
     const d = this.d, agora = this.x.agora(); let g = o.bilhete ? d.gente.find(q => q.b === o.bilhete) : null; if (!g && o.conta) g = d.gente.find(q => q.conta === o.conta) || null;
     if (!g) {
-      this.arruma(); if (d.gente.length >= MAX) return { erro: "cheia" }; const usadas = d.gente.map(q => q.c), livre = CORES.includes(o.cor) && !usadas.includes(o.cor) ? o.cor : CORES.find(c => !usadas.includes(c));
+      if (o.conta && d.tirados.includes(o.conta)) return { erro: "tirado" }; this.arruma(); if (d.gente.length >= MAX) return { erro: "cheia" }; const usadas = d.gente.map(q => q.c), livre = CORES.includes(o.cor) && !usadas.includes(o.cor) ? o.cor : CORES.find(c => !usadas.includes(c));
       let nome = o.nome, k = 2; while (d.gente.some(q => q.n.toLowerCase() === nome.toLowerCase())) nome = o.nome.slice(0, 13) + " " + k++;
       g = { id: d.prox++, b: this.x.bilhete(), n: nome, c: livre, conta: o.conta || 0, p: 0, v: 0, saiu: agora, visto: false }; d.gente.push(g); this.guarda();
     }
     return { id: g.id, bilhete: g.b, codigo: d.codigo };
   }
   /* Quem abre o convite vê isto antes de entrar. */
-  resumo() { const g = this.pessoa(this.d.dono); return { de: g ? g.n : "", gente: this.d.gente.filter(q => this.ligada(q.id)).length, cheia: this.d.gente.length >= MAX, aCorrer: this.fase !== "sala", pista: this.d.opc.pista, voltas: this.d.opc.voltas }; }
+  resumo() { const g = this.pessoa(this.d.dono); return { de: g ? g.n : "", nomes: this.d.gente.filter(q => this.ligada(q.id)).map(q => q.n), cheia: this.d.gente.length >= MAX, aCorrer: this.fase !== "sala", pista: this.d.opc.pista, voltas: this.d.opc.voltas }; }
   liga(L, bilhete) {
     const g = this.d.gente.find(q => q.b === bilhete); if (!g) return false; const antes = this.on.get(g.id); if (antes && antes.L && antes.L !== L) { const v = antes.L; antes.L = null; v.id = 0; v.fecha(4001, "noutro sitio"); }
     L.id = g.id; const o = antes || { vez: 0, pronto: 0 }; Object.assign(o, { L, fora: false, ouvida: this.x.agora() }); this.on.set(g.id, o); g.saiu = 0; g.visto = true; if (this.semDono()) this.passaDono(); this.guarda(); this.todos();
     if (this.fase !== "sala") { L.envia(this.cfg); if (this.fase === "corre") { L.envia(this.partida); L.envia(this.tabela()); } } else if (this.d.ultima) L.envia(this.d.ultima); return true;
   }
+  /* A Cloudflare adormece uma sala parada e guarda as ligações: ao acordar, voltam a pôr-se no sítio, sem ninguém dar por isso. */
+  retoma(L, id) { if (!this.pessoa(id)) return false; L.id = id; this.on.set(id, { L, vez: 0, pronto: 0, fora: false, ouvida: this.x.agora() }); return true; }
   desliga(L) {
-    const o = L.id && this.on.get(L.id); if (!o || o.L !== L) return; o.L = null; const g = this.pessoa(L.id); if (g) g.saiu = this.x.agora(); if (![...this.on.values()].some(q => q.L)) this.vazia = this.x.agora();
+    const o = L.id && this.on.get(L.id); if (!o || o.L !== L) return; o.L = null; const g = this.pessoa(L.id); if (g) g.saiu = this.x.agora(); if (!this.alguem) this.d.vazia = this.x.agora();
     this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto();
   }
-  sai(id) { const o = this.on.get(id); this.d.gente = this.d.gente.filter(g => g.id !== id); if (o) { const L = o.L; o.L = null; this.on.delete(id); if (L) { L.id = 0; L.fecha(4000, "saiu"); } } if (this.d.dono === id) this.passaDono(); if (![...this.on.values()].some(q => q.L)) this.vazia = this.x.agora(); this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto(); }
+  sai(id) { const o = this.on.get(id); this.d.gente = this.d.gente.filter(g => g.id !== id); if (o) { const L = o.L; o.L = null; this.on.delete(id); if (L) { L.id = 0; L.fecha(4000, "saiu"); } } if (this.d.dono === id) this.passaDono(); if (!this.alguem) this.d.vazia = this.x.agora(); this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto(); }
   /* Quem fez a sala manda nela. Se sair, espera-se um bocado por essa pessoa antes de passar a vez. */
   semDono() { const g = this.pessoa(this.d.dono); return !g || !this.ligada(g.id) && this.x.agora() - g.saiu >= DONO; }
   passaDono() { const g = this.d.gente.find(q => this.ligada(q.id)); if (g) this.d.dono = g.id; }
@@ -64,12 +68,12 @@ export class Sala {
   }
   /* A que horas é preciso voltar a olhar para isto, se não acontecer nada até lá. */
   marcaHora() {
-    const t = this.x.agora(), alguem = [...this.on.values()].some(q => q.L); if (this.fase !== "sala") return this.x.acorda(this.fase === "prepara" ? Math.max(t + 50, this.limite) : 0);
-    const l = alguem ? this.d.gente.filter(g => !this.ligada(g.id)).flatMap(g => [g.saiu + FORA].concat(g.id === this.d.dono ? g.saiu + DONO : [])).filter(q => q > t) : [this.vazia + VAZIA]; l.push(this.d.criada + VELHA); this.x.acorda(Math.max(t + 50, Math.min(...l)));
+    const t = this.x.agora(); if (this.fase !== "sala") return this.x.acorda(this.fase === "prepara" ? Math.max(t + 50, this.limite) : 0);
+    const l = this.alguem ? this.d.gente.filter(g => !this.ligada(g.id)).flatMap(g => [g.saiu + FORA].concat(g.id === this.d.dono ? g.saiu + DONO : [])).filter(q => q > t) : [this.d.vazia + VAZIA]; l.push(this.d.criada + VELHA); this.x.acorda(Math.max(t + 50, Math.min(...l)));
   }
   acordou() {
-    const t = this.x.agora(); if (this.fase === "prepara" && t >= this.limite) return this.parte(); if (this.fase !== "sala") return; const alguem = [...this.on.values()].some(q => q.L);
-    if (!alguem && t - this.vazia >= VAZIA || t - this.d.criada >= VELHA) { for (const o of this.on.values()) if (o.L) o.L.fecha(4004, "fechou"); this.x.apaga(); return; }
+    const t = this.x.agora(); if (this.fase === "prepara" && t >= this.limite) return this.parte(); if (this.fase !== "sala") return;
+    if (!this.alguem && t - this.d.vazia >= VAZIA || t - this.d.criada >= VELHA) { for (const o of this.on.values()) if (o.L) o.L.fecha(4004, "fechou"); this.x.apaga(); return; }
     if (this.arruma()) { this.guarda(); this.todos(); } else this.marcaHora();
   }
 
@@ -85,7 +89,7 @@ export class Sala {
     else if (m.t === "pronto") { if (this.cfg && m.r === this.cfg.r) { o.pronto = m.r; if (this.fase === "prepara") this.vePronto(); else if (this.fase === "corre") this.entrega(id); } }
     else if (m.t === "volta") this.passou(id, m);
     else if (m.t === "fora" || m.t === "aqui") { const f = m.t === "fora"; if (o.fora !== f) { o.fora = f; this.todos(); } if (this.fase === "prepara") this.vePronto(); if (this.fase === "corre") f ? this.assume(this.carroDe(id)) : this.entrega(id); }
-    else if (m.t === "tira") { if (dono && m.id !== id && this.pessoa(m.id)) { const q = this.on.get(m.id); if (q && q.L) { const l = q.L; q.L = null; l.id = 0; l.fecha(4003, "tirado"); } this.sai(m.id); } }
+    else if (m.t === "tira") { if (dono && m.id !== id && this.pessoa(m.id)) { const c = this.pessoa(m.id).conta; if (c) d.tirados.push(c); const q = this.on.get(m.id); if (q && q.L) { const l = q.L; q.L = null; l.id = 0; l.fecha(4003, "tirado"); } this.sai(m.id); } }
     else if (m.t === "sai") this.sai(id);
   }
   bytes(L, b) {
@@ -138,8 +142,8 @@ export class Sala {
     for (const q of R.avisos) if (q.tipo === "volta" || q.tipo === "fim") this.mudou = true; R.avisos.length = 0;
     if (novas.size) { this.manda(N.deCarros(R.k, [...novas.values()])); novas.clear(); this.calado = agora; } else if (!(agora - this.calado < 250)) { this.manda(N.deCarros(R.k, [])); this.calado = agora; }
     if (this.mudou) { this.mudou = false; this.acerta(); this.manda(this.tabela()); }
-    if (this.gentePronta() && !this.fimGente) this.fimGente = R.t; const ninguem = ![...this.on.values()].some(o => o.L);
-    if (R.carros.every(k => k.fim) || this.fimGente && R.t > this.fimGente + RESTO || R.vencedor && R.t > R.vencedor.fim + ATRASO || ninguem && agora - this.vazia > 20 * SEG || R.t > R.voltas * 300 + 60) this.termina();
+    if (this.gentePronta() && !this.fimGente) this.fimGente = R.t;
+    if (R.carros.every(k => k.fim) || this.fimGente && R.t > this.fimGente + RESTO || R.vencedor && R.t > R.vencedor.fim + ATRASO || !this.alguem && agora - this.d.vazia > 20 * SEG || R.t > R.voltas * 300 + 60) this.termina();
   }
   /* Já acabaram todas as pessoas que ainda estão a conduzir? */
   gentePronta() { return !!this.R && this.R.gente.every(k => k.fim || k.auto && !this.ligada(k.quem.id)); }
