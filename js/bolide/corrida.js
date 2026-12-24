@@ -191,7 +191,7 @@ export function corridas(J) {
     guia: () => LC.guia(X), /* os pedais de quem escolheu não os ter: guarda distância a quem vai à frente */
     /* o que mostra o volante, na cabina */
     painelDoVolante() { const eu = X.eu, o = X.ordem[eu.pos === 1 ? 1 : eu.pos - 2]; return { nome: ord(eu.pos), cone: eu.ar > .4 && eu.c.v > 40, dif: eu.pos === 1 ? -1 : 1, difT: X.t < 1.5 || !o ? "--" : eu.pos === 1 ? fosso(eu, o) : fosso(o, eu), tempo: relogio() }; },
-    larga() { const sm = J.som(); if (sm && X) sm.pelotao([]); X = null; veste(null); tMeta = -1; festa = 0; vozes = []; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; raiz.classList.remove("cone", "festa"); },
+    larga() { const sm = J.som(); if (sm && X) sm.pelotao([]); X = null; veste(null); tMeta = -1; festa = 0; vozes = []; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; for (const n of nomes) n.style.opacity = "0"; raiz.classList.remove("cone", "festa"); },
     outraPista() { V = null; X = null; F = null; }
   };
   function relogio() { const t = Math.max(0, X.t - X.eu.tVolta), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); }

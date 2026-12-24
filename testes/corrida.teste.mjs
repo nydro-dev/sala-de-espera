@@ -131,6 +131,12 @@ test("deitado: pausa na grelha e a meio, classificação, voltar à pista, parti
 });
 
 /* Rui, 23/12/2026: nada de imagem a tremer, nunca. Um toque ouve-se e desvia o carro, mas a câmara roda sempre devagar (o mesmo que se pede às voltas sem ninguém, em bolide.teste.mjs). */
+test("sair de uma corrida a meio não deixa nada dela no contra-relógio: nem nomes no ar, nem a classificação", async () => {
+  const { p, erros } = await abre({ guardado: { bolide: { ...MEU, tipo: "corrida", corrida: { nivel: "facil", voltas: 3, carros: 10, partida: "tras" } } } }), espera = f => p.waitForFunction(f, null, { timeout: 40000 }), nomes = () => p.evaluate(() => [...document.querySelectorAll(".bo-nome.r")].filter(n => +getComputedStyle(n).opacity > 0).length);
+  await p.getByRole("button", { name: "Arrancar" }).click(); await espera(() => J().modo === "corre"); await avanca(p, 300, .9); await espera(() => [...document.querySelectorAll(".bo-nome.r")].some(n => +n.style.opacity > .5)); await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Terminar" }).click();
+  await p.locator('.bo-modos [data-a="tempo"]').click(); await p.getByRole("button", { name: "Arrancar" }).click(); await espera(() => J().modo === "corre"); assert.equal(await nomes(), 0, "ficaram nomes no ar"); assert.equal(await p.locator(".bo-torre").isVisible(), false); assert.deepEqual(erros, []);
+});
+
 test("um toque de lado, uma pancada por trás ou bater em quem vai à frente não abana a imagem, em nenhuma das câmaras", async () => {
   const { p, erros } = await abre({ guardado: { bolide: { ...MEU, tipo: "corrida", pista: "linha" } } }), pior = {}; await p.locator('.bo[data-tipo="corrida"]').waitFor();
   for (const [width, height] of [[393, 852], [852, 393]]) {
