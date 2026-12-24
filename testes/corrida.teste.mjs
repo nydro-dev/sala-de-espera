@@ -126,6 +126,22 @@ test("deitado: pausa na grelha e a meio, classificação, voltar à pista, parti
   await p.evaluate(() => { location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"][data-tipo="corrida"]').waitFor({ timeout: 90000 }); assert.deepEqual(await marcados(p), ["Difícil", "1", "10", "Em último"]); assert.deepEqual(erros, []);
 });
 
+/* Rui, 23/12/2026: nada de imagem a tremer, nunca. Um toque ouve-se e desvia o carro, mas a câmara roda sempre devagar (o mesmo que se pede às voltas sem ninguém, em bolide.teste.mjs). */
+test("um toque de lado, uma pancada por trás ou bater em quem vai à frente não abana a imagem, em nenhuma das câmaras", async () => {
+  const { p, erros } = await abre({ guardado: { bolide: { ...MEU, tipo: "corrida", pista: "linha" } } }), pior = {}; await p.locator('.bo[data-tipo="corrida"]').waitFor();
+  for (const [width, height] of [[393, 852], [852, 393]]) {
+    await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor(); Object.assign(pior, await p.evaluate(() => {
+      const { s, P } = J(), { bolide: B, corrida: LC } = SalaLogica, o = {}; s.r.render = () => {};
+      for (const cam of ["longe", "halo", "cabina"]) for (const [nome, ds, dd, va, vb, lat] of [["de lado", 0, 2.05, 22, 22, -9], ["por trás", -5.35, 0, 45, 58, 0], ["à frente", 5.35, 0, 58, 45, 0]]) {
+        const R = LC.nova({ nivel: "medio", voltas: 1, carros: 2, lugar: 2, semente: 9 }), [b, a] = R.carros, poe = (k, s, d, v, l) => { const c = B.novo(s, d, 0); c.vx = Math.cos(c.h) * v - Math.sin(c.h) * l; c.vz = Math.sin(c.h) * v + Math.cos(c.h) * l; c.v = v; k.c = c; k.reage = 9; }; LC.larga(R); poe(a, 3900, 0, va, 0); poe(b, 3400, 0, 0, 0); s.muda(cam); s.salta(); let antes = null, muda = null, m = 0, toques = 0, v = 0;
+        for (let k = 0; k < 150; k++) { if (k === 60) { const i = a.c.i; poe(b, a.c.s + ds, a.c.d + dd, vb, lat); v = a.c.v; } LC.passo(R, B.piloto(a.c, .7, 0)); toques += R.avisos.filter(q => q.tipo === "toque").length; R.avisos.length = 0; s.desenha(a.c, 1 / 60, null, null, false, []); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]]; if (muda && k > 40) for (const q of [0, 1]) m = Math.max(m, Math.abs(d[q] - muda[q]) * 57.3 * innerHeight / s.cam.fov); antes = agora; muda = d; }
+        o[[innerWidth, cam, nome].join(" ")] = [+m.toFixed(2), toques];
+      } return o;
+    }));
+  }
+  assert.equal(Object.keys(pior).length, 18); for (const k in pior) assert.ok(pior[k][1] > 0 && pior[k][0] < 1, k + ": " + JSON.stringify(pior)); assert.deepEqual(erros, []);
+});
+
 test("cabe tudo nas corridas: escolher, grelha, correr, pausa e resultado, em todos os ecrãs, sem nada cortado nem por cima de nada", async () => {
   const { p, c, erros } = await abre({ parado: true, guardado: { bolide: { ...MEU, vezes: 0, tipo: "corrida", pista: "linha", corrida: { nivel: "dificil", voltas: 10, carros: 10, partida: "tras" }, corridas: { "linha:facil": { vezes: 2, vitorias: 1, pos: 1, de: 10 }, "linha:extremo": { vezes: 1, vitorias: 0, pos: 10, de: 10 } }, pistas: { linha: { medalha: "Bronze", melhor: { ms: 86543, parciais: [27000, 55000] } } } } } }), cdp = await c.newCDPSession(p), faltas = []; await p.locator('.bo[data-tipo="corrida"]').waitFor(); await p.evaluate(() => { J().s.desenha = () => {}; });
   const percorre = async (fase, ve) => { for (const e of ECRAS) { const [w, h, cima, dir, baixo, esq] = e; await noEcra(p, cdp, e); await p.evaluate(() => new Promise(f => { let k = 0; const g = () => ++k > 3 ? f() : requestAnimationFrame(g); g(); })); for (const x of await p.evaluate(ve, { x: esq, y: cima, X: w - dir, Y: h - baixo, deitado: w > h, fase })) faltas.push(`${fase} ${w}x${h}: ${x}`); } };

@@ -140,7 +140,7 @@ export function corridas(J) {
     passo(m) { passa(X, m); for (const q of X.avisos) trata(q); X.avisos.length = 0; },
     guia: () => LC.guia(X), /* os pedais de quem escolheu não os ter: guarda distância a quem vai à frente */
     /* o que mostra o volante, na cabina */
-    painelDoVolante() { const eu = X.eu, o = X.ordem[eu.pos === 1 ? 1 : eu.pos - 2]; return { nome: ord(eu.pos), dif: eu.pos === 1 ? -1 : 1, difT: X.t < 1.5 || !o ? "--" : eu.pos === 1 ? fosso(eu, o) : fosso(o, eu), tempo: relogio() }; },
+    painelDoVolante() { const eu = X.eu, o = X.ordem[eu.pos === 1 ? 1 : eu.pos - 2]; return { nome: ord(eu.pos), cone: eu.ar > .4 && eu.c.v > 40, dif: eu.pos === 1 ? -1 : 1, difT: X.t < 1.5 || !o ? "--" : eu.pos === 1 ? fosso(eu, o) : fosso(o, eu), tempo: relogio() }; },
     larga() { const sm = J.som(); if (sm && X) sm.pelotao([]); X = null; vozes = []; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; raiz.classList.remove("cone", "festa"); },
     outraPista() { V = null; X = null; }
   };
