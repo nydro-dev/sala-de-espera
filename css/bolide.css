@@ -177,15 +177,15 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-sub{margin-top:6px;font-size:1.200rem;font-weight:600}
 .bo-sub:empty{display:none}
 /* os circuitos: um botão para cada um, com o contorno dele e a medalha que lá se tem */
-.bo-pistas{display:flex;gap:8px;margin:12px -18px 0;padding-inline:18px;overflow-x:auto;scrollbar-width:none}
+.bo-pistas{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .bo-pistas[hidden]{display:none}
-.bo-pistas button{flex:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 15px 0 11px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.050rem;font-weight:600;white-space:nowrap}
+.bo-pistas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px 0 10px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.050rem;font-weight:600;white-space:nowrap}
 .bo-pistas button[aria-checked="true"]{background:var(--papel);color:#101B36;font-weight:700}
 .bo-pistas svg{display:block;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linejoin:round}
 .bo-pistas i{width:12px;height:12px;border-radius:50%;background:var(--m);box-shadow:inset 0 0 0 1.500px rgba(8,15,36,.35)}
 .bo-pistas .valter{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}
 .bo-fita{position:relative}
-.bo-dados{margin-top:3px;font-size:.93rem;line-height:1.350}
+.bo-dados{margin-top:3px;font-size:.93rem;font-weight:500;line-height:1.350;text-shadow:0 0 3px rgba(8,15,36,.9),0 0 9px rgba(8,15,36,.8)} /* o carro passa por trás */
 .bo-pistas:not([hidden]) + .bo-dados{margin-top:9px}
 .bo-dados:empty{display:none}
 .bo-lado{display:grid;gap:10px;width:100%;max-width:520px}
@@ -220,16 +220,25 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo[data-lado="largo"] .bo-painel{flex-direction:row;align-items:stretch;gap:24px;padding:0;background:linear-gradient(90deg,rgba(8,15,36,.66),rgba(8,15,36,.06) 46%)}
 .bo[data-lado="largo"][data-modo="pausa"] .bo-painel{background:rgba(8,15,36,.72)}
 .bo[data-lado="largo"] .bo-capa{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--c) + 58px) 0 calc(var(--b) + 16px) calc(var(--e) + 20px)}
-.bo[data-lado="largo"] .bo-lado{flex:none;align-content:center;width:calc(min(390px,46vw) + var(--d));max-width:none;gap:clamp(5px,1.600vh,14px);padding:calc(var(--c) + 58px) calc(var(--d) + 18px) calc(var(--b) + 12px) 18px;background:rgba(8,15,36,.86);overflow-y:auto;touch-action:pan-y}
-.bo[data-lado="largo"] .bo-linha{min-height:clamp(31px,8.400vh,46px)}
+.bo[data-lado="largo"] .bo-lado{flex:none;display:flex;flex-direction:column;width:calc(min(390px,46vw) + var(--d));max-width:none;gap:clamp(5px,1.600vh,14px);padding:calc(var(--c) + 58px) calc(var(--d) + 18px) max(12px,calc(var(--b) + 2px)) 18px;background:rgba(8,15,36,.86);overflow-y:auto;touch-action:pan-y}
+/* as linhas dos tempos encolhem até o painel caber; se nem assim couber, começa em cima e corre */
+.bo[data-lado="largo"] .bo-lado>*{flex:none}
+.bo[data-lado="largo"] .bo-lado .bo-tabela{flex:0 1 auto;display:flex;flex-direction:column;min-height:154px}
+.bo[data-lado="largo"] .bo-linha{flex:0 1 46px;min-height:0}
+.bo[data-lado="largo"] .bo-modos{margin-top:auto}
+.bo[data-lado="largo"] .bo-acoes{margin-bottom:auto}
 /* deitado, a placa fica à esquerda do meio, para se continuar a ver a reta */
 .bo[data-lado="largo"] .bo-placa{top:calc(var(--c) + 12px);left:max(calc(var(--e) + 282px),calc(50% - 142px))}
-.bo[data-lado="largo"] .bo-dica{top:calc(var(--c) + 66px)}
+.bo[data-lado="largo"] .bo-dica{top:calc(var(--c) + 66px);max-width:min(430px,calc(100vw - 2*max(var(--e),var(--d)) - 284px))}
 .bo[data-lado="largo"] .bo-repor{top:36%}
 .bo[data-lado="largo"] .bo-aviso{top:calc(var(--c) + 66px)}
 .bo[data-lado="largo"] .bo-conta{top:calc(var(--c) + 134px)}
 .bo[data-lado="largo"] .bo-conta b{font-size:min(7.500rem,23vh)}
 /* de pé num ecrã baixo, ou com as barras do navegador à mostra */
+@media (max-width:380px) and (max-height:820px){
+  .bo[data-lado="alto"] .bo-painel{gap:8px}
+  .bo[data-lado="alto"] .bo-capa h3{font-size:3.300rem}
+}
 @media (max-height:740px){
   .bo[data-lado="alto"] .bo-painel{gap:8px}
   .bo[data-lado="alto"] .bo-capa h3{font-size:3rem}
@@ -237,17 +246,25 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="alto"] .bo-lado{gap:8px}
   .bo[data-lado="alto"] .bo-linha{min-height:42px}
 }
-@media (max-height:620px){
+@media (max-height:680px){
+  .bo[data-lado="alto"] .bo-linha{min-height:37px}
+  .bo[data-lado="alto"] .bo-modos button{min-height:42px}
   .bo[data-lado="alto"] .bo-acoes{position:sticky;bottom:calc(var(--b) + 12px)}
   .bo[data-lado="alto"] .bo-acoes::before{content:"";position:absolute;inset:-10px -18px calc(-16px - var(--b));z-index:-1;background:linear-gradient(rgba(8,15,36,0),#0A1228 14px)}
 }
-@media (max-height:430px){
+/* telemóveis deitados e janelas pequenas */
+@media (max-height:460px),(max-width:760px){
   .bo[data-lado="largo"] .bo-capa h3{font-size:3rem}
   .bo[data-lado="largo"][data-modo="pausa"] .bo-capa h3{font-size:2.500rem}
   .bo[data-lado="largo"] .bo-lado{padding-top:calc(var(--c) + 10px);width:calc(min(440px,60vw) + var(--d))}
   /* só a primeira linha tem de deixar lugar aos botões do canto */
-  .bo[data-lado="largo"] .bo-modos{margin-right:102px}
-  .bo[data-lado="largo"] .bo-modos button{min-height:40px;padding-inline:2px;font-size:min(.9rem,2vw)}
+  .bo[data-lado="largo"] .bo-modos{grid-template-columns:auto auto auto;margin-right:102px}
+  .bo[data-lado="largo"] .bo-modos button{min-height:40px;padding-inline:1px;font-size:min(.9rem,1.950vw)}
+  .bo[data-lado="largo"] .bo-modos small{font-size:min(.78rem,1.800vw)}
+  /* o contorno fica por cima do nome, para os circuitos caberem ao lado uns dos outros */
+  .bo[data-lado="largo"] .bo-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:2px 10px;padding:7px 13px 6px;font-size:1rem;line-height:1.200;text-align:left}
+  .bo[data-lado="largo"] .bo-pistas span{grid-area:2/1/auto/-1}
+  .bo[data-lado="largo"] .bo-pistas i{grid-area:1/2}
   .bo[data-lado="largo"] .bo-linha{font-size:1rem}
   .bo[data-lado="largo"] .bo-acoes .btn{min-height:42px;gap:5px;font-size:.9rem}
   .bo[data-lado="largo"] .bo-acoes .btn svg{width:17px;height:17px}
@@ -256,6 +273,30 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="largo"] .bo-placa{left:max(calc(var(--e) + 266px),calc(50% - 124px));width:216px;padding:8px 9px}
   .bo[data-lado="largo"] .bo-placa small{font-size:.92rem}
   .bo[data-lado="largo"] .bo-dados{display:none}
+}
+@media (max-height:359px){
+  .bo[data-lado="largo"] .bo-pergunta{display:none}
+  .bo[data-lado="largo"] .bo-lado .bo-tabela{gap:0;min-height:145px}
+}
+@media (max-height:330px){
+  .bo[data-lado="largo"] .bo-dica{left:calc(var(--e) + 14px);max-width:min(430px,calc(100vw - var(--e) - var(--d) - 156px));transform:none;padding:7px 13px;font-size:.9rem;line-height:1.300}
+}
+@media (max-width:374px),(max-width:600px) and (orientation:landscape){
+  .bo-linha{gap:6px;padding:0 8px}
+  .bo[data-lado="largo"] .bo-pistas button{gap:2px 6px;padding-inline:9px}
+}
+/* os telemóveis mais estreitos de todos, com 320 px */
+@media (max-width:359px){
+  .bo-pistas button{gap:6px;padding:0 9px 0 7px;font-size:1rem}
+  .bo-pistas svg{width:30px;height:21px}
+  .bo-rel b{font-size:1.700rem}
+  .bo-dica{padding:8px 12px;font-size:.92rem}
+  .bo[data-lado="alto"] .bo-dif{left:calc(50% + 10px);font-size:1.050rem;padding-inline:8px}
+  .bo[data-lado="alto"] .bo-dif.grande{font-size:1.100rem;padding-inline:7px}
+  .bo-modos button{font-size:.78rem}
+  .bo-linha em{display:none}
+  .bo-acoes{gap:6px}
+  .bo-acoes .btn{gap:3px;padding:0;font-size:.86rem}
 }
 @media (min-width:1100px) and (min-height:640px){
   .bo-capa h3{font-size:6.500rem}

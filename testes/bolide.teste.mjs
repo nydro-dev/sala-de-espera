@@ -182,6 +182,33 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   await toque("touchStart", onde[2][0] + 6, onde[2][1]); assert.ok(Math.abs((await agora()).vol) < .12); await toque("touchMove", onde[2][0] + 56, onde[2][1]); assert.ok((await agora()).vol > .4); await toque("touchEnd"); assert.deepEqual(erros, []);
 });
 
+/* O menu, a pausa e a dica das primeiras voltas em todos os ecrãs, dos mais pequenos ao computador. Com o entalhe de lado, o botão do segundo circuito ficava escondido atrás do painel. */
+const ECRAS = [...TELEMOVEIS, [740, 360, 0, 0, 0, 0], [812, 375, 0, 50, 21, 50], [852, 342, 0, 59, 21, 59], [874, 402, 0, 62, 21, 62], [956, 440, 0, 62, 21, 62], [600, 450, 0, 0, 0, 0], [1366, 768, 0, 0, 0, 0], [375, 812, 50, 0, 34, 0], [360, 800, 0, 0, 0, 0], [440, 956, 62, 0, 34, 0]];
+test("cabe tudo: os circuitos, os tempos e os botões veem-se inteiros em todos os ecrãs, e a dica das primeiras voltas não tapa nada", async () => {
+  const volta = medalha => ({ medalha, melhor: { ms: 86543, parciais: [27000, 55000] } }), { p, c, erros } = await abre({ guardado: { bolide: { pista: "linha", ...volta("Prata"), pistas: { linha: volta("Bronze") } } } }), cdp = await c.newCDPSession(p), faltas = [];
+  const percorre = async (fase, ve) => { for (const [width, height, top, right, bottom, left] of ECRAS) {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left } }); await p.setViewportSize({ width, height }); await p.locator(`.bo[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
+    await p.evaluate(() => new Promise(f => { let k = 0; const g = () => ++k > 4 ? f() : requestAnimationFrame(g); g(); })); for (const x of await p.evaluate(ve, { x: left, y: top, X: width - right, Y: height - bottom, deitado: width > height })) faltas.push(`${fase} ${width}x${height}: ${x}`);
+  } };
+  const painel = e => {
+    const f = [], q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth), r = n => n.getBoundingClientRect(), nome = n => n.querySelector("span, b") && !n.closest(".bo-modos") ? n.querySelector("span, b").textContent : n.textContent || n.getAttribute("aria-label"), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const lado = r(q(".bo-lado")[0]), circuitos = q(".bo-pistas button"), botoes = q(".bo-modos button, .bo-linha, .bo-acoes .btn"), rola = q(".bo-painel")[0], cabe = rola.scrollHeight <= rola.clientHeight + 1;
+    for (const n of [...circuitos, ...botoes]) { const b = r(n); if (b.left < e.x - 1 || b.right > e.X + 1) f.push(nome(n) + " sai para o lado"); if (n.scrollWidth > n.clientWidth + 2 || [...n.querySelectorAll("b")].some(t => t.scrollWidth > t.clientWidth)) f.push(nome(n) + " com o texto cortado");
+      /* de pé, num ecrã muito baixo, a lista corre por trás dos botões, que ficam sempre à vista */
+      if (b.top < e.y - 1 || b.bottom > e.Y + 1 && (cabe || !n.matches(".bo-linha"))) f.push(nome(n) + " sai em altura"); for (const t of q(".topbar .icon-btn")) if (toca(b, r(t))) f.push(nome(n) + " por baixo de um botão do canto"); }
+    for (const n of circuitos) { if (e.deitado && r(n).right > lado.left) f.push(nome(n) + " atrás do painel"); if (r(n).height < 44) f.push(nome(n) + " baixo demais para o dedo"); } if (!e.deitado || circuitos.length) for (const t of q(".topbar .icon-btn")) if (toca(r(q(".bo-capa h3")[0]), r(t))) f.push("o título por baixo de um botão do canto"); return f;
+  };
+  await percorre("menu", painel); assert.equal(await p.locator(".bo-pistas button").count(), 2); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 400, 0);
+  await percorre("corrida", e => {
+    const f = [], dica = document.querySelector(".bo-dica"), dif = document.querySelector(".bo-dif"), r = n => n.getBoundingClientRect(), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; dif.textContent = "+2.34";
+    for (const [volante, texto] of [["polegar", "Desliza o polegar para virar. Carrega no travão para travar: o carro acelera sozinho."], ["inclinar", "Inclina o telemóvel para virar. Carrega na metade esquerda do ecrã para travar e na direita para acelerar."]]) for (const mao of ["esquerda", "direita"]) {
+      J().usa({ volante, mao, ajuda: "manual" }); dica.textContent = texto; const b = r(dica); if (b.left < e.x || b.right > e.X) f.push("a dica sai do ecrã");
+      for (const n of document.querySelectorAll(".bo-rel, .bo-dif, .bo-mapa, .bo-vel, .bo-bts, .bo-leme, .bo-pedal, .bo-metade span")) if (n.offsetWidth && toca(b, r(n))) f.push(`a dica (${volante}, ${mao}) tapa ${n.className}`);
+    } for (const s of [".bo-rel", ".bo-bts"]) if (toca(r(dif), r(document.querySelector(s)))) f.push("a diferença por cima de " + s); return f;
+  });
+  await p.evaluate(() => J().usa({ volante: "polegar", mao: "esquerda", ajuda: "manual" })); await p.keyboard.press("Escape"); await p.locator('.bo[data-modo="pausa"]').waitFor(); await percorre("pausa", painel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []); await c.close();
+});
+
 /* Rui, 23/12/2026: "the motion sickness, it's horrible. The screen shake when you go over something, or you slow down, or you brake." Isto não pode voltar.
    Mede-se, em píxeis de ecrã e de uma imagem para a outra, quanto muda o andamento da câmara: a virar com a pista não treme, aos solavancos treme. */
 test("a imagem não treme: numa volta inteira, a travar, nas bermas e fora da pista, no telemóvel e no computador, a câmara nunca dá saltos", async () => {
