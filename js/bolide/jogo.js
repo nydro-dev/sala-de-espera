@@ -91,7 +91,7 @@ export async function abre(sitio, G) {
     larg = R.clientWidth || innerWidth; alto = R.clientHeight || innerHeight; const pe = alto > larg; R.dataset.lado = pe ? "alto" : "largo"; s.tamanho(larg, alto, dpr());
     /* No iPhone, a aplicação instalada pode ficar mais curta do que o ecrã (falha do sistema, WebKit 313800): sobra em baixo uma faixa onde não se consegue desenhar, só dar cor. A imagem acaba nessa cor. */
     const falta = pe && navigator.standalone === true ? screen.height - alto : 0; R.classList.toggle("curto", falta > 20 && falta < 110);
-    fm = tela2(D.mapa, pe ? 104 : 118, pe ? 50 : 54, { pe: 0, inclina: .72, exagero: 3.500, margem: 6 }); fm.desenha(fm.x, 1, 2); poeFita(); enquadra(); if (modo === "pausa" || modo === "retoma") desenha(0, 1);
+    fm = tela2(D.mapa, pe ? 104 : 118, pe ? 50 : 54, { pe: 0, inclina: .72, exagero: 3.500, margem: 6 }); fm.desenha(fm.x, 1, 2); poeFita(); enquadra(); pintado = false; if (modo === "pausa" || modo === "retoma") desenha(0, 1);
   }
   function poeFita() {
     const cx = D.fita.parentNode, q = cx.closest(".bo-painel"), w = Math.min(460, cx.clientWidth); let h = Math.min(w * .40, alto * (larg > alto ? .36 : .15)); if (w < 40) return;
@@ -237,7 +237,7 @@ export async function abre(sitio, G) {
   /* No menu passa na televisão a melhor volta de quem joga ou, enquanto não houver, a do piloto mais rápido da casa. Quem escolheu as corridas vê uma. */
   const demo = { c: null, a: {}, k: 0, log: null };
   function comecaDemo() { sobra = 0; pintado = false; s.salta(); if (contra()) return; const r = refs.eu || refs[MAIS_RAPIDO]; demo.c = B.carro(r.e); demo.log = r.log; demo.k = 0; copia(demo.a, demo.c); }
-  let espera = 0, pintado = false;
+  let espera = 0, pintado = false; /* pintado: com menos movimento, atrás do menu e do resultado fica uma imagem parada, que só se pinta outra vez quando muda o tamanho do ecrã ou a luz */
   function correDemo(dt) { if (contra()) { const e = K.montra(dt); if (fp) poePonto(D.fE, fp, e.s); pintado = true; return; } sobra = Math.min(sobra + dt, .2); while (sobra >= DT) { copia(demo.a, demo.c); B.passo(demo.c, demo.k < demo.log.length ? B.decifra(demo.log[demo.k++]) : B.piloto(demo.c, .955)); sobra -= DT; if (demo.c.ms) { const r = refs.eu || refs[MAIS_RAPIDO]; demo.c = B.carro(r.e); demo.log = r.log; demo.k = 0; copia(demo.a, demo.c); } } entre(E, demo.a, demo.c, sobra / DT); s.desenha(E, dt, null, null, true); if (fp) poePonto(D.fE, fp, E.s); pintado = true; }
   const poePonto = (n, f, d) => { const p = f.ponto(d); n.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px)"; };
 
@@ -263,7 +263,7 @@ export async function abre(sitio, G) {
   function quadro(agora) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
-    if (modo === "fim") { const festa = emFesta(); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt); const e = K.X && K.X.eu.E; if (festa && sm && e) { sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); K.ouve(dt, false, MOTOR[opc.motor]); } return; }
+    if (modo === "fim") { const festa = emFesta(); espera += dt; if (!festa && (espera < .031 || modal.isOpen)) return; dt = espera; espera = 0; K.depois(dt, festa || motion() || !pintado); pintado = !festa; const e = K.X && K.X.eu.E; if (festa && sm && e) { sm.anda(e, cx, cx.anda(e, dt), false, MOTOR[opc.motor]); K.ouve(dt, false, MOTOR[opc.motor]); } return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida" && viva()) { C.ac = comandos(C).ac; if (K.grelha(dt)) { poeModo("corre"); conta("Vai!"); } }
@@ -334,7 +334,7 @@ export async function abre(sitio, G) {
 
   /* ---------- Ligações ---------- */
   R.addEventListener("click", e => { const b = e.target.closest("[data-a],[data-breve]"); if (!b) return; if (b.dataset.breve) { toast(b.dataset.breve, 3500); return; } ({ pausa, camara: trocaCamara, tempo: () => escolheTipo("tempo"), corrida: () => escolheTipo("corrida"), repor() { pedeRepor = true; tParado = 0; R.classList.remove("parado"); } })[b.dataset.a](); });
-  const escondido = () => { if (document.hidden) pausa(); else { ult = performance.now(); } }, ligouComando = () => { comandoJogo = true; }, perdeu = e => { e.preventDefault(); pausa(); toast("O 3D parou. Sai do jogo e volta a entrar.", 6000); };
+  const escondido = () => { if (document.hidden) { pausa(); if (sm) sm.volume(false); /* a passar a meta já não há pausa, e o motor ficava a tocar */ } else { ult = performance.now(); } }, ligouComando = () => { comandoJogo = true; }, perdeu = e => { e.preventDefault(); pausa(); toast("O 3D parou. Sai do jogo e volta a entrar.", 6000); };
   addEventListener("keydown", tecla, true); addEventListener("keyup", tecla, true); addEventListener("blur", pausa); document.addEventListener("visibilitychange", escondido); addEventListener("gamepadconnected", ligouComando); D.tela.addEventListener("webglcontextlost", perdeu);
   let tRes = 0; vigia = new ResizeObserver(() => { cancelAnimationFrame(tRes); tRes = requestAnimationFrame(() => { if (!fim) tamanho(); }); }); vigia.observe(R);
 

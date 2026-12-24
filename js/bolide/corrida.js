@@ -100,8 +100,8 @@ export function corridas(J) {
     D.fala.textContent = "Acabaste em " + ord(eu.pos) + " de " + n + "."; if (eu.pos === 1) fx.confetti(); vibrate(eu.pos === 1 ? [30, 50, 30, 50, 70] : 40); if (sm) (eu.pos === 1 ? [784, 988, 1175, 1568] : eu.pos <= 3 ? [784, 988, 1175] : [784, 659]).forEach((f, j) => setTimeout(() => { const s = J.som(); if (s && X) s.apito(f, .24, .14); }, j * 130));
   }
   /* Depois da meta a corrida continua na televisão, com o carro de quem joga a guiar-se sozinho, até chegarem todos; e atrás do menu corre outra. */
-  function televisao(X, dt) { sobra = Math.min(sobra + dt, .2); while (sobra >= DT) { passa(X); if (X === V) X.avisos.length = 0; else { for (const q of X.avisos) if (q.tipo !== "toque") trata(q); X.avisos.length = 0; } sobra -= DT; } J.cena().desenha(X.eu.E, dt, null, null, true, interpola(X, sobra / DT)); }
-  function depois(dt) { televisao(X, dt); if (festa > 0 && (festa -= dt) <= 0) { raiz.classList.remove("festa"); J.resultado(); } else if (festa <= 0 && (tClasse -= dt) <= 0 && !X.pronta) { tClasse = .4; X.pronta = X.fase === "fim"; classe(); } }
+  function televisao(X, dt, pinta = true) { sobra = Math.min(sobra + dt, .2); while (sobra >= DT) { passa(X); if (X === V) X.avisos.length = 0; else { for (const q of X.avisos) if (q.tipo !== "toque") trata(q); X.avisos.length = 0; } sobra -= DT; } if (pinta) J.cena().desenha(X.eu.E, dt, null, null, true, interpola(X, sobra / DT)); }
+  function depois(dt, pinta) { televisao(X, dt, pinta); if (festa > 0 && (festa -= dt) <= 0) { raiz.classList.remove("festa"); J.resultado(); } else if (festa <= 0 && (tClasse -= dt) <= 0 && !X.pronta) { tClasse = .4; X.pronta = X.fase === "fim"; classe(); } }
   function montra(dt) { if (!V || V.P !== J.P()) V = monta({ voltas: 999 }), LC.larga(V), sobra = 0, J.cena().salta(); televisao(V, dt); return V.eu.E; }
 
   /* ---------- Classificação: na pausa, como vai; no fim, como ficou ---------- */
