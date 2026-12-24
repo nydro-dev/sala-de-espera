@@ -63,3 +63,17 @@ test("as estatísticas mostram a Sueca, que não tem ranking", async () => {
   await p.locator("#modal .tabs").getByRole("button", { name: "Ranking" }).click(); assert.equal(await jogo.count(), 0); assert.equal(await p.locator("#modal .rank-filters button[aria-pressed=true]").first().textContent(), "Bólide");
   assert.deepEqual(erros, []); await c.close();
 });
+
+test("sair logo de um jogo não deixa nada a correr por trás dele", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: Object.fromEntries(["sudoku", "concelho", "palavras", "minas", "soli", "dobra", "cobra"].map(g => ["seenHelp:" + g, true])) });
+  /* O que cada jogo deixou para o quadro seguinte só corre depois de se sair, como num aparelho lento. */
+  await p.evaluate(async () => {
+    const muda = h => new Promise(r => { addEventListener("hashchange", () => r(), { once: true }); location.hash = h; }), quadro = window.requestAnimationFrame, tira = window.cancelAnimationFrame;
+    for (const g of Sala.games.filter(g => g.ready && g.id !== "bolide")) for (const r of g.daily ? [g.id, g.id + "/dia"] : [g.id]) {
+      const presos = new Map(); let n = 0; window.requestAnimationFrame = f => { presos.set(++n, f); return n; }; window.cancelAnimationFrame = k => { presos.delete(k); };
+      await muda("#/" + r); const jogo = [...presos]; await muda(""); window.requestAnimationFrame = quadro; window.cancelAnimationFrame = tira;
+      for (const [k, f] of jogo) if (presos.has(k)) try { f(performance.now()); } catch (e) { console.error(r + ": " + e.message); }
+    }
+  });
+  assert.deepEqual(erros, []); await c.close();
+});

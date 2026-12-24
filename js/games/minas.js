@@ -52,7 +52,8 @@
   function toStart() {
     if (!els || M.start == null || M.state !== "ready") return;
     requestAnimationFrame(() => {
-      const sc = els && els.board.querySelector(".mscroll"), c = document.getElementById("m-grid").children[M.start];
+      if (!els) return; /* entretanto saiu-se do jogo */
+      const sc = els.board.querySelector(".mscroll"), c = document.getElementById("m-grid").children[M.start];
       if (!sc || !c) return;
       const a = sc.getBoundingClientRect(), b = c.getBoundingClientRect();
       sc.scrollLeft += b.left - a.left - (a.width - b.width) / 2;

@@ -29,10 +29,12 @@
   /* Ao sair ou mudar de conta. Ao entrar noutra, o convite que estava à espera fica. */
   function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); if (!entra) store.del("amigos:convite"); menu(); }
 
-  let pedido = null, ultimo = 0;
+  /* Dois pedidos ao mesmo tempo podem responder fora de ordem, e o que chega em último pode trazer o estado mais velho. "vez" conta
+     os estados que chegaram: se mudou enquanto se esperava pela resposta, ela já não serve e pergunta-se outra vez. */
+  let pedido = null, ultimo = 0, vez = 0;
   function guarda(d, calado) {
     if (!d || !Array.isArray(d.amigos) || !Array.isArray(d.duelos) || !Array.isArray(d.pedidos) || !Array.isArray(d.enviados)) return false;
-    const antes = S(); ultimo = Date.now();
+    const antes = S(); ultimo = Date.now(); vez++;
     store.set("amigos", { de: eu(), eu: d.eu, dia: d.dia, amigos: d.amigos, pedidos: d.pedidos, enviados: d.enviados, duelos: d.duelos, mesas: d.mesas || [] });
     if (antes && !calado) anuncia(antes);
     menu(); if (janela && janela.isConnected) desenha();
@@ -51,22 +53,27 @@
   }
   /* Pedido ao servidor. Devolve { ok, erro, data }; o estado novo vem em todas as respostas. */
   async function pede(caminho, corpo) {
-    const quem = eu(), r = await OL.api("POST", caminho, Object.assign({ dia: daily.today() }, corpo), OL.sessao());
+    const quem = eu(), n = vez, r = await OL.api("POST", caminho, Object.assign({ dia: daily.today() }, corpo), OL.sessao());
     if (r.status === 401) { modal.close(true); OL.sessaoTerminou(); return { ok: false, erro: "", status: 401 }; }
-    if (r.ok && quem === eu()) guarda(r.data, true);
+    if (r.ok && quem === eu()) { const cruzou = n !== vez; guarda(r.data, true); if (cruzou) atualiza(true); }
     return { ok: r.ok, status: r.status, data: r.data, erro: r.ok ? "" : OL.erroDe(r, "O servidor não respondeu. Tenta daqui a pouco.") };
   }
   /* Vai buscar o estado, no máximo de 20 em 20 segundos (a não ser com "ja"). */
   function atualiza(ja) {
     if (!OL.ligado()) return Promise.resolve(false);
-    if (pedido) return pedido;
+    if (pedido) { if (ja) vez++; return pedido; }
     if (!ja && Date.now() - ultimo < 20000) return Promise.resolve(true);
     ultimo = Date.now();
     pedido = (async () => {
       try {
-        await entrega(); const quem = eu(), r = await OL.api("GET", "amigos?dia=" + daily.today(), null, OL.sessao());
-        if (r.status === 401) { OL.sessaoTerminou(); menu(); return false; }
-        return r.ok && quem === eu() ? guarda(r.data) : false;
+        await entrega();
+        for (let k = 0; k < 4 && OL.ligado(); k++) {
+          const n = vez, q = OL.sessao(), r = await OL.api("GET", "amigos?dia=" + daily.today(), null, q);
+          if (q !== OL.sessao()) continue; /* mudou-se de conta */
+          if (r.status === 401) { OL.sessaoTerminou(); menu(); return false; }
+          if (!r.ok) return false; if (n === vez) return guarda(r.data);
+        }
+        return OL.ligado(); /* sempre a mudar: fica o que se sabe, que já é de agora */
       } finally { pedido = null; }
     })();
     return pedido;

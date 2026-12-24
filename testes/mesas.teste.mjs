@@ -178,8 +178,9 @@ for (const n of [4, 2]) test("na app: Dominó a " + n + ", entre dois aparelhos,
   await ateAoFim([p, q], 110, async () => { await foto(p, "domino-375-" + n); await foto(q, "domino-1280-" + n); });
   await foto(p, "domino-fim-" + n); const da = (await a.mesa(m.id)).d, db = (await b.mesa(m.id)).d; assert.ok(da.fim && db.fim); const v = Math.max(...da.placar);
   for (const x of [p, q]) { assert.equal(parseInt((await x.locator("#modal .big").textContent()).replace("+", "")), v); assert.equal(await x.locator(".do-abertas").count(), n - 1); assert.equal(await x.locator(".do-abertas i:empty").count(), 0); }
-  await outra(p); await outra(q); await p.waitForFunction(() => document.querySelectorAll('.do-pedra[data-p]').length >= 7);
-  /* Uma pedra que não se tem não entra. */
-  await a.me({ acao: "jogar", id: m.id, mao: 2, k: (await a.mesa(m.id)).d.jogada.saidas.length, carta: "77D" }, (await a.mesa(m.id)).d.fim ? 409 : ver((await a.mesa(m.id)).d).vez === 0 ? 422 : 409);
+  await outra(p); await outra(q); let d = da; while (d.mao === da.mao) d = (await a.mesa(m.id, d.v)).d; /* só depois de o servidor dar a mão nova */
+  await p.waitForFunction(() => !document.querySelector("#modal[open]") && document.querySelectorAll(".do-pedra[data-p]").length >= 7);
+  /* Uma pedra que não se tem não entra. Ninguém está a carregar em nada, por isso a mesa fica como a vimos. */
+  await a.me({ acao: "jogar", id: m.id, mao: d.mao, k: d.jogada.saidas.length, carta: "77D" }, ver(d).vez === 0 ? 422 : 409);
   assert.deepEqual([...pa.erros, ...pb.erros], []); await pa.c.close(); await pb.c.close();
 });

@@ -8,17 +8,15 @@ export const HOJE = "2026-12-22";
 export async function arranca() {
   const rede = await servir(), { url, fechar } = rede;
   const b = await chromium.launch(process.env.CHROME ? { channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] } : { args: ["--enable-unsafe-swiftshader"] });
-  return { url, b, rede, fim: async () => { await b.close(); fechar(); } };
+  return { url, b, rede, fim: async () => { for (const [p, erros] of abertas) if (!p.isClosed()) console.log("Página que uma falha deixou aberta: " + JSON.stringify({ como: await como(p), erros })); await b.close(); fechar(); } };
 }
-/* Quando uma espera não chega ao fim, o erro passa a dizer como estava a página: sem isto, uma falha que só acontece às vezes não se consegue explicar. */
+/* Como está uma página: sem isto, uma falha que só acontece às vezes não se consegue explicar. */
+const abertas = new Map();
+const como = p => Promise.race([p.evaluate(() => { const t = performance.now(), k = (globalThis.__pwClock || {}).controller, relogio = k ? { agora: k._now.ticks, espera: k._currentRealTimeTimer && { para: k._currentRealTimeTimer.callAt, aCorrer: !!k._currentRealTimeTimer.promise }, temporizadores: k._timers.size, primeiro: Math.min(...[...k._timers.values()].map(x => x.callAt)) } : "o verdadeiro", m = document.getElementById("modal"); return new Promise(r => setTimeout(() => r({ endereco: location.hash, pagina: document.readyState, app: !!(window.Sala && Sala.go), jogo: !document.getElementById("v-game").hidden, janela: m.open && m.innerText.slice(0, 300), texto: document.getElementById("v-game").innerText.slice(0, 300), relogio, "100 ms demoram": Math.round(performance.now() - t) }), 100)); }), new Promise(r => setTimeout(r, 3000, "não responde"))]).catch(String);
+/* Quando uma espera não chega ao fim, o erro passa a dizer como estava a página nessa altura. */
 function conta(p, erros) {
-  const espera = p.waitForFunction.bind(p), perdidos = []; p.on("requestfailed", r => perdidos.push(r.url() + " " + (r.failure() || {}).errorText));
-  p.waitForFunction = async (...a) => {
-    try { return await espera(...a); } catch (e) {
-      const como = await Promise.race([p.evaluate(() => { const t = performance.now(), k = (globalThis.__pwClock || {}).controller, relogio = k ? { agora: k._now.ticks, espera: k._currentRealTimeTimer && { para: k._currentRealTimeTimer.callAt, aCorrer: !!k._currentRealTimeTimer.promise }, temporizadores: k._timers.size, primeiro: Math.min(...[...k._timers.values()].map(x => x.callAt)) } : "o verdadeiro"; return new Promise(r => setTimeout(() => r({ endereco: location.hash, pagina: document.readyState, app: !!(window.Sala && Sala.go), jogo: !document.getElementById("v-game").hidden, janela: document.getElementById("modal").open, texto: document.getElementById("v-game").innerText.slice(0, 300), relogio, "100 ms demoram": Math.round(performance.now() - t) }), 100)); }), new Promise(r => setTimeout(r, 3000, "não responde"))]).catch(String);
-      e.message += "\nA página: " + JSON.stringify({ como, erros, perdidos }); throw e;
-    }
-  };
+  const espera = p.waitForFunction.bind(p), perdidos = []; p.on("requestfailed", r => perdidos.push(r.url() + " " + (r.failure() || {}).errorText)); abertas.set(p, erros);
+  p.waitForFunction = async (...a) => { try { return await espera(...a); } catch (e) { e.message += "\nA página: " + JSON.stringify({ como: await como(p), erros, perdidos }); throw e; } };
 }
 /* Página nova, com relógio certo, definições dadas, a lista de erros de JavaScript e a dos ficheiros pedidos. */
 export async function pagina(b, url, o = {}) {
