@@ -1,10 +1,10 @@
-/* Sala de Espera — mesas de Sueca e Bisca com amigos (Sala.mesas).
+/* Sala de Espera — mesas de Sueca, Bisca e Dominó com amigos (Sala.mesas).
    Pôr a mesa, chamar amigos ou mandar o código, esperar que se sentem e jogar. A mesa é a de js/mesa.js; o servidor
    (functions/api/mesas.js) baralha, confirma cada carta, joga pelas personagens e por quem se ausenta, e a cada um só
    manda as cartas que pode ver. O aparelho pergunta por novidades com um pedido que fica à espera delas. */
 (function () {
   "use strict";
-  const { el, esc, toast, modal, store, copyText, sound, vibrate, gameById, stats: ST } = Sala, OL = Sala.online, L = SalaLogica.mesa, MS = Sala.mesa;
+  const { el, esc, toast, modal, store, copyText, sound, vibrate, gameById, stats: ST } = Sala, OL = Sala.online, L = SalaLogica.mesa, MS = Sala.mesa, desenho = jogo => jogo === "domino" ? Sala.mesaDomino : MS, aoJogo = jogo => jogo === "domino" ? "ao Dominó" : "à " + gameById(jogo).name;
   const FRASES = ["Boa!", "Bem jogado!", "Que sorte…", "Ai, ai, ai.", "Então, essa carta?", "Desculpa!", "Mais uma?", "Até à próxima!"]; /* só o número vai ao servidor */
   const FALA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>', LIVRE = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#0c3529"/><circle cx="50" cy="50" r="46" fill="none" stroke="#F6F4EC" stroke-width="4" stroke-dasharray="9 8" opacity=".7"/></svg>';
   const pede = (corpo, m) => OL.api(m || "POST", m ? "mesas?" + corpo : "mesas", m ? null : corpo, OL.sessao());
@@ -16,7 +16,7 @@
   /* ---------- Na janela "Amigos" ---------- */
   function linhas(ms, linha, botao, fecho) {
     return ms.filter(x => gameById(x.jogo)).sort((a, b) => a.sentado - b.sentado).map(x => linha(Sala.miniCartaz(x.jogo), x.sentado ? nomeJogo(x.jogo) + (x.minha ? "" : " de " + x.de) : x.de + " chama-te",
-      x.sentado ? x.aJogar ? "A jogar" : "À espera de começar" : nomeJogo(x.jogo) + (x.jogo === "bisca" ? x.n === 2 ? " a dois" : " a quatro" : ""),
+      x.sentado ? x.aJogar ? "A jogar" : "À espera de começar" : nomeJogo(x.jogo) + (x.jogo !== "sueca" ? x.n === 2 ? " a dois" : " a quatro" : ""),
       fecho(b => { b.disabled = true; pede({ acao: x.sentado ? "sair" : "recusar", id: x.id }).then(r => { if (!r.ok) falhou(r); Sala.amigos.atualiza(true); }); }, x.sentado ? "Sair da mesa de " + nomeJogo(x.jogo) : "Recusar a mesa de " + x.de),
       botao(x.sentado ? "Voltar" : "Sentar-me", () => { modal.close(true); x.sentado ? vai(x.jogo, x.id) : senta({ id: x.id }); }, "primary p", (x.sentado ? "Voltar à mesa de " : "Sentar-me à mesa de ") + nomeJogo(x.jogo))));
   }
@@ -26,7 +26,7 @@
   }
 
   /* ---------- Pôr a mesa ---------- */
-  const MESAS = [["sueca", 4, "Sueca", "A pares"], ["bisca", 2, "Bisca a dois", "Um contra um"], ["bisca", 4, "Bisca a quatro", "A pares"]];
+  const MESAS = [["sueca", 4, "Sueca", "A pares"], ["bisca", 2, "Bisca a dois", "Um contra um"], ["bisca", 4, "Bisca a quatro", "A pares"], ["domino", 4, "Dominó a quatro", "A pares"], ["domino", 2, "Dominó a dois", "Um contra um"]];
   function nova(jogo) {
     if (!OL.ATIVO || !OL.ligado()) return Sala.amigos.mostrar();
     const amigos = Sala.amigos.lista(), quem = new Set(), box = el("div", { class: "am" }), gr = el("div", { class: "am-jogos", role: "group", "aria-label": "Jogo" });
@@ -40,12 +40,12 @@
       pede({ acao: "criar", jogo: g, n, para: [...quem] }).then(r => { a1 = false; if (!r.ok) return falhou(r); modal.close(true); vai(g, r.data.id); Sala.amigos.atualiza(true); });
     } }] });
   }
-  /* Bisca: a dois, a quatro ou com amigos. */
-  function jogadores(so) {
+  /* Bisca e Dominó: a dois, a quatro ou com amigos. */
+  function jogadores(id, so) {
     const box = el("div", { class: "am" }, so.jogadores() && "<p>Mudar de mesa começa uma partida nova.</p>");
     [[2, "A dois", "Contra o Avelino"], [4, "A quatro", "Com a Dona Graça, contra o Zé Manel e o Avelino"], [0, "Com amigos", "Cada um no seu aparelho"]].forEach(([n, t, s]) => {
       const b = el("button", { type: "button", class: "ms-op" }, "<b>" + t + "</b><small>" + s + (n === so.jogadores() ? " · a mesa de agora" : "") + "</small>");
-      b.onclick = () => { modal.close(true); if (!n) return nova("bisca"); if (n === so.jogadores()) return; so.troca(n); dispatchEvent(new Event("hashchange")); }; box.append(b);
+      b.onclick = () => { modal.close(true); if (!n) return nova(id); if (n === so.jogadores()) return; so.troca(n); dispatchEvent(new Event("hashchange")); }; box.append(b);
     });
     modal.open({ title: "Jogadores", body: box });
   }
@@ -67,7 +67,7 @@
   /* Entrou-se numa conta: senta-se à mesa que ficou à espera. */
   function entrou() { const p = store.get("mesas:convite", null); store.del("mesas:convite"); if (!p || Date.now() - p.em > 12 * 36e5) return false; senta({ codigo: p.c }); return true; }
   function partilha(d) {
-    const link = linkDe(d.codigo), texto = "Anda jogar à " + nomeJogo(d.jogo) + " comigo na Sala de Espera:\n" + link + "\nNa app instalada: Amigos e escreve " + d.codigo;
+    const link = linkDe(d.codigo), texto = "Anda jogar " + aoJogo(d.jogo) + " comigo na Sala de Espera:\n" + link + "\nNa app instalada: Amigos e escreve " + d.codigo;
     if (navigator.share) navigator.share({ text: texto }).catch(() => {}); else copyText(texto, "Convite copiado. Cola-o numa mensagem.");
   }
   function chama(id, sentados) {
@@ -78,14 +78,14 @@
 
   /* ---------- A mesa ligada ao servidor ---------- */
   function online(c, jogo, id) {
-    const R = L.REGRAS[jogo]; let T = null, d = null, vivo = true, j = null, mao = 0, mostrada = 0, recebido = 0, chaveGente = "", falaK = null, aPedir = false, regressa = true, segundos = 0, falhas = 0, acorda = [];
+    const R = L.REGRAS[jogo], ATE = L.ate(R), D = desenho(jogo); let T = null, d = null, vivo = true, j = null, mao = 0, mostrada = 0, recebido = 0, chaveGente = "", falaK = null, aPedir = false, regressa = true, segundos = 0, falhas = 0, acorda = [];
     const eu = () => d.lugares[0], mudou = () => new Promise(r => acorda.push(r)), toca = () => { const a = acorda; acorda = []; a.forEach(f => f()); };
     const nomeDe = s => s.b ? MS.GENTE[s.b].n : s.n, resto = () => d.prazo == null ? null : Math.ceil((d.prazo - (performance.now() - recebido)) / 1000);
     const pessoa = s => !s ? { n: "Livre", s: LIVRE, cls: "livre" } : s.b ? MS.GENTE[s.b] : { n: s.n, s: Sala.amigos.azulejo(s.id), cls: "amigo" + (s.a ? " fora" : "") };
 
     function recebe(n) {
       if (!vivo || !n || !n.id || (d && n.v <= d.v)) return; d = n; recebido = performance.now(); falhas = 0;
-      if (!T) { T = MS.monta(c, { R, n: d.n, gente: d.lugares.map((s, i) => i ? pessoa(s) : null), lados: MS.lados(d.n), saber }); T.conta(d.antes); botaoFrases(); falaK = d.fala ? d.fala.k : 0; }
+      if (!T) { T = D.monta(c, { R, n: d.n, gente: d.lugares.map((s, i) => i ? pessoa(s) : null), lados: MS.lados(d.n), saber }); T.conta(d.antes); botaoFrases(); falaK = d.fala ? d.fala.k : 0; }
       const k = JSON.stringify(d.lugares.map(s => s && [s.id, s.b, s.n, s.a])); if (k !== chaveGente) { chaveGente = k; T.pessoas(d.lugares.map((s, i) => i ? pessoa(s) : null)); }
       if (d.fala && d.fala.k !== falaK) { falaK = d.fala.k; if (d.fala.p) { T.fala(d.fala.p, FRASES[d.fala.f]); sound.tap(); } }
       espera(); if (eu().a && regressa) manda("voltar"); regressa = false; toca();
@@ -139,7 +139,7 @@
         if (j.saidas.length > s.length || j.maos[0].includes("?") || j.saidas.some((x, i) => x !== s[i])) { refaz(s); continue; }
         if (s.length - j.saidas.length > 2 * d.n) refaz(s.slice(0, s.length - 2));
         if (j.saidas.length < s.length) { const p = R.vez(j); T.vez(p); T.convite(""); if (p) await T.esp(480); if (vivo) await T.jogada(s[j.saidas.length]); continue; }
-        if (j.saidas.length === 40) { if (d.fim) { if (mostrada !== mao) acaba(); else convida(); } await mudou(); continue; }
+        if (L.terminou(R, j)) { if (d.fim) { if (mostrada !== mao) await acaba(); else convida(); } await mudou(); continue; }
         const p = R.vez(j), k = j.saidas.length, a = eu().a; T.botao(a ? "Voltar a jogar" : "", () => manda("voltar"));
         if (p === 0 && !a) {
           const x = await T.pede((async () => { while (vivo && d.mao === mao && d.jogada.saidas.length === k && !eu().a) await mudou(); return null; })()); if (!vivo) return; if (!x) continue;
@@ -162,15 +162,18 @@
       const m = d.jogada.ini.monte, c = m[m.length - k]; return c === "?" ? null : c;
     }
     const faltam = () => d.lugares.filter((s, i) => i && s && s.id && !s.a && !s.pronto).map(s => s.n);
-    function convida() { const pronto = eu().pronto, f = faltam(), fim = Math.max(...d.placar) >= MS.ATE; T.botao(pronto ? "" : fim ? "Nova partida" : "Dar as cartas", dar); T.convite(pronto && f.length ? "À espera de " + lista(f) + "." : ""); }
+    function convida() { const pronto = eu().pronto, f = faltam(), fim = Math.max(...d.placar) >= ATE; T.botao(pronto ? "" : fim ? "Nova partida" : jogo === "domino" ? "Dar as pedras" : "Dar as cartas", dar); T.convite(pronto && f.length ? "À espera de " + lista(f) + "." : ""); }
     const dar = () => { T.botao(""); manda("dar", { mao }); };
-    function acaba() {
-      mostrada = mao; T.vez(-1); T.convite(""); T.conta(d.placar); const nos = j.pontos[0] > j.pontos[1], partida = Math.max(...d.placar) >= MS.ATE;
-      if (partida && store.get("mesas:contada", "") !== id + ":" + mao) { store.set("mesas:contada", id + ":" + mao); ST.record(jogo, "amigos", { won: d.placar[0] >= MS.ATE, time: segundos }); }
-      convida(); if (!eu().pronto) MS.resultado(R, d.n, j.pontos, j.vazas[nos ? 0 : 1], d.placar, [], q => [{ label: "Ver a mesa" }, { label: q ? "Nova partida" : "Dar outra vez", primary: true, onClick: dar }]);
+    async function acaba() {
+      mostrada = mao; T.vez(-1); T.convite("");
+      /* As pedras que ficaram nas mãos dos outros só chegam agora. */
+      if (T.fecho) { j = L.refaz(R, d.jogada.ini, d.jogada.saidas); await T.fecho(j); if (!vivo || d.mao !== mao) return; }
+      T.conta(d.placar); const nos = j.pontos[0] > j.pontos[1], partida = Math.max(...d.placar) >= ATE;
+      if (partida && store.get("mesas:contada", "") !== id + ":" + mao) { store.set("mesas:contada", id + ":" + mao); ST.record(jogo, "amigos", { won: d.placar[0] >= ATE, time: segundos }); }
+      convida(); if (!eu().pronto) D.resultado(R, d.n, j.pontos, j.vazas[nos ? 0 : 1], d.placar, [], q => [{ label: "Ver a mesa" }, { label: q ? "Nova partida" : "Dar outra vez", primary: true, onClick: dar }], j, d.lugares.map(nomeDe));
     }
     /* Nos últimos 15 segundos vê-se o tempo a acabar. */
-    const relogio = setInterval(() => { segundos++; if (!T || !d || !d.jogada || d.fim || aPedir || !j || falhas) return; const t = resto(); if (t != null && t <= 15 && t >= 0 && d.mao === mao && j.saidas.length === d.jogada.saidas.length && R.vez(j) === 0 && !eu().a && T.M.querySelector(".su-carta:not(:disabled)")) { T.convite("É a tua vez: " + t + " s."); if (t === 10) { vibrate(60); sound.tap(); } } }, 1000);
+    const relogio = setInterval(() => { segundos++; if (!T || !d || !d.jogada || d.fim || aPedir || !j || falhas) return; const t = resto(); if (t != null && t <= 15 && t >= 0 && d.mao === mao && j.saidas.length === d.jogada.saidas.length && R.vez(j) === 0 && !eu().a && T.M.querySelector(".su-carta:not(:disabled),.do-pedra:not(:disabled)")) { T.convite("É a tua vez: " + t + " s."); if (t === 10) { vibrate(60); sound.tap(); } } }, 1000);
 
     function botaoFrases() {
       const b = el("button", { type: "button", class: "icon-btn ms-fala", "aria-label": "Dizer qualquer coisa", "aria-expanded": "false" }, FALA), l = el("div", { class: "ms-frases", hidden: true });
@@ -187,14 +190,14 @@
     return { sair, fim() { vivo = false; toca(); clearInterval(relogio); if (T) T.fim(); } };
   }
 
-  /* ---------- Ligação aos dois jogos ---------- */
+  /* ---------- Ligação aos jogos ---------- */
   function jogo(id, so) {
     let on = null, pil = null;
     const topo = (t, f) => { pil = el("button", { type: "button", class: "btn ms-topo" }, t); pil.onclick = f; document.getElementById("g-help").before(pil); };
     return {
       mount(c, o) {
         if (o && o.mesa) { if (!OL.ligado()) { setTimeout(() => { Sala.go(""); setTimeout(Sala.amigos.mostrar, 60); }, 0); return; } on = online(c, id, o.mesa); topo("Sair", on.sair); pil.setAttribute("aria-label", "Sair da mesa"); return; }
-        so.mount(c); topo(id === "bisca" ? "Jogadores" : "Com amigos", () => id === "bisca" ? jogadores(so) : nova(id));
+        so.mount(c); topo(id === "sueca" ? "Com amigos" : "Jogadores", () => id === "sueca" ? nova(id) : jogadores(id, so));
       },
       unmount() { if (pil) pil.remove(); pil = null; if (on) { on.fim(); on = null; } else so.unmount(); },
       tick() { if (!on) so.tick(); }, save() { if (!on) so.save(); },

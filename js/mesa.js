@@ -198,19 +198,21 @@
 
   /* ---------- Sozinho, contra o computador ----------
      S: { placar: [nós, eles], quemDa, j: a mão, fim: a mão acabou e já se contou, tempo: segundos da partida }, em sde:<jogo>. */
-  function sozinho({ id, R, n, diff }) {
+  function sozinho({ id, R, n, diff, origem, mesa: desenho, dar }) {
+    /* O Dominó traz a sua mesa e a sua janela de resultado (js/mesa-domino.js). */
+    const { ate, terminou } = SalaLogica.mesa, ATE = ate(R), D = desenho || { monta, resultado }, DAR = dar || "Dar as cartas";
     let S = null, mesa = null, N = n || 4;
     function load() {
       const d = store.get(id, null); S = d && Array.isArray(d.placar) && (!d.j || R.valida(d.j)) ? d : null;
-      if (!S) novo(n || 2); N = n || (S.j ? S.j.maos.length : S.n) || 2;
+      if (!S) novo(n || origem || 2); N = n || (S.j ? S.j.maos.length : S.n) || 2;
     }
     function novo(q) { N = q; S = { placar: [0, 0], quemDa: Math.random() * q | 0, j: null, fim: false, tempo: 0, n: q }; }
     const save = () => { if (S) store.set(id, S); }, dif = () => diff(N), partidas = () => ST.get(id, dif());
     function mount(c) {
-      load(); const quem = N === 2 ? [null, GENTE[3]] : GENTE, eu = mesa = monta(c, { R, n: N, gente: quem, lados: lados(N), pausa: true }), vivo = () => mesa === eu && eu.vivo(); eu.conta(S.placar);
-      async function mao() { S.quemDa = (S.quemDa + 1) % N; S.j = R.dar(S.quemDa, Math.random, N); S.fim = false; save(); await eu.distribui(S.j); if (vivo()) corre(); }
+      load(); const quem = N === 2 ? [null, GENTE[3]] : GENTE, eu = mesa = D.monta(c, { R, n: N, gente: quem, lados: lados(N), pausa: true }), vivo = () => mesa === eu && eu.vivo(); eu.conta(S.placar);
+      async function mao() { S.quemDa = R.seguinte ? S.j ? R.seguinte(S.j) : -1 : (S.quemDa + 1) % N; S.j = R.dar(S.quemDa, Math.random, N); S.fim = false; save(); await eu.distribui(S.j); if (vivo()) corre(); }
       async function corre() {
-        while (vivo() && S.j.saidas.length < 40) {
+        while (vivo() && !terminou(R, S.j)) {
           const p = R.vez(S.j); let x;
           if (p === 0) x = await eu.pede(); else { eu.vez(p); eu.convite(""); const t0 = performance.now(); await eu.esp(30); if (!vivo()) return; x = R.pensa(S.j); await eu.esp(Math.max(0, 620 - (performance.now() - t0))); }
           if (!vivo() || !x) return; await eu.jogada(x, save);
@@ -218,16 +220,17 @@
         if (vivo()) acaba();
       }
       /* Fim da mão: contam-se os pontos uma só vez, mesmo que se saia da mesa com a janela aberta. */
-      function acaba() {
+      async function acaba() {
         eu.vez(-1); eu.convite(""); const [a, b] = S.j.pontos, nos = a > b, vz = S.j.vazas[nos ? 0 : 1], v = R.valor(Math.max(a, b), vz, N);
         if (!S.fim) { S.fim = true; if (v) S.placar[nos ? 0 : 1] += v; if (Math.max(...S.placar) >= ATE) ST.record(id, dif(), { won: S.placar[0] >= ATE, time: S.tempo }); save(); }
-        eu.conta(S.placar); const partida = Math.max(...S.placar) >= ATE, s = partidas(); pede(partida);
-        resultado(R, N, [a, b], vz, S.placar, partida && s ? [["Partidas ganhas", fmtNum(s.won) + " de " + fmtNum(s.played)]] : [], q => [{ label: "Ver a mesa" }, { label: q ? "Nova partida" : "Dar outra vez", primary: true, onClick: () => { setTimeout(segue, 0); } }]);
+        const placar = S.placar.slice(), j = S.j; if (eu.fecho) { await eu.fecho(j); if (!vivo()) return; }
+        eu.conta(placar); const partida = Math.max(...placar) >= ATE, s = partidas(); pede(partida);
+        D.resultado(R, N, [a, b], vz, placar, partida && s ? [["Partidas ganhas", fmtNum(s.won) + " de " + fmtNum(s.played)]] : [], q => [{ label: "Ver a mesa" }, { label: q ? "Nova partida" : "Dar outra vez", primary: true, onClick: () => { setTimeout(segue, 0); } }], j, quem.map(x => x && x.n));
       }
-      const pede = partida => eu.botao(partida ? "Nova partida" : "Dar as cartas", segue);
-      function segue() { if (!vivo()) return; if (Math.max(...S.placar) >= ATE) { S.placar = [0, 0]; S.tempo = 0; eu.conta(S.placar); } mao(); }
+      const pede = partida => eu.botao(partida ? "Nova partida" : DAR, segue);
+      function segue() { if (!vivo()) return; if (Math.max(...S.placar) >= ATE) { S.placar = [0, 0]; S.tempo = 0; S.j = null; eu.conta(S.placar); } mao(); }
       /* Retomar: a mesa fica como estava; se a mão já acabou, espera-se por quem dá. */
-      if (!S.j) mao(); else if (S.fim) { eu.trunfo(S.j.trunfo); pede(Math.max(...S.placar) >= ATE); } else { eu.repoe(S.j); corre(); }
+      if (!S.j) mao(); else if (S.fim) { eu.fecho ? eu.repoe(S.j) : eu.trunfo(S.j.trunfo); pede(Math.max(...S.placar) >= ATE); } else { eu.repoe(S.j); corre(); }
     }
     return {
       mount, save, unmount() { if (mesa) mesa.fim(); mesa = null; save(); }, tick() { if (S && S.j && !S.fim) S.tempo++; },
