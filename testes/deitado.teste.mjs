@@ -20,7 +20,7 @@ after(() => A.fim());
 const FAZ_FALTA = {
   sudoku: ["#g-board .sgrid", "#g-controls .pad", "#g-controls .tools"], minas: ["#g-board .mscroll", "#g-controls .minas-mode"], dobra: ["#g-board .t-board"],
   soli: ["#g-board .sl-board"], palavras: ["#g-board .w-grid", "#g-controls .w-kb"], concelho: ["#g-board .cc-quadro", "#g-controls .w-kb"], cobra: ["#g-board .cb-canvas"],
-  blackjack: ["#g-board .table", "#g-controls .chips"], roleta: ["#g-board .rl-wheel", "#g-controls .chips"], nata: ["#g-board .nt-pastel"], sueca: ["#su-mesa"], bisca: ["#su-mesa"],
+  blackjack: ["#g-board .table", "#g-controls .chips"], roleta: ["#g-board .rl-wheel", "#g-controls .chips"], nata: ["#g-board .nt-pastel"], sueca: ["#su-mesa"], bisca: ["#su-mesa"], domino: ["#su-mesa"],
 };
 const fora = p => p.evaluate(sels => sels.map(s => { const e = document.querySelector(s); if (!e) return s + " não existe"; const r = e.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ? s + " " + [r.left, r.top, r.right, r.bottom].map(Math.round) : null; }).filter(Boolean), FAZ_FALTA[p.jogo]);
 

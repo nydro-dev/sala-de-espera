@@ -30,7 +30,7 @@ const TABELAS_AMIGOS = [
   "CREATE TABLE IF NOT EXISTS duelos (id INTEGER PRIMARY KEY AUTOINCREMENT, de INTEGER NOT NULL, para INTEGER NOT NULL, jogo TEXT NOT NULL, modo TEXT NOT NULL, tab TEXT NOT NULL, quando TEXT NOT NULL, de_s INTEGER, de_t INTEGER, de_p INTEGER, de_w INTEGER, para_s INTEGER, para_t INTEGER, para_p INTEGER, para_w INTEGER, venceu INTEGER, acabou TEXT, visto_de INTEGER NOT NULL DEFAULT 0, visto_para INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS duelos_de ON duelos (de, quando)",
   "CREATE INDEX IF NOT EXISTS duelos_para ON duelos (para, quando)",
-  /* Mesas de Sueca e Bisca (server/lib/mesas.js). fase: 0 à espera, 1 a jogar; dados: os lugares e a mão em curso (JSON);
+  /* Mesas de Sueca, Bisca e Dominó (server/lib/mesas.js). fase: 0 à espera, 1 a jogar; dados: os lugares e a mão em curso (JSON);
      prazo, criada e mexida em ms; versao sobe a cada alteração. Uma mesa parada há 12 horas já não abre e é apagada. */
   "CREATE TABLE IF NOT EXISTS mesas (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL UNIQUE, jogo TEXT NOT NULL, n INTEGER NOT NULL, dono INTEGER NOT NULL, fase INTEGER NOT NULL, dados TEXT NOT NULL, versao INTEGER NOT NULL, prazo INTEGER NOT NULL, criada INTEGER NOT NULL, mexida INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS mesas_dono ON mesas (dono, criada)",

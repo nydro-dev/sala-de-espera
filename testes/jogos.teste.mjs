@@ -14,7 +14,7 @@ test("cada jogo tem cartaz e o tempo escolhido põe à frente os que cabem", asy
   for (const n of [1, 5, 15]) {
     await p.getByRole("button", { name: n + " min", exact: true }).click();
     const l = await p.evaluate(n => [...document.querySelectorAll(".mn-tile")].map(b => ({ cabe: Sala.cartazes[b.dataset.g].tempo.includes(n), fora: b.classList.contains("fora") })), n);
-    assert.equal(l.length, 13); assert.ok(l.every(x => x.cabe !== x.fora)); assert.ok(l.findIndex(x => x.fora) >= l.filter(x => x.cabe).length, "os que cabem vêm primeiro");
+    assert.equal(l.length, 14); assert.ok(l.every(x => x.cabe !== x.fora)); assert.ok(l.findIndex(x => x.fora) >= l.filter(x => x.cabe).length, "os que cabem vêm primeiro");
   }
   await p.getByRole("button", { name: "15 min", exact: true }).click(); assert.equal(await p.locator(".mn-tile.fora").count(), 0);
   assert.deepEqual(erros, []); await c.close();

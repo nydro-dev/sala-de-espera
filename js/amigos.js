@@ -177,7 +177,7 @@
       const li = linha(azulejo(a.id), a.alcunha, esc(placar(a)) + dia4(h ? a.hoje : {}), botao("Desafiar", () => desafiar(a.id), "p", "Desafiar " + a.alcunha));
       const t = li.querySelector(".am-txt"), b = el("button", { type: "button", class: "am-txt", "aria-label": a.alcunha + ", " + placar(a) + ". Ver mais" }, t.innerHTML); b.onclick = () => perfil(a.id); t.replaceWith(b); return li;
     }));
-    box.appendChild(botao("Jogar à Sueca ou à Bisca", () => Sala.mesas.nova(), "block am-cartas"));
+    box.appendChild(botao("Jogar às cartas ou ao Dominó", () => Sala.mesas.nova(), "block am-cartas"));
     if (!s.amigos.length) box.appendChild(el("div", { class: "am-vazio" }, [7, 12, 3].map(n => azulejo(n, "g")).join("") + "<p>Ainda não tens amigos aqui.<br>Manda um convite: quem o aceitar entra logo na tua lista.</p>"));
 
     /* Juntar */

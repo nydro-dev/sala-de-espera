@@ -1,8 +1,9 @@
-/* Mesas de Sueca e Bisca com amigos: guardar, alterar sem atropelos e mostrar a cada um só o que pode ver.
+/* Mesas de Sueca, Bisca e Dominó com amigos: guardar, alterar sem atropelos e mostrar a cada um só o que pode ver.
    Tabelas "mesas" e "mesa_gente" (em comum.js, que as cria sozinho e as limpa). A partida em si está em js/logic/mesa.js. */
 import "../../js/logic/base.js";
 import "../../js/logic/sueca.js";
 import "../../js/logic/bisca.js";
+import "../../js/logic/domino.js";
 import "../../js/logic/mesa.js";
 import { falha, OCULTA } from "./comum.js";
 
