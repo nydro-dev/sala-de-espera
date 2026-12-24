@@ -118,6 +118,8 @@ test("a mesma conta em dois aparelhos: ou corre aqui outra pessoa, com outro nom
   await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); await convite(); await caixa.getByRole("button", { name: "Passar para aqui" }).click(); await p.locator(".bo-pessoa.eu").getByText("Vera").waitFor(); assert.deepEqual(gente(), [["Vera", 8]]); assert.equal(H.id, 0, "no outro aparelho fica o aviso");
   /* na sala cheia já não cabe outra pessoa, mas o lugar continua a ser de quem é */
   await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); s.daVera(); s.povoa(GENTE); await convite("Está cheia, mas podes passar o teu lugar para aqui."); await percorre("a mesma conta, sala cheia", cabeNaCaixa); assert.equal(await p.locator("#bo-quem").count(), 0); await caixa.getByRole("button", { name: "Passar para aqui" }).click(); await p.locator(".bo-pessoa.eu").getByText("Vera").waitFor(); assert.equal(s.sala.d.gente.length, 10);
+  /* e pelo link, no navegador: aqui já se está na app certa, não é preciso falar da outra */
+  await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); s.daVera(); await p.evaluate(c => { location.hash = "#/corrida/" + c; }, CODIGO); await caixa.getByText("A tua conta já está nesta sala").waitFor(); assert.deepEqual(await caixa.locator(".modal-foot button").allTextContents(), ["Passar para aqui", "Entrar"]);
   assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
 });
 
