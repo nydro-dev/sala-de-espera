@@ -82,6 +82,10 @@ test("quem leva voltas de atraso acaba quando passa a meta, atrás de quem as de
   B.usa("linha"); const { R } = corre({ nivel: "extremo", voltas: 3, carros: 4, lugar: 1, semente: 5 }, (R, c) => { const m = B.piloto(c, .6); return c.v > 34 ? B.comando(m.vol, 0, m.tr) : m; }); assert.equal(R.fase, "fim"); assert.deepEqual([R.eu.pos, R.eu.feitas < 3, R.eu.fim > R.vencedor.fim], [4, true, true]);
 });
 
+test("uma cópia da corrida acaba exatamente como a verdadeira, e não lhe mexe", () => {
+  emTodos((P, id) => { const o = { nivel: "medio", voltas: 1, carros: 10, lugar: 3, semente: 91 }, { R } = corre(o, (R, c) => B.piloto(c, .9), R => R.eu.fim > 0), F = LC.copia(R), antes = retrato(R); assert.equal(retrato(F), antes); assert.equal(R.fase, "corre", "ainda há quem não tenha chegado, " + id); while (F.fase !== "fim") LC.passo(F); assert.equal(retrato(R), antes); while (R.fase !== "fim") LC.passo(R); assert.equal(retrato(F), retrato(R)); assert.deepEqual(F.ordem.map(k => k.fim), R.ordem.map(k => k.fim)); assert.equal(F.vencedor.quem.id, R.vencedor.quem.id); assert.equal(F.melhor.tempo, R.melhor.tempo); });
+});
+
 test("os motores dos outros ouvem-se do lado de onde vêm e mais baixos ao longe, não estalam ao trocar de carro e calam-se", () => {
   const sr = 48000, N = VOZ.length, fora = [-1, 0, 0, 0, 0, 0, 0], toca = (f, seg) => { const p = new Pelotao(sr), n = sr * seg & ~127, x = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i += 128) { if (i % 768 === 0) { const l = f(i / sr); p.recebe(Float32Array.from({ length: VOZES * N }, (_, j) => (l[j / N | 0] || fora)[j % N])); } const e = new Float32Array(128), d = new Float32Array(128); p.enche(e, d, 128); x[0].set(e, i); x[1].set(d, i); } return x; };
   const forca = (x, a, b) => { let s = 0; for (let i = a * sr | 0; i < b * sr; i++) s += x[i] * x[i]; return Math.sqrt(s / ((b - a) * sr)); }, ouve = (g, l, c) => toca(() => [[3, 10500, 1, 0, g, l, c]], 1).map(x => forca(x, .4, .95));

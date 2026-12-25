@@ -20,10 +20,10 @@ test("são seis corridas, à vez nos dois circuitos, e o que está guardado cont
   assert.deepEqual(CP.QUEM, ["eu", "maximo", "valter", "luis", "lanca", "carlos", "fernando", "jorge", "oscar", "felix"], "se RIVAIS mudar de ordem, os campeonatos guardados passam a ser de outros");
 });
 
-test("na primeira corrida parte-se a meio; nas outras, quem acabou atrás parte à frente", () => {
+test("na primeira corrida parte-se a meio; nas outras, os seis primeiros trocam de ordem e os últimos ficam onde acabaram", () => {
   for (const id of ["barlavento", "linha"]) {
-    B.usa(id); const a = LC.nova({ nivel: "medio", voltas: 1, carros: 10, semente: 5, ...CP.partida([]) }); assert.equal(a.eu.grelha, 5);
-    for (const r of ["1234567890", "0987654321", qualquer()]) { const R = LC.nova({ nivel: "medio", voltas: 1, carros: 10, semente: 5, ...CP.partida([qualquer(), r]) }); assert.deepEqual(R.carros.map(k => k.quem.id), CP.ordem(r).reverse()); assert.equal(R.carros.length, 10); assert.equal(R.eu.grelha, 10 - r.indexOf("0")); }
+    B.usa(id); const nova = r => LC.nova({ nivel: "medio", voltas: 1, carros: 10, semente: 5, ...CP.partida(r) }); assert.equal(nova([]).eu.grelha, 5); assert.equal(CP.lugar([]), 5);
+    for (const [r, g] of [["1234567890", "6543217890"], ["0987654321", "5678904321"], ["9876543210", "4567893210"]]) { const R = nova([qualquer(), r]); assert.equal(CP.escreve(R.carros.map(k => k.quem.id)), g); assert.equal(R.eu.grelha, g.indexOf("0") + 1); assert.equal(CP.lugar([r]), R.eu.grelha); }
   }
 });
 
@@ -57,6 +57,20 @@ test("antes da última corrida, diz ao certo com que lugar se ganha o título, q
 test("o título pode ficar decidido antes do fim, e no fim é de quem vai à frente", () => {
   const ganha = "0123456789", perde = "1234567890"; assert.equal(CP.falta([ganha]).dono, ""); assert.equal(CP.falta(Array(3).fill(ganha)).dono, "", "75 a 54 e três por correr"); assert.equal(CP.falta(Array(5).fill(ganha)).dono, "eu"); assert.equal(CP.falta(Array(5).fill(perde)).dono, "maximo"); assert.equal(CP.falta(Array(5).fill(perde)).melhor, 8, "5 pontos e uma vitória são 30: passa os que têm 10 e 20, mas não o que tem 30 e soma sempre mais um");
   for (let k = 0; k < 400; k++) { const r = Array.from({ length: 6 }, qualquer); assert.equal(CP.falta(r).dono, CP.tabela(r)[0].id); const c = r.slice(0, 2 + sorte(4)), dono = CP.falta(c).dono; if (dono) assert.equal(CP.tabela(c.concat(Array.from({ length: 6 - c.length }, qualquer)))[0].id, dono); }
+});
+
+test("diz por palavras o que falta, sem nunca errar nas contas", () => {
+  const S = CP.situacao, G = CP.naGrelha, ganha = "0123456789", perde = "1234567890";
+  assert.equal(S(["1023456789"]), "Vais em 2.º, a 7 pontos do Estapeno."); assert.equal(S([ganha]), "Vais à frente, com 7 pontos de avanço sobre o Estapeno."); assert.equal(S(["0123456789", "1023456789"]), "Vais em 2.º, com os mesmos pontos do Estapeno."); assert.equal(S(["1023456789", "0123456789"]), "Vais à frente, com os mesmos pontos do Estapeno."); assert.equal(S(["5012346789"]), "Vais em 2.º, a 7 pontos do Carlos do Clero.");
+  assert.equal(S(Array(5).fill(ganha)), "O título já é teu, e ainda falta uma corrida."); assert.equal(S(Array(5).fill(perde)), "O título já é do Estapeno, mas ainda podes acabar em 8.º."); assert.equal(S(["0123456789", "0987654321", "0567891234", "0345678912"]), "O título já é teu, e ainda faltam duas corridas.");
+  assert.deepEqual([G([]), G([ganha]), G(Array(4).fill(ganha)), G(Array(5).fill(ganha)), G(Array(5).fill(perde))], ["", "Corrida 2 de 6", "Corrida 5 de 6", "O título já é teu", "Última corrida"]);
+  /* antes da última, a frase bate sempre com o que pode acontecer */
+  const vistas = {}; for (let k = 0; k < 1500; k++) {
+    const r = Array.from({ length: 5 }, () => sorte(3) ? com({ 0: 1 + sorte(4), [1 + sorte(3)]: 1 + sorte(4) + 4 }) : qualquer()), f = CP.falta(r), t = S(r), g = G(r), acaba = o => eu(r.concat(com(o))).pos, tipo = t.replace(/\d+/g, "N").replace(/(ao?) (Carlos do Clero|Félix da Encosta|\p{L}+)(, ao [^.]+| e ao [^.]+)*\./u, "$1 X.").replace(/(do|que o) (Carlos do Clero|Félix da Encosta|Estapeno|Botas|Hamiltão|Passeio|Afonso|Russo|Pastor)/, "$1 X"); vistas[tipo] = (vistas[tipo] || 0) + 1;
+    let m = /^O título é teu se acabares a última em (\d+)\.º ou melhor\.$/.exec(t); if (m) { assert.equal(acaba({ 0: +m[1] }), 1); assert.equal(g, "O título é teu com um " + m[1] + ".º lugar"); }
+    m = /ainda podes acabar em (\d+)\.º/.exec(t); if (m) { assert.ok(+m[1] < eu(r).pos && acaba({ 0: 1 }) >= +m[1]); assert.equal(g, "Última corrida"); } m = /podes segurar o (\d+)\.º/.exec(t); if (m) assert.equal(+m[1], eu(r).pos);
+    if (/^Se ganhares/.test(t)) { assert.equal(acaba({ 0: 1 }), 1); assert.equal(g, "Se ganhares, o título é teu"); } if (/espera que/.test(t)) { assert.equal(g, "Para o título, tens de ganhar"); assert.equal(f.melhor, 1); } assert.doesNotMatch(t, /undefined|null|NaN| {2}|11\.º/);
+  } assert.ok(Object.keys(vistas).length >= 7, JSON.stringify(vistas, null, 1));
 });
 
 test("um campeonato guardado que não faça sentido não se abre", () => {

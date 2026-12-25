@@ -217,6 +217,12 @@
   const antes = (a, b) => a.fim && b.fim ? b.feitas - a.feitas || a.fim - b.fim : a.fim ? -1 : b.fim ? 1 : b.prog - a.prog;
   function ordena(R) { const l = R.ordem; for (let i = 1; i < l.length; i++) for (let j = i; j > 0 && antes(l[j - 1], l[j]) > 0; j--) { const t = l[j]; l[j] = l[j - 1]; l[j - 1] = t; if (R.k > 60) R.avisos.push({ tipo: "passa", a: l[j - 1], b: l[j] }); } for (let i = 0; i < l.length; i++) l[i].pos = i + 1; }
 
-  LG.corrida = { NIVEIS, RIVAIS, MAX, COMP, LARG, nova, larga, passo, volta, ordena, entre, atraso, perfis, guia: R => pensa(R, R.eu) }; /* guia: o que um adversário faria no lugar de quem joga */
+  /* Uma cópia da corrida tal como está, para se poder ir ver como acaba sem lhe mexer: quando quem joga já passou a meta não há mais comandos, e o resto é conta certa. */
+  function copia(R) {
+    const m = new Map(), novo = k => k ? m.get(k) : null; for (const k of R.carros) m.set(k, Object.assign({}, k, { c: Object.assign({}, k.c), hora: k.hora.slice() })); for (const k of m.values()) k.alvo = novo(k.alvo);
+    return Object.assign({}, R, { carros: R.carros.map(novo), ordem: R.ordem.map(novo), gente: R.gente.map(novo), eu: novo(R.eu), vencedor: novo(R.vencedor), melhor: R.melhor && Object.assign({}, R.melhor, { quem: novo(R.melhor.quem) }), avisos: [] });
+  }
+
+  LG.corrida = { NIVEIS, RIVAIS, MAX, COMP, LARG, nova, larga, passo, copia, volta, ordena, entre, atraso, perfis, guia: R => pensa(R, R.eu) }; /* guia: o que um adversário faria no lugar de quem joga */
   if (typeof module !== "undefined" && module.exports) module.exports = LG.corrida;
 })(typeof globalThis !== "undefined" ? globalThis : this);
