@@ -20,17 +20,17 @@ export function campeonato(J, G) {
 
   /* ---------- A corrida que vem a seguir ----------
      Só há campeonato a partir da primeira corrida acabada: até lá pode mudar-se de ideias quanto ao nível e às voltas. */
-  const n = () => acabou() ? 0 : r().length, proxima = () => { const c = r().length ? M.camp : G; return { n: n(), op: { nivel: c.nivel, voltas: c.voltas, carros: CARROS, ...CP.partida(r()) } }; };
+  const n = () => acabou() ? 0 : r().length, proxima = () => { const l = r().slice(0, n()), c = l.length ? M.camp : G; return { n: n(), op: { nivel: c.nivel, voltas: c.voltas, carros: CARROS, ...CP.partida(l) } }; };
   function comeca(X) { deixada = novidade = meu = false; tMeu = tDisse = 0; X.luta = X.camp === FIM - 1 && !CP.falta(r()).dono && CP.falta(r()).melhor === 1; }
   /* Fica guardada mal se passa a meta: se a app se fechar logo a seguir, já conta. A ordem dos que ainda vêm a caminho acerta-se daí a nada, em fecha(). */
   function regista(X, F) { if (!X.camp) M.camp = { nivel: X.N.id, voltas: X.voltas, r: [] }; M.camp.r[X.camp] = CP.escreve(F.ordem.map(k => k.quem.id)); guarda(); }
   function chegou(X) { regista(X, X); resto = LC.copia(X); }
-  /* Enquanto se festeja, vai-se vendo como acabam os outros, um bocado em cada imagem, para no resultado já lá estarem todos com os seus pontos. */
-  function adianta(k) { for (; k > 0 && resto && resto.fase !== "fim"; k--) { LC.passo(resto); resto.avisos.length = 0; } }
-  function fecha(X) { if (!resto) return; adianta(36000); X.final = resto; resto = null; regista(X, X.final); premeia(); novidade = true; }
+  /* Enquanto se festeja, vai-se vendo como acabam os outros, uns milésimos (ms) em cada imagem, para no resultado já lá estarem todos com os seus pontos. */
+  function adianta(ms) { const t = performance.now(); while (resto && resto.fase !== "fim" && resto.t < 7200 && performance.now() - t < ms) { LC.passo(resto); resto.avisos.length = 0; } }
+  function fecha(X) { if (!resto) return; adianta(Infinity); X.final = resto; resto = null; regista(X, X.final); premeia(); novidade = true; }
   /* Fica escrito o melhor lugar em que se acabou, em cada nível; ou o título, mal seja certo. Vê-se também ao abrir, para o caso de a app se ter fechado antes de o escrever. */
   function premeia() { if (!r().length || !acabou() && CP.falta(r()).dono !== "eu") return; const p = CP.tabela(r()).find(q => q.id === "eu").pos, id = M.camp.nivel; if (!(M.tacas[id] <= p)) { M.tacas[id] = p; guarda(); } }
-  const deixa = X => { deixada = !X.eu.fim && X.t > 10; };
+  function deixa(X) { fecha(X); deixada = !X.eu.fim && X.t > 10; }
   /* Na última corrida, com o título em aberto: de quem seria se acabasse agora. Diz-se quando muda e assenta, dez vezes por segundo vindo de quem mostra os lugares. */
   function vivo(X, avisa) {
     if (!X.luta || X.t < 15 || X.vencedor) return; tDisse -= .1; if (++conta % 5) return; const dono = CP.tabela(r().concat(CP.escreve(X.ordem.map(k => k.quem.id))))[0].id, e = dono === "eu"; if (e === meu) { tMeu = 0; return; } if ((tMeu += .5) < 1.5 || tDisse > 0) return;

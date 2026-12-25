@@ -19,6 +19,10 @@ export function bancada() {
   return { nova, abre };
 }
 export const guardado = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem("sde:" + k)), k);
+/* Nas corridas: dá n passos com o piloto automático (arte: o jeito dele) e diz como isso ficou. */
+export const avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); const { X } = J().K; return { modo: J().modo, t: X && X.t, pos: X && X.eu.pos }; }, [n, arte]);
+/* Leva a corrida até ao fim, com o piloto automático, e depois a televisão, até chegarem todos. */
+export const acaba = async (p, arte) => { for (let k = 0; k < 60; k++) if ((await avanca(p, 600, arte)).modo !== "corre") break; await p.locator(".bo.festa").waitFor(); await p.evaluate(() => { const { K } = J(); for (let k = 0; k < 900 && (!K.X.pronta || document.querySelector(".bo.festa")); k++) K.depois(.2); }); await p.waitForFunction(() => J().modo === "fim" && J().K.X.pronta && !document.querySelector(".bo.festa")); };
 
 /* Pinta uma imagem a sério e conta as cores diferentes que lá estão. */
 export const cores = p => p.evaluate(() => {

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { bancada, guardado, cores, ecras, cabeNoPainel } from "./ajuda-bolide.mjs";
+import { bancada, guardado, cores, ecras, cabeNoPainel, avanca, acaba } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
 import "../js/logic/bolide.js";
@@ -96,9 +96,7 @@ test("os motores dos outros ouvem-se do lado de onde vêm e mais baixos ao longe
 
 /* ---------- No browser ---------- */
 const tipo = async (p, t) => { await p.locator(`.bo-modos [data-a="${t}"]`).click(); await p.locator(`.bo[data-modo="menu"][data-tipo="${t}"]`).waitFor({ timeout: 60000 }); }, marca = async (p, grupo, nome) => { await p.getByRole("radiogroup", { name: grupo }).getByRole("radio", { name: nome, exact: true }).click(); }, marcados = p => p.locator('.bo-corrida [aria-checked="true"]').evaluateAll(l => l.map(n => (n.querySelector("b") || n).textContent));
-const parte = async p => { await p.locator(".bo-acoes .btn.primary").click(); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); }, avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); const { X } = J().K; return { modo: J().modo, t: X && X.t, pos: X && X.eu.pos }; }, [n, arte]);
-/* leva a corrida até ao fim, com o piloto automático, e depois a televisão, até chegarem todos */
-const acaba = async (p, arte) => { for (let k = 0; k < 60; k++) if ((await avanca(p, 600, arte)).modo !== "corre") break; await p.locator(".bo.festa").waitFor(); await p.evaluate(() => { const { K } = J(); for (let k = 0; k < 900 && (!K.X.pronta || document.querySelector(".bo.festa")); k++) K.depois(.2); }); await p.waitForFunction(() => J().modo === "fim" && J().K.X.pronta && !document.querySelector(".bo.festa")); };
+const parte = async p => { await p.locator(".bo-acoes .btn.primary").click(); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); };
 const MEU = { pedais: 2, vezes: 9, medalha: "Prata", melhor: { ms: 84321, parciais: [27000, 55000] }, opc: { luz: "dia" } }, RANK = { "bolide:barlavento": [{ name: "Tu", score: 600000 - 84321, time: 84, date: 1 }] };
 
 test("de pé: escolher a corrida, as cinco luzes, correr, ganhar e subir de nível, sem mexer no contra-relógio nem no ranking", async () => {
@@ -109,7 +107,7 @@ test("de pé: escolher a corrida, as cinco luzes, correr, ganhar e subir de nív
   assert.deepEqual(await p.evaluate(() => [J().modo, J().C.v, J().K.X.t, J().K.X.carros.length, J().K.X.eu.pos]), ["partida", 0, 0, 4, 1]); await p.waitForFunction(() => J().modo === "corre" && J().C.v > 3, null, { timeout: 40000 }); await p.keyboard.up("ArrowUp"); assert.equal(await p.locator(".bo-conta").textContent(), "Vai!");
   await avanca(p, 420, .97); assert.ok(await cores(p) > 20, "a imagem tem céu, pista e carros"); assert.equal(await p.locator(".bo-torre li:visible").count(), 3); assert.equal(await p.locator(".bo-torre li.eu span").textContent(), "Tu"); assert.equal(await p.locator(".bo-rel small").textContent(), "Uma volta");
   await acaba(p, .97); assert.equal(await p.locator(".bo-capa h3").textContent(), "Vitória"); assert.equal(await p.locator(".bo-classe li").count(), 4); assert.equal(await p.locator(".bo-classe li").first().getAttribute("class"), "eu"); assert.equal(await p.locator(".bo-classe .falta").count(), 0); assert.match(await p.locator(".bo-classe li em").nth(3).textContent(), /^\+\d+\.\d{3}$/);
-  const M = await guardado(p, "bolide"); assert.deepEqual(M.corridas, { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } }); assert.deepEqual([M.melhor.ms, M.medalha, M.tipo, M.corrida], [84321, "Prata", "corrida", { nivel: "facil", voltas: 1, carros: 4, partida: "frente" }], "o contra-relógio fica como estava");
+  const M = await guardado(p, "bolide"); assert.deepEqual(M.corridas, { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } }); assert.deepEqual([M.melhor.ms, M.medalha, M.tipo, M.corrida], [84321, "Prata", "corrida", { nivel: "facil", voltas: 1, carros: 4, partida: "frente", camp: false }], "o contra-relógio fica como estava");
   assert.deepEqual([await guardado(p, "rank"), await guardado(p, "stats"), await guardado(p, "bolide:volta")], [RANK, null, null], "as voltas das corridas não vão para o ranking nem para as estatísticas");
   /* depois de ganhar, o botão maior sobe de nível */
   await p.getByRole("button", { name: "Subir a Médio" }).click(); await p.waitForFunction(() => J().modo === "partida", null, { timeout: 40000 }); assert.equal(await p.evaluate(() => J().K.X.N.id), "medio"); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); await avanca(p, 660, .5);

@@ -1,7 +1,7 @@
 /* Bólide, o campeonato contra o computador: as regras (sem ecrã) e os ecrãs, da escolha à taça. As corridas em si estão em corrida.teste.mjs. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bancada, guardado, ecras, cabeNoPainel } from "./ajuda-bolide.mjs";
+import { bancada, guardado, ecras, cabeNoPainel, avanca, acaba, semPintar } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
 import "../js/logic/bolide.js";
@@ -80,7 +80,7 @@ test("um campeonato guardado que não faça sentido não se abre", () => {
 });
 
 /* ---------- No ecrã ---------- */
-const MEU = { pedais: 2, vezes: 9, tipo: "corrida", opc: { luz: "auto" } }, CAMP = { nivel: "medio", voltas: 3 }, ate = (p, f, v) => p.waitForFunction(f, v, { timeout: 60000 }), texto = (p, s) => p.locator(s).textContent();
+const MEU = { pedais: 2, vezes: 9, tipo: "corrida", opc: { luz: "auto" } }, CAMP = { nivel: "medio", voltas: 3 }, ate = (p, f, v) => p.waitForFunction(f, v, { timeout: 60000 }), texto = (p, s) => p.locator(s).textContent(), linhas = p => p.locator(".bo-classe li").evaluateAll(l => l.map(n => [...n.children].map(x => x.textContent)));
 /* cada altura do campeonato, com as frases mais compridas que lá cabem */
 const ALTURAS = {
   "por começar": [], "a meio": ["1302456789", "9012345678"], "à frente": ["0912345678", "0912345678"], "a última": ["1023456789", "0213456789", "1023456789", "0213456789", "1023456789"], "o título": ["1302456789", "3012456789", "0132456789", "1230456789", "0312465789", "0132456789"], "segundo": Array(6).fill("1023456789"), "terceiro": Array(6).fill("1203456789"), "último": Array(6).fill("1234567890")
@@ -89,5 +89,47 @@ const poe = (p, r) => p.evaluate(([c, r]) => { const { M, K, menu } = J(); K.G.c
 
 test("cabe tudo no campeonato: por começar, a meio, na última corrida e acabado, em todos os ecrãs, sem nada cortado nem por cima de nada", async () => {
   const { p, c, erros } = await abre({ parado: true, guardado: { settings: { sala3d: "nao", theme: "light", anim: "reduced", name: "Bartolomeu Dias" }, bolide: MEU } }), faltas = [], percorre = await ecras(p, c, faltas); await p.evaluate(() => { J().s.desenha = () => {}; });
-  for (const [fase, r] of Object.entries(ALTURAS)) { await poe(p, r); await percorre(fase, cabeNoPainel); } assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+  for (const [fase, r] of Object.entries(ALTURAS)) { await poe(p, r); await percorre(fase, cabeNoPainel); }
+  /* a pausa e o resultado de uma corrida, com os pontos */
+  CAMP.voltas = 1; await poe(p, ALTURAS["a última"]); await p.locator(".bo-acoes .primary").click(); await ate(p, () => J().modo === "corre", null); await avanca(p, 900, .97); await p.evaluate(() => { document.querySelector('[data-a="pausa"]').click(); }); assert.equal(await texto(p, ".bo-sub"), "Corrida 6 de 6, Linha"); await percorre("pausa", cabeNoPainel); await p.getByRole("button", { name: "Continuar" }).click(); await ate(p, () => J().modo === "corre", null); await acaba(p, .97);
+  assert.equal(await p.locator(".com-pontos strong").count(), 10); await p.evaluate(() => { document.querySelector(".bo-capa h3").textContent = "10.º lugar"; document.querySelector(".bo-dados").textContent = "Melhor volta: 1:24.345, a mais rápida"; }); await percorre("resultado", cabeNoPainel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
 });
+
+test("um campeonato: escolhe-se o nível, corre-se, somam-se os pontos, muda-se de circuito, fecha-se a app a meio e continua-se noutro dia", async () => {
+  const { p, erros } = await abre({ guardado: { bolide: { ...MEU, corrida: { nivel: "facil", voltas: 3, carros: 4, partida: "frente" }, corridas: { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } } } } });
+  assert.deepEqual(await p.locator(".bo-qual button").evaluateAll(l => l.map(b => [b.textContent, b.getAttribute("aria-pressed")])), [["Uma corrida", "true"], ["Campeonato", "false"]]); await p.getByRole("button", { name: "Campeonato" }).click();
+  assert.equal(await texto(p, ".bo-capa h3"), "Campeonato"); assert.match(await texto(p, ".bo-dados"), /^Ao todo, cerca de 30 minutos\./); await p.getByRole("radio", { name: /^Médio/ }).click(); await p.getByRole("radiogroup", { name: "Voltas" }).getByRole("radio", { name: "1", exact: true }).click(); assert.match(await texto(p, ".bo-dados"), /^Ao todo, cerca de 10 minutos\./);
+  assert.deepEqual([await p.locator(".bo-senhas li").count(), await p.locator(".bo-pistas").isVisible(), await p.locator(".bo-niveis small").allTextContents()], [6, false, Array(4).fill("Por correr")], "as taças não se misturam com as corridas soltas");
+  /* a primeira corrida: dez carros, do 5.º lugar, seja o que for que se escolheu para as outras */
+  await p.getByRole("button", { name: "Começar" }).click(); await ate(p, () => J().modo === "partida"); assert.deepEqual(await p.evaluate(() => { const { X } = J().K; return [X.carros.length, X.eu.pos, X.N.id, X.voltas, J().pista]; }), [10, 5, "medio", 1, "barlavento"]); assert.ok(!(await guardado(p, "bolide")).camp, "só há campeonato depois de uma corrida acabada");
+  await ate(p, () => J().modo === "corre"); await acaba(p, .97); assert.equal(await texto(p, ".bo-sub"), "Corrida 1 de 6, Barlavento"); const l1 = await linhas(p); assert.deepEqual(l1.map(l => l.at(-1)), CP.PONTOS.map(n => "+" + n)); assert.equal(await p.locator(".bo-classe .falta").count(), 0, "já acabaram todos");
+  const M = await guardado(p, "bolide"), eu1 = l1.findIndex(l => l[2] === "Tu"), r1 = M.camp.r[0]; assert.deepEqual([M.camp.nivel, M.camp.voltas, M.camp.r.length, r1.indexOf("0"), M.corridas], ["medio", 1, 1, eu1, { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } }]);
+  await p.getByRole("button", { name: "Ver o campeonato" }).click(); await ate(p, () => [...document.querySelectorAll(".bo-pontos em")].reduce((a, n) => a + +n.textContent, 0) === 101); assert.deepEqual((await linhas(p)).map(l => [l[2], l[3]]), l1.map((l, j) => [l[2], String(CP.PONTOS[j])]));
+  assert.deepEqual(await p.locator(".bo-senhas li").evaluateAll(l => l.map(n => n.className.replace(/^(dia|fim) ?/, "") + " " + n.textContent)), [(eu1 ? "feita " : "feita ganha ") + (eu1 + 1) + ".º", "agora 2", "falta 3", "falta 4", "falta 5", "falta 6"]);
+  /* fecha-se a app: na sala diz-se em que ponto ficou, e o jogo reabre na classificação */
+  await p.evaluate(() => { location.hash = ""; }); assert.match(await p.locator('.mn-tile[data-g="bolide"]').textContent(), /Campeonato: 1 de 6/); await p.reload(); await p.evaluate(() => { window.J = () => Sala.gameById("bolide").jogo()._; location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"] .bo-pontos').waitFor({ timeout: 90000 }); await semPintar(p); assert.equal((await linhas(p)).length, 10); assert.match(await texto(p, ".bo-sub"), /^Vais /);
+  /* a segunda é no outro circuito, e os seis primeiros da primeira partem por ordem trocada */
+  await p.getByRole("button", { name: "Corrida 2: Linha" }).click(); await ate(p, () => J().modo === "partida"); assert.deepEqual(await p.evaluate(() => { const { X } = J().K; return [J().pista, X.ordem.map(k => k.quem.id)]; }), ["linha", [5, 4, 3, 2, 1, 0, 6, 7, 8, 9].map(j => CP.QUEM[+r1[j]])]); assert.equal(await texto(p, ".bo-faixa span"), "Corrida 2 de 6");
+  /* uma corrida deixada a meio não conta */
+  await ate(p, () => J().modo === "corre"); await avanca(p, 900, .9); await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Terminar" }).click(); await p.getByText("Essa corrida não contou. Podes corrê-la outra vez.").waitFor(); assert.deepEqual((await guardado(p, "bolide")).camp, M.camp); await p.getByRole("button", { name: "Corrida 2: Linha" }).waitFor();
+  /* desistir pede confirmação, e as taças não se perdem */
+  await p.getByRole("button", { name: "Desistir" }).click(); await p.getByRole("button", { name: "Continuar" }).click(); assert.deepEqual((await guardado(p, "bolide")).camp, M.camp); await p.getByRole("button", { name: "Desistir" }).click(); await p.locator("dialog").getByRole("button", { name: "Desistir" }).click(); await p.getByRole("button", { name: "Começar" }).waitFor(); assert.equal((await guardado(p, "bolide")).camp, null);
+  /* as corridas soltas ficaram como estavam */
+  await p.getByRole("button", { name: "Uma corrida" }).click(); assert.deepEqual([await p.locator(".bo-pistas").isVisible(), await p.locator(".bo-niveis small").allTextContents(), await p.locator('.bo-escolha [aria-checked="true"]').allTextContents()], [true, Array(4).fill("Por correr"), ["1", "4", "À frente"]]); assert.deepEqual(erros, []);
+});
+
+test("a última corrida: diz-se de quem é o título enquanto se corre, e no fim há taça, que fica guardada, e o nível seguinte", async () => {
+  const cinco = ["0123456789", "1023456789", "0123456789", "1023456789", "0123456789"], { p, erros } = await abre({ deitado: true, guardado: { bolide: { ...MEU, pista: "linha", corrida: { nivel: "facil", voltas: 1, carros: 10, partida: "meio", camp: true }, camp: { nivel: "facil", voltas: 1, r: cinco }, tacas: { facil: 3, medio: "x", extremo: 99 } } } });
+  assert.equal(await texto(p, ".bo-sub"), "Se ganhares a última corrida, o título é teu."); await p.evaluate(() => { window.ditos = new Set(); const f = document.querySelector(".bo-faixa b"); new MutationObserver(() => ditos.add(f.textContent)).observe(f, { childList: true, characterData: true, subtree: true }); });
+  await p.getByRole("button", { name: "Corrida 6: Linha" }).click(); await ate(p, () => J().modo === "partida"); assert.equal(await texto(p, ".bo-faixa span"), "Se ganhares, o título é teu"); await ate(p, () => J().modo === "corre"); await p.evaluate(() => { const { K, avanca } = J(); for (let k = 0; k < 600; k++) { avanca(6, .97); K.hud(.1); } }); await acaba(p, .97); /* os mostradores atualizam-se dez vezes por segundo */
+  assert.equal(await texto(p, ".bo-capa h3"), "Vitória"); assert.ok(await p.evaluate(() => [...ditos].some(t => /^Assim, o título é /.test(t))), "a meio diz-se como está o título"); await p.getByRole("button", { name: "Ver o campeonato" }).click(); assert.equal(await texto(p, ".bo-capa h3"), "O título\né teu!"); assert.equal(await p.locator(".bo-taca svg").getAttribute("aria-label"), "Taça de ouro"); assert.match(await texto(p, ".bo-sub"), /^Fácil: \d+ pontos, 4 vitórias$/);
+  const M = await guardado(p, "bolide"); assert.deepEqual([M.camp.r.length, M.camp.r.slice(0, 5), M.tacas], [6, cinco, { facil: 1 }]); await p.getByRole("button", { name: "Partilhar" }).click(); await p.locator("#modal-body").waitFor(); await p.evaluate(() => Sala.modal.close(true));
+  await p.getByRole("button", { name: "Subir a Médio" }).click(); assert.deepEqual([(await guardado(p, "bolide")).camp, await p.locator(".bo-niveis small").allTextContents(), await p.locator('.bo-niveis [aria-checked="true"] b').textContent()], [null, ["Ouro", "Por correr", "Por correr", "Por correr"], "Médio"]); assert.deepEqual(erros, []);
+});
+
+test("o que está guardado pode vir estragado: um campeonato que não faz sentido ignora-se, e o jogo abre na mesma", async () => {
+  for (const camp of ["x", { nivel: "médio", voltas: 3, r: ["0123456789"] }, { nivel: "medio", voltas: 3, r: ["0123456788"] }, { nivel: "medio", voltas: -1, r: ["0123456789"] }, { nivel: "medio", voltas: 3, r: Array(9).fill("0123456789") }, { nivel: "medio", voltas: 3, r: [["<b>"]] }]) {
+    const { p, erros } = await abre({ guardado: { bolide: { ...MEU, corrida: { nivel: "medio", voltas: 3, carros: 10, partida: "meio", camp: true }, camp, tacas: ["ouro"] } } }); await p.getByRole("button", { name: "Começar" }).waitFor(); assert.deepEqual([await p.locator(".bo-pontos").count(), await p.locator(".bo-niveis small").allTextContents()], [0, Array(4).fill("Por correr")], JSON.stringify(camp)); assert.deepEqual(erros, []); await p.context().close();
+  }
+});
+
