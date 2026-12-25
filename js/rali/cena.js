@@ -85,7 +85,7 @@ export async function cena(tela) {
       if (dentro && !tv) noCarro(e, dt, NELE[modo]);
       /* os faróis apontam para onde o carro aponta, mas não abanam com as molas */
       feixeM = mist(feixeM, eu.m || 0, chega(dt, 7)); const cp = Math.cos(feixeM - .035), sp = Math.sin(feixeM - .035), y = eu.g.position.y; U.uFD.value.set(Math.cos(hh) * cp, sp, Math.sin(hh) * cp); U.uFL.value.set(-Math.sin(hh), 0, Math.cos(hh)); U.uFC.value.set(-Math.cos(hh) * sp, cp, -Math.sin(hh) * sp); U.uFP.value.set(e.x + Math.cos(hh) * 1.7, y + .95, e.z + Math.sin(hh) * 1.7); U.uRP.value.set(e.x - Math.cos(hh) * 2.35, y + .75, e.z - Math.sin(hh) * 2.35); U.uCarro.value.set(e.x, e.z, Math.cos(hh), Math.sin(hh)); U.uCarroY.value = y; U.uLama.value = lama;
-      eu.trava = mist(eu.trava || 0, e.tr > .1 || e.tm > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .22 + 1.5 * eu.trava;
+      eu.trava = mist(eu.trava || 0, e.tr > .1 || e.tm > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .20 + .72 * eu.trava;
       if (fant) { fant.g.visible = !!g; if (g) { assenta(fant, g.e, dt); fant.uni.uForca.value = g.forca; } }
       if (tv) televisao(e, dt); else if (!dentro) deLonge(e, dt); if (modo === "cabina") { eu.volA = mist(eu.volA || 0, e.vol * 2.1 - e.beta * 2, chega(dt, 16)); eu.vira(eu.volA); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .08; mostrador(p); } }
       const fr = cam.getWorldDirection(alvo), fx0 = fr.x, fz0 = fr.z, fl = Math.hypot(fx0, fz0) || 1; W.anda(cam.position.x, cam.position.z, fx0 / fl, fz0 / fl, tempo, nev > .012 ? 150 : P.id === "planalto" ? 330 : 215); fx.anda(e, eu, dt, cam, P, nev, ar, dentro && !tv);

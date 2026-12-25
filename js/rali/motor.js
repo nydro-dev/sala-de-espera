@@ -10,7 +10,7 @@
 export const CAMPOS = ["rpm", "carga", "trava", "vel", "desliza", "solto", "agua", "ar", "dentro", "motor", "muro", "troca"];
 export const FIM_ROTACOES = 7600;
 const VEZ = [0, .262, .494, .757], FORCA = [1.12, .90, 1.03, .95]; /* quando rebenta cada cilindro, em voltas do ciclo, e com que força */
-const mist = (a, b, t) => a + (b - a) * t, lim = (v, a, b) => v < a ? a : v > b ? b : v, PI2 = 2 * Math.PI, exp = Math.exp, aperto = x => x > 3 ? 1 : x < -3 ? -1 : x * (27 + x * x) / (27 + 9 * x * x), teto = x => x > .8 ? .8 + (x - .8) * .2 : x < -.8 ? -.8 + (x + .8) * .2 : x;
+const mist = (a, b, t) => a + (b - a) * t, lim = (v, a, b) => v < a ? a : v > b ? b : v, PI2 = 2 * Math.PI, exp = Math.exp, aperto = x => x > 3 ? 1 : x < -3 ? -1 : x * (27 + x * x) / (27 + 9 * x * x), teto = x => x > .8 ? Math.min(1, .8 + (x - .8) * .2) : x < -.8 ? Math.max(-1, -.8 + (x + .8) * .2) : x;
 
 export class Motor {
   constructor(sr) {

@@ -75,7 +75,7 @@ export async function abre(sitio, G) {
     larg = R.clientWidth || innerWidth; alto = R.clientHeight || innerHeight; const pe = alto > larg; R.dataset.lado = pe ? "alto" : "largo"; s.tamanho(larg, alto, dpr());
     /* No iPhone, a aplicação instalada pode ficar mais curta do que o ecrã (falha do sistema, WebKit 313800): sobra em baixo uma faixa onde não se consegue desenhar, só dar cor. A imagem acaba nessa cor. */
     const falta = pe && navigator.standalone === true ? screen.height - alto : 0; R.classList.toggle("curto", falta > 20 && falta < 110);
-    fm = mapa(D.mapa, P, pe ? 92 : 112, pe ? 52 : 56, dp); fm.desenha(1, 2.2); poeFita(); enquadra(); pintado = false; if (modo === "pausa" || modo === "retoma") desenha(0, 1);
+    fm = mapa(D.mapa, P, pe ? larg < 375 ? 76 : 92 : 112, pe ? 52 : 56, dp); fm.desenha(1, 2.2); poeFita(); enquadra(); pintado = false; if (modo === "pausa" || modo === "retoma") desenha(0, 1);
   }
   function poeFita() {
     const c = D.fita.parentNode, q = c.closest(".ra-painel"), w = Math.min(420, c.clientWidth); let h = Math.min(w * .42, alto * (larg > alto ? .34 : .17)); if (w < 40) return;
@@ -238,7 +238,7 @@ export async function abre(sitio, G) {
     D.rpm.style.transform = "scaleX(" + cx.cheio.toFixed(2) + ")"; if (opc.volante === "inclinar") D.nivel.style.transform = "translateX(" + (E.vol * 54).toFixed(1) + "px)"; if (fm) { poePonto(D.mE, fm, E.s); D.mF.hidden = !gs; if (gs) poePonto(D.mF, fm, F.s); }
     tHud -= dt; if (tHud > 0 && dt) return; tHud = .1; poe(D.vel, String(Math.round(E.v * 3.6))); poe(D.mud, String(cx.mud)); poe(D.aviso, C.contra ? "Sentido contrário" : ""); poe(D.rel, relogio()); if (modo !== "fim") notas(); difH = fan && log && C.dist > 25 && C.s < P.meta - 3 ? C.t - tempoEm(fan.r, C.s) : null; if (tFixa <= 0) { if (difH === null) { poe(D.dif, ""); D.dif.className = "ra-dif"; } else mostraDif(difH); }
   }
-  const relogio = () => { if (!log) return "0:00.0"; const t = C.ms ? C.ms / 1000 : Math.max(0, C.t), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); };
+  const relogio = () => { if (!log) return "0:00.0"; const t = res ? res.ms / 1000 : Math.max(0, C.t), m = t / 60 | 0; return m + ":" + (Math.floor((t - m * 60) * 10) / 10).toFixed(1).padStart(4, "0"); };
 
   /* As imagens aparecem no ecrã a intervalos certos, mas a hora que o navegador dá a cada uma anda uns milésimos para trás e para a frente, e a estrada parecia
      andar aos soluços. Usa-se o intervalo do ecrã, contado pela média, e a diferença (falta) acerta-se aos poucos: nunca se perde nem se ganha tempo. */
@@ -253,11 +253,11 @@ export async function abre(sitio, G) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
     /* depois da meta o carro vai encostar, visto da berma, e só então aparece o resultado */
-    if (modo === "fim") { if (!C.ms) { if (!pintado) { desenha(0, 1, true); pintado = true; } return; } if (tMeta > 0 && (tMeta -= dt) <= 0) mostraFim(); if (C.v < .3 && pintado) { if (sm && tMeta < -4) { sm.volume(false); tMeta = -4; } return; } if (tMeta < 0) tMeta -= dt; sobra += dt; let n = 0; while (sobra >= DT && n++ < 7) { copia(A, C); B.passo(C, B.piloto(C, .8)); sobra -= DT; } if (sobra >= DT) sobra = 0; desenha(dt, sobra / DT, tMeta <= 0); if (tMeta <= 0) pintado = true; if (sm) sm.anda(E, cx, cx.anda(E, dt), false, MOTOR[opc.motor], .1); return; }
+    if (modo === "fim") { if (!res.ms) { if (!pintado) { desenha(0, 1, true); pintado = true; } return; } if (tMeta > 0 && (tMeta -= dt) <= 0) mostraFim(); if (C.v < .3 && pintado) { if (sm && tMeta < -4) { sm.volume(false); tMeta = -4; } return; } if (tMeta < 0) tMeta -= dt; sobra += dt; let n = 0; while (sobra >= DT && n++ < 7) { copia(A, C); B.passo(C, B.piloto(C, .8)); sobra -= DT; } if (sobra >= DT) sobra = 0; desenha(dt, sobra / DT, tMeta <= 0); if (tMeta <= 0) pintado = true; if (sm) sm.anda(E, cx, cx.anda(E, dt), false, MOTOR[opc.motor], .1); return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida") { /* contagem do navegador, como nos ralis: cinco, quatro, três, dois, um, vai */
-      tPart += dt; C.ac = comandos(C).ac; A.vol = C.vol = 0; const n = tPart < .7 ? 0 : 6 - Math.ceil(tPart - .7); if (n !== contou && n > 0 && n < 6) { contou = n; conta(String(n)); if (sm) sm.apito(n < 4 ? 660 : 495, .12, .10); diz(FALAS["c" + n]); }
+      tPart += dt; if (tDica > 2.5) tDica -= dt; C.ac = comandos(C).ac; A.vol = C.vol = 0; const n = tPart < .7 ? 0 : 6 - Math.ceil(tPart - .7); if (n !== contou && n > 0 && n < 6) { contou = n; conta(String(n)); if (sm) sm.apito(n < 4 ? 660 : 495, .12, .10); diz(FALAS["c" + n]); }
       if (tPart > 5.7) arranca(); else { desenha(dt, 1); cx.parado(C.ac, dt); if (sm) sm.anda(E, cx, 0, opc.camara !== "longe", MOTOR[opc.motor], .1); return; }
     }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return; navega(dt);
@@ -272,7 +272,7 @@ export async function abre(sitio, G) {
   const resumo = () => (P.comp / 1000).toFixed(1).replace(".", ",") + " km, " + curvas(P) + " curvas" + (saltos(P) ? " e " + saltos(P) + " saltos" : ", com nevoeiro") + ". " + PISO[id] + ".";
   function painel() {
     const p = modo === "pausa", f = modo === "fim", m = N.melhor; D.acoes.innerHTML = ""; D.res.innerHTML = ""; D.res.hidden = !f; pistas(!p && !f); D.perg.hidden = D.tabela.hidden = false;
-    if (f) resultado(); else { poe(D.capa, p ? "Em pausa" : "Rali"); poe(D.sub, p ? P.nome + (log ? ", " + relogio() : "") : ""); poe(D.dados, p ? "" : resumo()); poe(D.perg, "Quem queres perseguir?"); }
+    if (f) { resultado(); poe(D.perg, "E a seguir, quem queres perseguir?"); } else { poe(D.capa, p ? "Em pausa" : "Rali"); poe(D.sub, p ? P.nome + (log ? ", " + relogio() : "") : ""); poe(D.dados, p ? "" : resumo()); poe(D.perg, "Quem queres perseguir?"); }
     const l = P.pilotos.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";
     l.forEach(x => { const b = el("button", { type: "button", role: "radio", class: "ra-linha " + x.id, "aria-checked": String(x.id === r), disabled: !refs[x.id] }, "<i></i><b>" + esc(x.nome) + "</b>" + (x.id === r ? "<em>" + ICO.carro + "</em>" : "") + "<span>" + (x.ms ? tempo(x.ms) : "sem tempo") + "</span>"); b.onclick = () => { opc.rival = x.id; guarda(); sound.tap(); if (modo === "pausa" && log) toast("Conta a partir da próxima passagem."); painel(); const n = D.tabela.querySelector("[aria-checked=true]"); if (n && R.dataset.via === "teclas") n.focus(); }; D.tabela.appendChild(b); });
     if (p) { bt("Continuar", continua, "primary"); bt("Recomeçar", parte, "", ICO.outra); bt("Opções", opcoes, "", ICO.opcoes); bt("Terminar", menu, "", ui.ICON.flag); }

@@ -38,8 +38,10 @@ test("abre sem rede", async () => {
   /* O Bólide só se carrega ao abrir, e o segundo circuito só quando se escolhe, mas os ficheiros deles também já cá estão. */
   await p.evaluate(() => { localStorage.setItem("sde:seenHelp:bolide", "true"); location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
   await p.evaluate(() => Sala.modal.close(true)); await p.locator('[data-pista="linha"]').click(); await p.locator('.bo[data-modo="menu"] [data-pista="linha"][aria-checked="true"]').waitFor({ timeout: 90000 });
+  /* O Rali também, com a voz do navegador. */
+  await p.evaluate(() => { localStorage.setItem("sde:seenHelp:rali", "true"); location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 }); assert.ok(await p.evaluate(async () => (await (await fetch("sons/rali-navegador.mp3")).arrayBuffer()).byteLength) > 2e5);
   /* o motor corre à parte da página e é carregado de outra maneira: tem de vir da cópia guardada na mesma */
-  assert.equal(await p.evaluate(async () => { const a = new OfflineAudioContext(2, 4800, 48000); await a.audioWorklet.addModule(new URL("js/bolide/motor.js", document.baseURI)); return new AudioWorkletNode(a, "bolide-motor", { numberOfInputs: 0, outputChannelCount: [2] }).numberOfOutputs; }), 1);
+  assert.equal(await p.evaluate(async () => { const a = new OfflineAudioContext(2, 4800, 48000); await a.audioWorklet.addModule(new URL("js/bolide/motor.js", document.baseURI)); await a.audioWorklet.addModule(new URL("js/rali/motor.js", document.baseURI)); return ["bolide-motor", "rali-motor"].map(n => new AudioWorkletNode(a, n, { numberOfInputs: 0, outputChannelCount: [2] }).numberOfOutputs).join(); }), "1,1");
   assert.deepEqual(erros.filter(e => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);
   await p.goto(A.url + "privacidade.html"); assert.match(await p.locator("h1").first().textContent(), /Privacidade/); await c.close();
 });

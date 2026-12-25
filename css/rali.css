@@ -27,7 +27,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 /* ---------- Mostradores ---------- */
 .ra-hud{position:absolute;inset:0;pointer-events:none}
 .ra-rel{position:absolute;left:calc(var(--e) + 14px);top:calc(var(--c) + 10px);padding:7px 13px 8px;border-radius:14px;background:var(--tinta)}
-.ra-rel b{display:block;min-width:4.500ch;font-size:1.900rem;font-weight:700;line-height:1;letter-spacing:-.01em}
+.ra-rel b{display:block;min-width:4.5ch;font-size:1.9rem;font-weight:700;line-height:1;letter-spacing:-.01em}
 /* os três setores: verde, mais depressa do que quem se persegue; vermelho, mais devagar */
 .ra-rel span{display:flex;gap:4px;margin-top:7px}
 .ra-rel span i{flex:1;height:5px;border-radius:3px;background:rgba(246,244,236,.28)}
@@ -35,55 +35,60 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-rel .mau{background:var(--mau)}
 .ra-dif{position:absolute;left:calc(var(--e) + 14px);top:calc(var(--c) + 74px);padding:4px 13px 5px;border-radius:12px;background:var(--tinta);font-size:1.35rem;font-weight:700;line-height:1.2;white-space:nowrap}
 .ra-dif:empty{display:none}
+/* de pé, a diferença fica entre o relógio e os botões do canto, que o meio é das notas */
+.ra[data-lado="alto"] .ra-dif{left:calc(50% + 15px);top:calc(var(--c) + 14px);transform:translateX(-50%);padding-inline:10px;font-size:1.3rem}
 .ra-dif.bom{color:var(--bom)}
 .ra-dif.mau{color:var(--mau)}
-.ra-dif.grande{color:#0A1228;background:var(--bom);font-size:1.500rem}
+.ra-dif.grande{color:#0A1228;background:var(--bom);font-size:1.5rem}
 .ra-dif.grande.mau{background:var(--mau)}
 .ra-mapa{position:absolute;right:calc(var(--d) + 14px);top:calc(var(--c) + 62px)}
 .ra-mapa canvas,.ra-fita canvas{display:block}
 .ra-mapa i,.ra-fita i{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ocre);box-shadow:0 0 0 2px #0A1228}
-.ra-mapa .f{width:9px;height:9px;margin:-4.500px 0 0 -4.500px;background:#8fb8ff}
+.ra-mapa .f{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#8fb8ff}
 /* as notas do navegador: a próxima curva em grande e a seguinte ao lado; a primeira avisa quando se vai depressa demais para ela */
-.ra-notas{position:absolute;left:50%;top:calc(var(--c) + 66px);display:flex;align-items:flex-start;gap:6px;transform:translateX(-50%)}
+.ra-notas{position:absolute;left:calc(50% - 10px);top:calc(var(--c) + 74px);display:flex;align-items:flex-start;gap:6px;transform:translateX(-50%)}
 .ra-notas div{display:grid;justify-items:center;align-content:center;width:84px;min-height:84px;padding:5px 4px 7px;border-radius:16px;background:#F6F4EC;color:#101B36;line-height:1}
 .ra-notas [hidden]{display:none}
 .ra-notas svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .ra-notas b{font-size:1.6rem;font-weight:800;letter-spacing:-.01em}
-.ra-notas svg + b:not(:last-child){font-size:1.3rem}
+.ra-notas .t{font-size:1.25rem}
 .ra-notas small{margin-top:1px;font-size:.86rem;font-weight:700}
 .ra-notas .quase{background:#FFD34D}
 .ra-notas .mau{background:#C2452D;color:#fff}
-.ra-notas .b{width:54px;min-height:56px;padding:3px 3px 5px;border-radius:12px;background:rgba(8,15,36,.72);color:var(--papel)}
+.ra-notas .b{width:58px;min-height:56px;padding:3px 3px 5px;border-radius:12px;background:rgba(8,15,36,.72);color:var(--papel)}
 .ra-notas .b svg{width:32px;height:32px}
-.ra-notas .b b,.ra-notas .b svg + b:not(:last-child){font-size:.98rem}
+.ra-notas .b b{font-size:.98rem}
+.ra-notas .b .t{font-size:.84rem}
 .ra-notas .b small{font-size:.76rem}
-.ra-notas div:has(b:nth-child(2):not(:empty)) b{white-space:nowrap}
 :root.anim .ra-notas .a{transition:background-color .12s,color .12s}
 /* a velocidade fica numa linha só por cima dos pedais, fora do carro */
 .ra-vel{position:absolute;left:50%;bottom:calc(var(--ch) + var(--ph) + 10px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto auto;align-items:baseline;justify-content:center;column-gap:7px;padding:5px 14px 10px;border-radius:16px;background:rgba(8,15,36,.52);line-height:1}
-.ra-vel b{min-width:3ch;text-align:center;font-size:2.300rem;font-weight:750}
+.ra-vel b{min-width:3ch;text-align:center;font-size:2.3rem;font-weight:750}
 .ra-vel small{font-size:.8rem;font-weight:550}
-.ra-vel em{order:-1;margin-right:4px;font:400 1.700rem/1 var(--num);color:var(--ocre)}
+.ra-vel em{order:-1;margin-right:4px;font:400 1.7rem/1 var(--num);color:var(--ocre)}
 .ra-vel span{grid-column:1/-1;width:100%;height:5px;margin-top:5px;border-radius:3px;overflow:hidden;background:rgba(8,15,36,.6)}
 .ra-vel span i{display:block;height:100%;background:linear-gradient(90deg,#63E896 45%,#FFD34D 75%,#FF5A48);transform-origin:0 50%}
+/* de pé, a velocidade fica por cima do volante, porque do outro lado está o travão de mão */
+.ra[data-lado="alto"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:calc(var(--e) + var(--bd));transform:none}
+.ra[data-lado="alto"][data-mao="direita"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:auto;right:calc(var(--d) + var(--bd))}
 .ra[data-lado="largo"] .ra-vel{left:auto;right:calc(var(--d) + var(--bd));transform:none}
 .ra[data-lado="largo"][data-mao="direita"]:not([data-volante="inclinar"]) .ra-vel{right:auto;left:calc(var(--e) + var(--bd))}
 .ra[data-volante="inclinar"] .ra-vel{bottom:calc(var(--ch) + 30px)}
 .ra[data-lado="largo"][data-volante="inclinar"] .ra-vel{bottom:var(--ch)}
 .ra[data-lado="largo"][data-via="teclas"] .ra-vel{left:auto;right:calc(var(--d) + 24px);bottom:24px;grid-template-columns:auto;justify-items:center;padding:8px 12px 11px}
-.ra[data-lado="largo"][data-via="teclas"] .ra-vel em{margin:0 0 5px;font-size:1.500rem}
+.ra[data-lado="largo"][data-via="teclas"] .ra-vel em{margin:0 0 5px;font-size:1.5rem}
 .ra[data-camara="cabina"] .ra-vel{display:none}
 .ra-dica{position:absolute;left:50%;top:calc(var(--c) + 176px);width:max-content;max-width:min(88vw,430px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(8,15,36,.80);font-size:1rem;font-weight:500;line-height:1.35;text-align:center;text-wrap:balance}
 .ra-nome{position:absolute;left:0;top:0;opacity:0;padding:2px 8px 3px;border-radius:7px;background:var(--m,var(--papel));color:#0A1228;font-size:.8rem;font-weight:700;line-height:1.15;white-space:nowrap}
 .ra-nome::after{content:"";position:absolute;left:50%;top:100%;margin-left:-4px;border:4px solid transparent;border-top-color:var(--m,var(--papel))}
 .ra-dica:empty,.ra-aviso:empty{display:none}
-.ra-aviso{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:8px 18px;border-radius:10px;background:#C2452D;font-size:1.200rem;font-weight:700}
+.ra-aviso{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:8px 18px;border-radius:10px;background:#C2452D;font-size:1.2rem;font-weight:700}
 .ra:not([data-modo="corre"]) .ra-aviso{display:none}
 .ra-bts{position:absolute;right:calc(var(--d) + 14px);top:calc(var(--c) + 10px);z-index:4;gap:8px}
 .ra-repor{position:absolute;left:50%;top:37%;z-index:4;display:none;transform:translateX(-50%)} /* por cima do carro, sem o tapar */
 .ra.parado[data-modo="corre"] .ra-repor{display:inline-flex}
 .ra-conta{position:absolute;inset:calc(var(--c) + 262px) 0 auto;text-align:center;pointer-events:none}
-.ra-conta b{display:inline-block;font:400 min(7.500rem,14vh)/1 var(--num);text-shadow:0 4px 0 rgba(8,15,36,.55),0 0 26px rgba(8,15,36,.45)}
+.ra-conta b{display:inline-block;font:400 min(7.5rem,14vh)/1 var(--num);text-shadow:0 4px 0 rgba(8,15,36,.55),0 0 26px rgba(8,15,36,.45)}
 .ra-conta .vai{color:var(--ocre)}
 :root.anim .ra-conta b{animation:ra-salta .5s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes ra-salta{from{transform:scale(1.7);opacity:0}}
@@ -96,9 +101,9 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 /* ---------- Comandos no vidro ----------
    --bd: folga dos lados; --ch: folga de baixo; --lw: volante; --sl e --sh: setas; --pl e --ph: pedais. */
 .ra{--bd:14px;--ch:max(24px,calc(var(--b) + 8px));--lw:164px;--sl:88px;--sh:106px;--pl:98px;--ph:122px}
-.ra[data-ajuda="manual"]{--lw:clamp(130px,42vw,164px);--sl:clamp(62px,21.500vw,96px);--pl:clamp(56px,19.500vw,90px)}
-.ra[data-lado="largo"]{--lw:clamp(160px,22vw,200px);--sl:clamp(72px,11.200vw,104px);--sh:clamp(92px,29vh,112px);--ph:clamp(92px,29vh,114px)}
-.ra[data-lado="largo"][data-ajuda="manual"]{--pl:clamp(66px,10.300vw,94px)}
+.ra[data-ajuda="manual"]{--lw:clamp(130px,42vw,164px);--sl:clamp(62px,21.5vw,96px);--pl:clamp(56px,19.5vw,90px)}
+.ra[data-lado="largo"]{--lw:clamp(160px,22vw,200px);--sl:clamp(72px,11.2vw,104px);--sh:clamp(92px,29vh,112px);--ph:clamp(92px,29vh,114px)}
+.ra[data-lado="largo"][data-ajuda="manual"]{--pl:clamp(66px,10.3vw,94px)}
 .ra-toque{position:absolute;inset:0;touch-action:none}
 .ra-toque>*{pointer-events:none}
 .ra[data-via="teclas"] .ra-toque>*{visibility:hidden}
@@ -117,7 +122,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra:not([data-volante="polegar"]) .ra-leme{display:none}
 /* pedais de metal furado: o travão largo e baixo, o acelerador comprido */
 .ra-pedal{position:absolute;right:calc(var(--d) + var(--bd));bottom:var(--ch);width:var(--pl);height:var(--ph);border-radius:16px;overflow:hidden;background:linear-gradient(rgba(236,239,246,.86),rgba(160,171,193,.80));box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 6px 0 rgba(8,15,36,.45);color:#0A1228;font-size:min(.8rem,calc(var(--pl)*.158));font-weight:700}
-.ra-pedal::before{content:"";position:absolute;inset:10px 9px 34px;background:radial-gradient(circle,rgba(8,15,36,.62) 3.900px,transparent 4.700px) 0 0/19px 19px;background-repeat:space}
+.ra-pedal::before{content:"";position:absolute;inset:10px 9px 34px;background:radial-gradient(circle,rgba(8,15,36,.62) 3.9px,transparent 4.7px) 0 0/19px 19px;background-repeat:space}
 .ra-pedal span{position:absolute;inset:auto 2px 2px;padding:5px 0 6px;border-radius:0 0 14px 14px;background:rgba(246,244,236,.90);text-align:center;line-height:1.2}
 .ra-pedal.on{transform:translateY(5px);box-shadow:inset 0 0 0 2px #fff,0 1px 0 rgba(8,15,36,.45),0 0 26px rgba(255,86,60,.85)}
 .ra-pedal.on span{background:#C2452D;color:#fff}
@@ -156,7 +161,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-metade::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 60% at 0 100%,var(--g),transparent);opacity:0}
 .ra-metade.acel::before{background:radial-gradient(90% 60% at 100% 100%,var(--g),transparent)}
 .ra:not([data-ajuda="manual"]) .ra-metade.trava::before{background:radial-gradient(70% 46% at 50% 100%,var(--g),transparent)}
-.ra-metade span{position:absolute;left:50%;bottom:calc(var(--ch) + 124px);transform:translateX(-50%);padding:9px 16px;border-radius:14px;background:rgba(8,15,36,.62);font-size:1.050rem;font-weight:650;line-height:1.2;opacity:0}
+.ra-metade span{position:absolute;left:50%;bottom:calc(var(--ch) + 124px);transform:translateX(-50%);padding:9px 16px;border-radius:14px;background:rgba(8,15,36,.62);font-size:1.05rem;font-weight:650;line-height:1.2;opacity:0}
 .ra[data-lado="largo"] .ra-metade span{bottom:calc(var(--ch) + 66px)}
 .ra[data-lado="largo"] .ra-metade.trava span{left:calc(50% + var(--e)/2 - 40px)}
 .ra[data-lado="largo"] .ra-metade.acel span{left:calc(50% - var(--d)/2 + 40px)}
@@ -165,7 +170,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-metade.acel.on span{background:#1D7A3E}
 :root.anim .ra-metade span,:root.anim .ra-metade::before{transition:opacity .16s}
 /* quanto está virado o volante, já que não há nada debaixo dos dedos que o mostre */
-.ra-nivel{left:50%;bottom:var(--ch);width:136px;height:16px;margin-left:-68px;border-radius:8px;background:rgba(8,15,36,.52);box-shadow:inset 0 0 0 1.500px rgba(246,244,236,.36)}
+.ra-nivel{left:50%;bottom:var(--ch);width:136px;height:16px;margin-left:-68px;border-radius:8px;background:rgba(8,15,36,.52);box-shadow:inset 0 0 0 1.5px rgba(246,244,236,.36)}
 .ra[data-lado="largo"] .ra-nivel{bottom:max(8px,calc(var(--b) - 8px))}
 .ra-nivel::before{content:"";position:absolute;inset:0 auto 0 50%;width:2px;margin-left:-1px;background:rgba(246,244,236,.5)}
 .ra-nivel i{position:absolute;left:50%;top:3px;width:20px;height:10px;margin-left:-10px;border-radius:5px;background:var(--papel)}
@@ -176,18 +181,18 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra.curto .ra-painel{background:linear-gradient(rgba(8,15,36,.72),rgba(8,15,36,.12) 30%,rgba(8,15,36,.10) 40%,rgba(9,18,42,.90) 58%,#0B1733)}
 .ra.curto[data-modo="pausa"] .ra-painel{background:linear-gradient(rgba(8,15,36,.80) 60%,#0B1733)}
 .ra-capa{flex:1;display:flex;flex-direction:column;justify-content:space-between}
-.ra-capa h3{font-size:3.900rem;font-weight:800;line-height:.92;letter-spacing:-.02em;margin-left:-.04em}
-.ra[data-modo="pausa"] .ra-capa h3{font-size:2.900rem}
-.ra-sub{margin-top:6px;font-size:1.200rem;font-weight:600}
+.ra-capa h3{font-size:3.9rem;font-weight:800;line-height:.92;letter-spacing:-.02em;margin-left:-.04em}
+.ra[data-modo="pausa"] .ra-capa h3{font-size:2.9rem}
+.ra-sub{margin-top:6px;font-size:1.2rem;font-weight:600}
 .ra-sub:empty{display:none}
 /* os troços: um botão para cada um, com o contorno dele e a medalha que lá se tem */
 .ra-pistas{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ra-pistas[hidden]{display:none}
-.ra-pistas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px 0 10px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.050rem;font-weight:600;white-space:nowrap}
+.ra-pistas button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px 0 10px;border:0;border-radius:14px;background:rgba(5,10,26,.72);color:inherit;font-size:1.05rem;font-weight:600;white-space:nowrap}
 .ra-pistas button[aria-checked="true"]{background:var(--papel);color:#101B36;font-weight:700}
 .ra-pistas svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
-.ra-pistas i{width:12px;height:12px;border-radius:50%;background:var(--m);box-shadow:inset 0 0 0 1.500px rgba(8,15,36,.35)}
-.ra-pistas .lobo{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}
+.ra-pistas i{width:12px;height:12px;border-radius:50%;background:var(--m);box-shadow:inset 0 0 0 1.5px rgba(8,15,36,.35)}
+.ra-pistas .lobo{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.5px),#1E4FA3}
 .ra-fita{position:relative}
 .ra-dados{margin-top:3px;font-size:.93rem;font-weight:500;line-height:1.35;text-shadow:0 0 3px rgba(8,15,36,.9),0 0 9px rgba(8,15,36,.8)} /* o carro passa por trás */
 .ra-pistas:not([hidden]) + .ra-dados{margin-top:9px}
@@ -195,11 +200,11 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-lado{display:grid;gap:10px;width:100%;max-width:520px}
 .ra-pergunta{font-weight:600}
 .ra-tabela{display:grid;gap:2px;margin-top:-4px}
-.ra-linha{display:grid;grid-template-columns:18px minmax(0,1fr) auto 5.400rem;align-items:center;gap:11px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:inherit;font-size:1.080rem;text-align:left}
+.ra-linha{display:grid;grid-template-columns:18px minmax(0,1fr) auto 5.4rem;align-items:center;gap:11px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:inherit;font-size:1.08rem;text-align:left}
 .ra-linha b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ra-linha span{grid-column:4;text-align:right;font-weight:600}
 .ra-linha i{width:16px;height:16px;border-radius:50%;background:var(--m,transparent);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
-.ra-linha.lobo i{border-radius:3px;box-shadow:none;background:radial-gradient(circle at 0 0,#1E4FA3 5px,transparent 5.500px),radial-gradient(circle at 100% 0,#1E4FA3 5px,transparent 5.500px),radial-gradient(circle at 0 100%,#1E4FA3 5px,transparent 5.500px),radial-gradient(circle at 100% 100%,#1E4FA3 5px,transparent 5.500px),radial-gradient(circle,#E9AE2B 2.200px,transparent 2.700px),#F6F4EC}
+.ra-linha.lobo i{border-radius:3px;box-shadow:none;background:radial-gradient(circle at 0 0,#1E4FA3 5px,transparent 5.5px),radial-gradient(circle at 100% 0,#1E4FA3 5px,transparent 5.5px),radial-gradient(circle at 0 100%,#1E4FA3 5px,transparent 5.5px),radial-gradient(circle at 100% 100%,#1E4FA3 5px,transparent 5.5px),radial-gradient(circle,#E9AE2B 2.2px,transparent 2.7px),#F6F4EC}
 .ra-linha.eu{color:var(--ocre)}
 .ra-linha.eu i{background:none;box-shadow:inset 0 0 0 2px var(--ocre)}
 .ra-linha[aria-checked="true"]{background:rgba(246,244,236,.17)}
@@ -209,41 +214,45 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-linha em svg{width:36px;height:15px;fill:currentColor}
 .ra-acoes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .ra-acoes .btn{grid-column:span 2;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
-.ra-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.200rem}
+.ra-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.2rem}
 .ra-acoes .btn:nth-child(2):nth-last-child(2),.ra-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 3}
 
-.ra[data-modo="fim"] .ra-capa h3{font-size:3.300rem}
+.ra[data-modo="fim"] .ra-capa h3{font-size:3.3rem}
 
 
 .ra[data-lado="largo"] .ra-painel{flex-direction:row;align-items:stretch;gap:24px;padding:0;background:linear-gradient(90deg,rgba(8,15,36,.66),rgba(8,15,36,.06) 46%)}
 .ra[data-lado="largo"][data-modo="pausa"] .ra-painel{background:rgba(8,15,36,.72)}
 .ra[data-lado="largo"] .ra-capa{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--c) + 58px) 0 calc(var(--b) + 16px) calc(var(--e) + 20px)}
-.ra[data-lado="largo"] .ra-lado{flex:none;display:flex;flex-direction:column;width:calc(min(390px,46vw) + var(--d));max-width:none;gap:clamp(5px,1.600vh,14px);padding:calc(var(--c) + 58px) calc(var(--d) + 18px) max(12px,calc(var(--b) + 2px)) 18px;background:rgba(8,15,36,.86);overflow-y:auto;touch-action:pan-y}
+.ra[data-lado="largo"] .ra-lado{flex:none;display:flex;flex-direction:column;width:calc(min(390px,46vw) + var(--d));max-width:none;gap:clamp(5px,1.6vh,14px);padding:calc(var(--c) + 58px) calc(var(--d) + 18px) max(12px,calc(var(--b) + 2px)) 18px;background:rgba(8,15,36,.86);overflow-y:auto;touch-action:pan-y}
 /* as linhas dos tempos encolhem até o painel caber; se nem assim couber, começa em cima e corre */
 .ra[data-lado="largo"] .ra-lado>*{flex:none}
 .ra[data-lado="largo"] .ra-lado .ra-tabela{flex:0 1 auto;display:flex;flex-direction:column;min-height:154px}
 .ra[data-lado="largo"] .ra-linha{flex:0 1 46px;min-height:0}
 .ra[data-lado="largo"] .ra-acoes{margin-bottom:auto}
-.ra[data-lado="largo"] .ra-notas{top:calc(var(--c) + 10px)}
-.ra[data-lado="largo"] .ra-dica{top:calc(var(--c) + 112px);max-width:min(430px,calc(100vw - 2*max(var(--e),var(--d)) - 284px))}
+.ra[data-lado="largo"] .ra-notas{left:50%;top:calc(var(--c) + 10px)}
+/* a dica encosta-se ao lado do volante, para não tapar a velocidade, que está por cima dos pedais */
+.ra[data-lado="largo"] .ra-dica{left:calc(50% - 75px);top:calc(var(--c) + 120px);max-width:min(430px,calc(100vw - 2*max(var(--e),var(--d)) - 244px))}
+.ra[data-lado="largo"][data-mao="direita"] .ra-dica{left:calc(50% + 75px)}
+.ra[data-lado="largo"]:is([data-via="teclas"],[data-volante="inclinar"]) .ra-dica{left:50%}
+.ra[data-lado="largo"][data-volante="inclinar"] .ra-dica{max-width:min(620px,calc(100vw - 2*max(var(--e),var(--d)) - 28px))}
 .ra[data-lado="largo"] .ra-repor{top:36%}
 .ra[data-lado="largo"] .ra-aviso{top:calc(var(--c) + 112px)}
 .ra[data-lado="largo"] .ra-conta{top:calc(var(--c) + 134px)}
-.ra[data-lado="largo"] .ra-conta b{font-size:min(7.500rem,23vh)}
+.ra[data-lado="largo"] .ra-conta b{font-size:min(7.5rem,23vh)}
 /* o resultado: os três setores */
 .ra-fim table{margin-top:12px;border-collapse:collapse;font-size:1.1rem;font-weight:600}
-.ra-fim caption{padding-bottom:4px;font-size:.95rem;text-align:left;white-space:nowrap}
+.ra-fim caption{padding-bottom:4px;font-size:.95rem;text-align:left}
 .ra-fim :is(th,td){padding:3px 18px 3px 0;text-align:right}
 .ra-fim th{font-weight:500}
 .ra-fim .bom{color:var(--bom)}
 .ra-fim .mau{color:var(--mau)}
 .ra[data-modo="fim"] .ra-painel{background:linear-gradient(rgba(8,15,36,.84),rgba(8,15,36,.62) 34%,rgba(8,15,36,.16) 46%,rgba(8,15,36,.92) 58%)}
-.ra[data-modo="fim"] .ra-fita,.ra[data-modo="fim"] .ra-pergunta{display:none}
+.ra[data-modo="fim"] .ra-fita,.ra[data-lado="alto"][data-modo="fim"] .ra-pergunta{display:none}
 .ra[data-lado="largo"][data-modo="fim"] .ra-painel{background:linear-gradient(90deg,rgba(8,15,36,.84),rgba(8,15,36,.40) 46%)}
 /* de pé num ecrã baixo, ou com as barras do navegador à mostra */
 @media (max-width:380px) and (max-height:820px){
   .ra[data-lado="alto"] .ra-painel{gap:8px}
-  .ra[data-lado="alto"] .ra-capa h3{font-size:3.300rem}
+  .ra[data-lado="alto"] .ra-capa h3{font-size:3.3rem}
 }
 @media (max-height:740px){
   .ra[data-lado="alto"] .ra-painel{gap:8px}
@@ -260,54 +269,65 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 /* telemóveis deitados e janelas pequenas */
 @media (max-height:460px),(max-width:760px){
   .ra[data-lado="largo"] .ra-capa h3{font-size:3rem}
-  .ra[data-lado="largo"][data-modo="pausa"] .ra-capa h3{font-size:2.500rem}
+  .ra[data-lado="largo"]:is([data-modo="pausa"],[data-modo="fim"]) .ra-capa h3{font-size:2.5rem}
+  .ra[data-modo="fim"] .ra-sub{margin-top:3px;font-size:1.05rem}
+  .ra-fim table{margin-top:6px;font-size:1rem}
+  .ra-fim :is(th,td){padding-block:1px}
   .ra[data-lado="largo"] .ra-lado{padding-top:calc(var(--c) + 10px);width:calc(min(440px,60vw) + var(--d))}
   /* o contorno fica por cima do nome, para os troços caberem ao lado uns dos outros */
-  .ra[data-lado="largo"] .ra-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:2px 10px;padding:7px 13px 6px;font-size:1rem;line-height:1.2;text-align:left}
+  .ra[data-lado="largo"] .ra-pistas{gap:6px}
+  .ra[data-lado="largo"] .ra-pergunta{display:flex;align-items:center;min-height:45px;padding-right:104px} /* deixa lugar aos botões do canto */
+  .ra[data-lado="largo"] .ra-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:2px 8px;padding:7px 10px 6px;font-size:1rem;line-height:1.2;text-align:left}
   .ra[data-lado="largo"] .ra-pistas span{grid-area:2/1/auto/-1}
   .ra[data-lado="largo"] .ra-pistas i{grid-area:1/2}
   .ra[data-lado="largo"] .ra-linha{font-size:1rem}
   .ra[data-lado="largo"] .ra-acoes .btn{min-height:42px;gap:5px;font-size:.9rem}
   .ra[data-lado="largo"] .ra-acoes .btn svg{width:17px;height:17px}
-  .ra[data-lado="largo"] .ra-acoes .btn.primary{min-height:46px;font-size:1.080rem}
+  .ra[data-lado="largo"] .ra-acoes .btn.primary{min-height:46px;font-size:1.08rem}
   .ra[data-lado="largo"] .ra-dados{display:none}
 }
 @media (max-height:359px){
-  .ra[data-lado="largo"] .ra-pergunta{display:none}
+  .ra[data-lado="largo"] .ra-fita,.ra-fim caption{display:none}
   .ra[data-lado="largo"] .ra-lado .ra-tabela{gap:0;min-height:145px}
 }
 @media (max-height:330px){
-  .ra[data-lado="largo"] .ra-dica{left:calc(var(--e) + 14px);max-width:min(430px,calc(100vw - var(--e) - var(--d) - 156px));transform:none;padding:7px 13px;font-size:.9rem;line-height:1.3}
+  .ra[data-lado="largo"] .ra-dica{padding:7px 13px;font-size:.9rem;line-height:1.3}
 }
 @media (max-width:374px),(max-width:600px) and (orientation:landscape){
-  .ra-linha{gap:6px;padding:0 8px}
+  .ra[data-lado] .ra-linha{grid-template-columns:16px minmax(0,1fr) auto 4.7rem;gap:6px;padding:0 6px;font-size:.96rem}
   .ra[data-lado="largo"] .ra-pistas button{gap:2px 6px;padding-inline:9px}
+}
+@media (max-width:380px){
+  .ra[data-lado="alto"] .ra-linha{gap:8px;font-size:1rem}
 }
 /* os telemóveis mais estreitos de todos, com 320 px */
 @media (max-width:359px){
   .ra-pistas button{gap:6px;padding:0 9px 0 7px;font-size:1rem}
   .ra-pistas svg{width:30px;height:21px}
-  .ra-rel b{font-size:1.700rem}
+  .ra-rel b{font-size:1.7rem}
+  .ra[data-lado="alto"] .ra-vel{column-gap:4px;padding-inline:9px}
+  .ra[data-lado="alto"] .ra-vel b{font-size:2rem}
   .ra-dica{padding:8px 12px;font-size:.92rem}
+  .ra[data-lado="alto"] .ra-dif{left:calc(50% + 10px);font-size:1.05rem;padding-inline:7px}
   .ra-linha em{display:none}
   .ra-acoes{gap:6px}
   .ra-acoes .btn{gap:3px;padding:0;font-size:.86rem}
 }
 @media (min-width:1100px) and (min-height:640px){
-  .ra-capa h3{font-size:6.500rem}
+  .ra-capa h3{font-size:6.5rem}
   .ra[data-lado="largo"] .ra-capa{padding:0 0 44px 48px}
-  .ra-sub{font-size:1.500rem}
-  .ra-dados{font-size:1.050rem}
-  .ra-vel b{font-size:3.100rem}
+  .ra-sub{font-size:1.5rem}
+  .ra-dados{font-size:1.05rem}
+  .ra-vel b{font-size:3.1rem}
   .ra[data-lado="largo"] .ra-metade span{bottom:calc(var(--ch) + 86px)}
 }
 
 /* ---------- Carregar ---------- */
 .ra-carrega{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:24px;background:linear-gradient(#17377f,#0B1733 78%);text-align:center}
-.ra-carrega h3{font-size:3.900rem;font-weight:800;line-height:1;letter-spacing:-.02em}
-.ra-carrega b{display:block;margin-top:8px;font-size:1.200rem;font-weight:600}
+.ra-carrega h3{font-size:3.9rem;font-weight:800;line-height:1;letter-spacing:-.02em}
+.ra-carrega b{display:block;margin-top:8px;font-size:1.2rem;font-weight:600}
 .ra-carrega canvas{display:block;margin:20px auto 14px}
-.ra-carrega p{max-width:34ch;margin-inline:auto;font-size:1.080rem;font-weight:550}
+.ra-carrega p{max-width:34ch;margin-inline:auto;font-size:1.08rem;font-weight:550}
 .ra-carrega small{display:block;margin-top:26px;font-size:.8rem;color:#B9C6E2}
 .ra-carrega.sai{opacity:0;visibility:hidden;pointer-events:none}
 :root.anim .ra-carrega{transition:opacity .2s}
