@@ -28,7 +28,7 @@
   /* Um tabuleiro que esta versão da app não sabe abrir não aparece. */
   const valido = x => { const g = gameById(x.jogo); return !!(g && MODOS[x.jogo] && (!g.duelOk || g.duelOk({ d: x.modo, b: x.tab }))); };
   /* Ao sair ou mudar de conta. Ao entrar noutra, o convite que estava à espera fica. */
-  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); store.del("fantasmas"); store.del("epoca"); if (!entra) store.del("amigos:convite"); menu(); }
+  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); store.del("fantasmas"); store.del("epoca"); if (!entra) store.del("amigos:convite"); Sala.avisos.esquece(); menu(); }
 
   /* Dois pedidos ao mesmo tempo podem responder fora de ordem, e o que chega em último pode trazer o estado mais velho. "vez" conta
      os estados que chegaram: se mudou enquanto se esperava pela resposta, ela já não serve e pergunta-se outra vez. */
@@ -207,6 +207,9 @@
     if (s.amigos.length && Sala.epoca) { const b = botao("<span><b>" + Sala.epoca.titulo() + "</b><small>" + (Sala.epoca.resumo() || "Os pontos de todos os jogos, mês a mês") + "</small></span>", () => { modal.close(true); Sala.epoca.abrir(); }, "block am-epoca"); box.appendChild(b); }
     box.appendChild(botao("Jogar às cartas ou ao Dominó", () => Sala.mesas.nova(), "block am-cartas"));
     if (!s.amigos.length) box.appendChild(el("div", { class: "am-vazio" }, [7, 12, 3].map(n => azulejo(n, "g")).join("") + "<p>Ainda não tens amigos aqui.<br>Manda um convite: quem o aceitar entra logo na tua lista.</p>"));
+
+    /* Quem já tem com quem jogar e ainda não ligou os avisos. Desligam-se nas Definições. */
+    const av = s.amigos.length && !Sala.avisos.ligados() && Sala.avisos.campo("am-avisos"); if (av) { av.classList.add("am-avisos"); box.appendChild(av); }
 
     /* Juntar */
     const f = el("form", { class: "am-junta", autocomplete: "off" }, '<label for="am-nome">Juntar um amigo</label>');
@@ -432,6 +435,7 @@
   /* Entrou-se numa conta (js/online.js): cumpre o convite que ficou à espera e volta à janela dos amigos, se foi daí que se veio. */
   let querAmigos = false;
   function entrou() {
+    Sala.avisos.acerta();
     const p = store.get("amigos:convite", null), q = querAmigos; querAmigos = false; store.del("amigos:convite");
     if (Sala.mesas.entrou()) return void atualiza(true);
     if (p && Date.now() - p.em < 864e5) return void aceita(p.c);

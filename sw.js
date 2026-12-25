@@ -1,4 +1,4 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v60 → sala-v61).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v61 → sala-v62).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
 const VERSION = "sala-v62", CONTEUDO = "";
@@ -10,7 +10,7 @@ const CORE = [
   "js/games/dobra.js", "js/games/palavras.js", "js/data/validas.js", "js/data/solucoes.js",
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
   "js/games/casino.js", "js/games/blackjack.js", "js/games/roleta.js",
-  "js/games/solitario.js", "js/games/cobra.js", "js/games/nata.js", "js/games/sueca.js", "js/games/bisca.js", "js/games/domino.js", "css/domino.css", "img/marmore-dia.webp", "img/marmore-noite.webp", "js/fantasma.js", "js/amigos.js",
+  "js/games/solitario.js", "js/games/cobra.js", "js/games/nata.js", "js/games/sueca.js", "js/games/bisca.js", "js/games/domino.js", "css/domino.css", "img/marmore-dia.webp", "img/marmore-noite.webp", "js/fantasma.js", "js/amigos.js", "js/avisos.js",
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
@@ -19,7 +19,7 @@ const CORE = [
   "js/games/onda.js", "css/onda.css", "js/onda/jogo.js", "js/onda/cena.js", "js/onda/mar.js", "js/onda/luz.js", "js/onda/lugar.js", "js/onda/surfista.js", "js/onda/som.js", "js/logic/onda.js", "js/data/onda.js",
   "js/games/fuga.js", "css/fuga.css", "js/logic/fuga.js", "js/data/fuga-niveis.js", "js/logic/fuga-dia.js", "js/data/fuga-dias.js", "js/fuga/jogo.js", "js/fuga/cena.js", "js/fuga/obra.js", "js/fuga/gente.js", "js/fuga/som.js",
   "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
-  "icone-senha-192.png", "icone-senha-512.png", "icone-senha-maskable-512.png", "icone-senha-apple.png"
+  "icone-senha-192.png", "icone-senha-512.png", "icone-senha-maskable-512.png", "icone-senha-apple.png", "icone-aviso.png"
 ];
 
 // O alojamento encaminha index.html para "/" e privacidade.html para "privacidade", e o browser recusa abrir uma página
@@ -53,6 +53,25 @@ self.addEventListener("activate", e => {
 // A página pergunta a versão em uso (aparece nas definições).
 self.addEventListener("message", e => {
   if (e.data === "version" && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION);
+});
+
+// Avisos dos duelos (js/avisos.js liga-os, server/lib/avisos.js manda-os): { t: título, c: texto, g: grupo }.
+// Cada um que chega tem de se mostrar, senão o iPhone tira a autorização. O mais recente do mesmo grupo toma o lugar do anterior.
+const janelas = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+self.addEventListener("push", e => {
+  let a = {}; try { a = e.data.json() || {}; } catch (x) {}
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(String(a.t || "Sala de Espera"), { body: String(a.c || "Há novidades nos teus duelos."), icon: "icone-senha-192.png", badge: "icone-aviso.png", lang: "pt-PT", tag: String(a.g || "duelo"), renotify: true }),
+    janelas().then(l => l.forEach(j => j.postMessage({ aviso: "chegou" })))
+  ]));
+});
+// Tocar num aviso abre a janela Amigos: na app, se já estiver aberta, sem perder o jogo que lá esteja.
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(janelas().then(l => {
+    const app = l.filter(j => /\/(index\.html)?$/.test(new URL(j.url).pathname)), j = app.find(x => x.visibilityState === "visible") || app[0];
+    return j ? j.focus().catch(() => j).then(x => (x || j).postMessage({ aviso: "abre" })) : self.clients.openWindow("./#/amigos");
+  }));
 });
 
 self.addEventListener("fetch", e => {
