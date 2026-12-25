@@ -46,6 +46,12 @@ export function som(a) {
         case "destranca": nota(1175, t, .08, .07, "square"); sopro(t + .1, .06, .35, 1500); nota(130, t + .1, .1, .25, "sine"); break;
         case "trancada": nota(185, t, .13, .1, "square"); nota(185, t + .17, .18, .1, "square"); break;
         case "armario": case "carro": case "sair": sopro(t, .16, .2, 480, "lowpass", sai, 1100); nota(170, t + .1, .07, .14, "sine", sai, 90); break;
+        case "apita": nota(720, t, .12, .2 * v, "square", sai, 1500); nota(1450, t + .13, .16, .16 * v, "square", sai, 640); nota(1440, t, .12, .1, "triangle", sai, 3000); break;
+        case "acorda": sopro(t, .25, .3 * v, 380, "bandpass", sai, 900); nota(140, t, .2, .14 * v, "sawtooth", sai, 260); nota(520, t + .3, .16, .1, "triangle", sai, 780); break;
+        case "ronco": sopro(t, .75, .11 * v, 190, "bandpass", sai, 330); nota(58, t, .7, .05 * v, "sawtooth", sai, 82); sopro(t + 1.05, .6, .05 * v, 900, "bandpass", sai, 500); break;
+        case "elevador": sopro(t, .3, .16, 600, "bandpass", sai, 1500); nota(82, t + .25, 1.3, .16, "triangle", sai, 124); break;
+        case "plim": nota(1318, t, .5, .13, "sine"); nota(1047, t + .16, .7, .12, "sine"); sopro(t + .1, .28, .12, 1400, "bandpass", sai, 600); break;
+        case "bata": sopro(t, .2, .2, 900, "bandpass", sai, 2600); nota(660, t + .16, .22, .08, "triangle", sai, 880); break;
         case "camaras": nota(988, t, .07, .05, "square"); nota(1480, t + .08, .07, .05, "square"); break;
         case "apanhado": [392, 370, 349, 311].forEach((f, k) => nota(f, t + k * .2, k === 3 ? .7 : .19, .13, "triangle", sai, k === 3 ? 277 : f)); break;
         case "fugiu": [587, 740, 880, 1175, 880, 1175, 1480].forEach((f, k) => { nota(f, t + k * .1, .32, .11, "triangle"); nota(f / 2, t + k * .1, .3, .06, "sine"); }); break;

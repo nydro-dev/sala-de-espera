@@ -54,6 +54,9 @@ html.fu-corre .game[data-g="fuga"] .topbar,html.fu-corre .update-bar{display:non
 .fu-sinais b.curioso{background:var(--ocre);color:#101B36}
 .fu-sinais b.caca{background:#C2452D;box-shadow:0 0 0 3px #fff}
 .fu-sinais b.tonto{background:none;box-shadow:none;color:#FFD34D;font-size:2rem}
+.fu-sinais b.sono{background:none;box-shadow:none;color:#BFD4FF;font-size:1.050rem;font-weight:700;text-shadow:0 1px 4px #0B1733}
+:root.anim .fu-sinais b.sono{animation:fu-sono 2.6s ease-in-out infinite}
+@keyframes fu-sono{50%{opacity:.45}}
 .fu-sinais b.fora{top:-18px}
 .fu-sinais b.eu{left:-60px;width:120px;height:30px;border-radius:15px;font-size:.92rem;background:var(--tinta);box-shadow:none}
 .fu-sinais b.mau{background:#C2452D}
