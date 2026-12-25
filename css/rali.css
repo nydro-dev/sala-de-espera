@@ -68,7 +68,6 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-vel em{order:-1;margin-right:4px;font:400 1.7rem/1 var(--num);color:var(--ocre)}
 .ra-vel span{grid-column:1/-1;width:100%;height:5px;margin-top:5px;border-radius:3px;overflow:hidden;background:rgba(8,15,36,.6)}
 .ra-vel span i{display:block;height:100%;background:linear-gradient(90deg,#63E896 45%,#FFD34D 75%,#FF5A48);transform-origin:0 50%}
-/* de pé, a velocidade fica por cima do volante, porque do outro lado está o travão de mão */
 .ra[data-lado="alto"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:calc(var(--e) + var(--bd));transform:none}
 .ra[data-lado="alto"][data-mao="direita"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:auto;right:calc(var(--d) + var(--bd))}
 .ra[data-lado="largo"] .ra-vel{left:auto;right:calc(var(--d) + var(--bd));transform:none}
@@ -132,17 +131,6 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-pedal.acel.on span{background:#1D7A3E}
 .ra[data-ajuda="manual"] .ra-pedal.acel{display:block}
 .ra[data-ajuda="manual"] .ra-pedal.trava{right:calc(var(--d) + var(--bd) + var(--pl) + 10px);height:calc(var(--ph) - 16px)}
-/* o travão de mão: de pé por cima do travão, deitado ao lado dele */
-.ra-mao{position:absolute;right:calc(var(--d) + var(--bd));bottom:calc(var(--ch) + var(--ph) + 12px);display:flex;align-items:center;justify-content:center;gap:4px;width:var(--pl);height:54px;border-radius:16px;background:rgba(8,15,36,.62);box-shadow:inset 0 0 0 2px rgba(246,244,236,.5);font-size:.92rem;font-weight:700}
-.ra-mao svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.ra-mao.on{background:var(--ocre);color:#0A1228;box-shadow:inset 0 0 0 2px #fff,0 0 26px rgba(233,174,43,.85)}
-.ra[data-ajuda="manual"] .ra-mao{right:calc(var(--d) + var(--bd) + var(--pl) + 10px);bottom:calc(var(--ch) + var(--ph) - 4px)}
-.ra[data-lado="largo"] .ra-mao{flex-direction:column;gap:1px;right:calc(var(--d) + var(--bd) + var(--pl) + 10px);bottom:var(--ch);width:64px;height:74px}
-.ra[data-lado="largo"][data-ajuda="manual"] .ra-mao{right:calc(var(--d) + var(--bd) + 2*var(--pl) + 20px)}
-.ra[data-mao="direita"] .ra-mao{right:auto;left:calc(var(--e) + var(--bd))}
-.ra[data-mao="direita"][data-lado="largo"] .ra-mao{left:calc(var(--e) + var(--bd) + var(--pl) + 10px)}
-.ra[data-mao="direita"][data-lado="largo"][data-ajuda="manual"] .ra-mao{left:calc(var(--e) + var(--bd) + 2*var(--pl) + 20px)}
-.ra[data-ajuda="facil"] .ra-mao,.ra[data-volante="inclinar"] .ra-toque .ra-mao{display:none}
 .ra[data-ajuda="facil"] .ra-pedal{opacity:.55}
 .ra[data-ajuda="facil"] .ra-pedal.on{opacity:1}
 /* durante a contagem, o acelerador chama pelo dedo */

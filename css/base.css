@@ -576,6 +576,7 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .dv{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);min-width:0}
 .dv small{font-weight:700;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dv b{font-size:1.9rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.dv b.t{font-size:1.45rem;padding:4px 0}
 .dv b i{font-style:normal;font-size:.8rem;font-weight:700;color:var(--muted);margin-left:3px}
 .dv span{font-size:.8rem;color:var(--muted)}
 .dv.win{background:var(--yellow-soft);border-color:color-mix(in srgb,var(--yellow) 60%,var(--line))}

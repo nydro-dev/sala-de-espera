@@ -6,7 +6,7 @@ const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- Caixa ----------
    Seis mudanças curtas. No ar as rodas disparam e o motor grita, como nos carros a sério. */
-const CHAO = 2300, FIM = [13.5, 20.5, 27.5, 34.5, 42, 51]; /* m/s de cada mudança, no fim das rotações */
+const CHAO = 2300, FIM = [15, 23.5, 32, 41, 50.5, 62]; /* m/s de cada mudança, no fim das rotações */
 export function caixa() {
   let m = 1, rpm = CHAO, desde = 1, voa = 0; const em = (g, v) => v / FIM[g - 1] * TOPO;
   return {
@@ -16,7 +16,7 @@ export function caixa() {
     parado(ac, dt) { m = 1; const alvo = ac > .1 ? 5600 + 260 * Math.sin(performance.now() * .021) : CHAO; rpm += (alvo - rpm) * (1 - Math.exp(-dt * (ac > .1 ? 8 : 4))); return 0; },
     /* a cada imagem; devolve 1 quando sobe e -1 quando desce */
     anda(e, dt) {
-      let t = 0; desde += dt; if (desde > .13 && !e.ar) { if (m < 6 && em(m, e.v) > TOPO * .985) t = 1; else if (m > 1 && (em(m - 1, e.v) < 6500 && (e.tr > .1 || e.ac < .2 || e.tm > .1) || em(m, e.v) < 4300)) t = -1; }
+      let t = 0; desde += dt; if (desde > .13 && !e.ar) { if (m < 6 && em(m, e.v) > TOPO * .985) t = 1; else if (m > 1 && (em(m - 1, e.v) < 6500 && (e.tr > .1 || e.ac < .2) || em(m, e.v) < 4300)) t = -1; }
       if (t) { m += t; desde = 0; } voa += ((e.ar && e.ac > .3 ? 1 : 0) - voa) * (1 - Math.exp(-dt * (e.ar ? 5 : 14)));
       rpm = lim(em(m, e.v), CHAO, TOPO); if (m === 1 && e.ac > .4 && e.v < 11) rpm = Math.max(rpm, 5700 - e.v * 40); /* a arrancar, as rodas patinam */ rpm = Math.min(TOPO + 150, rpm + voa * 1700 + (e.desliza || 0) * e.ac * 420); return t;
     }
@@ -43,7 +43,7 @@ export function som(ac) {
     cala,
     prova(dentro, motor) {
       api.volume(false); const eu = vez; Promise.all([pronto, falas]).then(() => {
-        if (!no || eu !== vez) return; const c = caixa(), e = { v: 17, ac: 1, tr: 0, tm: 0, desliza: .1, piso: 0 }, t0 = performance.now(); let antes = 0; c.poe(e.v); liga(true); api.diz("Direita quatro, cinquenta.");
+        if (!no || eu !== vez) return; const c = caixa(), e = { v: 17, ac: 1, tr: 0, desliza: .1, piso: 0 }, t0 = performance.now(); let antes = 0; c.poe(e.v); liga(true); api.diz("Direita quatro, cinquenta.");
         prova = setInterval(() => { const t = (performance.now() - t0) / 1000; if (t > 3) { api.volume(false); return; } e.v = 17 + 9 * Math.min(t, 2.1); e.ac = +(t < 2.1); const troca = c.anda(e, t - antes); antes = t; api.anda(e, c, troca, dentro, motor, 0); }, 16);
       });
     },

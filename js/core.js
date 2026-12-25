@@ -656,7 +656,7 @@
   }
   /* Bloco "Tu vs Nome" */
   function duelVs(D, me, r) {
-    const g = gameById(D.g) || {}, side = (who, x, cls) => '<div class="dv ' + cls + '"><small>' + esc(who) + '</small><b>' + (g.pts ? esc(g.pts(x.s)) : fmtNum(x.s) + '<i>pts</i>') + '</b><span>' + esc(duel.line(D.g, x)) + "</span></div>";
+    const g = gameById(D.g) || {}, side = (who, x, cls) => '<div class="dv ' + cls + '"><small>' + esc(who) + '</small>' + (g.pts ? '<b class="t">' + esc(g.pts(x.s)) : '<b>' + fmtNum(x.s) + '<i>pts</i>') + '</b><span>' + esc(duel.line(D.g, x)) + "</span></div>";
     return '<div class="duel-vs">' + side("Tu", me, "me" + (r > 0 ? " win" : "")) + '<div class="dv-x" aria-hidden="true">vs</div>' + side(D.n, D, "opp" + (r < 0 ? " win" : "")) + "</div>" +
       '<div class="badge' + (r < 0 ? " muted" : "") + '">' + (r > 0 ? "Ganhaste o duelo" : r < 0 ? "Ganhou " + esc(D.n) : "Empate") + "</div>";
   }
