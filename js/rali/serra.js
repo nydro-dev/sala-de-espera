@@ -61,7 +61,7 @@ void main() {
   vec3 a = clara(t.rgb / max(t.a, .3)) * clara(vC.rgb) * 3.4; a = mix(vec3(dot(a, vec3(.3, .6, .1))), a, .78); vec3 l = luz(vP, normalize(vN)); l += COR_FAROL * feixe(vP) * .20; l = l / (1. + dot(l, vec3(.09)));
   gl_FragColor = vec4(fim(nevoa(a * l, vP)), 1.);
 }`;
-/* O chão. aS: metro da estrada, distância ao meio dela, meia largura e tipo (0 terra, 1 asfalto, 3 mato, 4 água); fora da estrada só conta o mato. */
+/* O chão. aS: metro da estrada, distância ao meio dela, meia largura e tipo (0 terra, 1 asfalto, -4 água, para a passagem da terra para ela não dar asfalto pelo meio, 9 mato); fora da estrada só conta o mato. */
 const CHAO_V = `attribute vec3 aN; attribute vec4 aS; varying vec3 vP, vN; varying vec4 vS; void main() { vP = position; vN = aN; vS = aS; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const CHAO_F = NOITE + /* glsl */`
 uniform vec3 uTerraA, uTerraB, uMatoA, uMatoB; uniform float uNeve, uMar, uMolha; varying vec3 vP, vN; varying vec4 vS;
@@ -83,7 +83,7 @@ void main() {
       float risca = (1. - smoothstep(.06, .09, abs(abs(vS.y) - vS.z + .22))); t = mix(t, vec3(.42, .42, .40) * (.5 + .6 * f.b), risca * step(.34, r.b + .1)); beira = q + .1 + (r.a - .5) * .3;
     }
     float e = smoothstep(-.12, .22, beira); c = mix(t, mix(uTerraB * (.7 + .7 * f.b), mato, smoothstep(.3, 1.4, q + (r.a - .5))), e); nf = normalize(mix(nt, nm, e)); brilho *= 1. - e;
-    if (vS.w > 3.5) { float a = 1. - smoothstep(.2, 1.2, q); c = mix(c, vec3(.02, .028, .03), a * .85); vec4 w = texture2D(uRel, x * .4 + vec2(uTempo * .22, uTempo * .13)); nf = normalize(mix(nf, vec3((w.r - .5) * .7, 1., (w.g - .5) * .7), a)); brilho = max(brilho, a * 1.2); }
+    if (vS.w < -3.5) { float a = 1. - smoothstep(.2, 1.2, q); c = mix(c, vec3(.02, .028, .03), a * .85); vec4 w = texture2D(uRel, x * .4 + vec2(uTempo * .22, uTempo * .13)); nf = normalize(mix(nf, vec3((w.r - .5) * .7, 1., (w.g - .5) * .7), a)); brilho = max(brilho, a * 1.2); }
   }
   vec3 l = luz(vP, nf), v = normalize(cameraPosition - vP), o = c * l;
   if (brilho > .01) { vec3 h = reflect(-v, nf); float fr = .05 + .75 * pow(1. - max(dot(v, nf), 0.), 4.); o += ceuBase(h) * fr * brilho + uCorLua * 9. * pow(max(dot(h, uLua), 0.), 60.) * brilho;
@@ -216,7 +216,7 @@ export async function serra(P, rnd, passo) {
   }
   for (let b = 0; b < bocados; b++) {
     const a0 = b * BOCADO / 2, a1 = Math.min(linhas.length - 1, a0 + BOCADO / 2), p = [], nn = [], s = [], ix = [], C = linhas[0].length; if (a1 <= a0) continue;
-    for (let a = a0; a <= a1; a++) for (let c = 0; c < C; c++) { const v = linhas[a][c], e = linhas[Math.min(linhas.length - 1, a + 1)][c], f = linhas[Math.max(0, a - 1)][c], g = linhas[a][Math.min(C - 1, c + 1)], h = linhas[a][Math.max(0, c - 1)], x1 = e[0] - f[0], y1 = e[1] - f[1], z1 = e[2] - f[2], x2 = g[0] - h[0], y2 = g[1] - h[1], z2 = g[2] - h[2]; let q = [y2 * z1 - z2 * y1, z2 * x1 - x2 * z1, x2 * y1 - y2 * x1]; const l = Math.hypot(...q) || 1; if (q[1] < 0) q = q.map(o => -o); p.push(v[0], v[1], v[2]); nn.push(q[0] / l, q[1] / l, q[2] / l); s.push(a * 2, v[3], P.meia[Math.min(n - 1, a * 2)], P.chao[Math.min(n - 1, a * 2)]); if (a < a1 && c < C - 1) { const k = (a - a0) * C + c; ix.push(k, k + 1, k + C, k + 1, k + C + 1, k + C); } }
+    for (let a = a0; a <= a1; a++) for (let c = 0; c < C; c++) { const v = linhas[a][c], e = linhas[Math.min(linhas.length - 1, a + 1)][c], f = linhas[Math.max(0, a - 1)][c], g = linhas[a][Math.min(C - 1, c + 1)], h = linhas[a][Math.max(0, c - 1)], x1 = e[0] - f[0], y1 = e[1] - f[1], z1 = e[2] - f[2], x2 = g[0] - h[0], y2 = g[1] - h[1], z2 = g[2] - h[2]; let q = [y2 * z1 - z2 * y1, z2 * x1 - x2 * z1, x2 * y1 - y2 * x1]; const l = Math.hypot(...q) || 1; if (q[1] < 0) q = q.map(o => -o); p.push(v[0], v[1], v[2]); nn.push(q[0] / l, q[1] / l, q[2] / l); s.push(a * 2, v[3], P.meia[Math.min(n - 1, a * 2)], P.chao[Math.min(n - 1, a * 2)] === LG.AGUA ? -4 : P.chao[Math.min(n - 1, a * 2)]); if (a < a1 && c < C - 1) { const k = (a - a0) * C + c; ix.push(k, k + 1, k + C, k + 1, k + C + 1, k + C); } }
     B[b].g.add(new T.Mesh(chaoGeo(p, nn, s, ix), mChao)); const m = Math.min(n - 1, b * BOCADO + BOCADO / 2); B[b].x = P.x[m]; B[b].z = P.z[m];
   }
   /* A serra à volta, em quadrados de 60 m; passa por baixo da fita da estrada */
