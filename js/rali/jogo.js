@@ -180,7 +180,7 @@ export async function abre(sitio, G) {
     const m = opc.ajuda === "manual", f = opc.ajuda === "facil", v = opc.volante, i = v === "inclinar"; R.classList.toggle("ensina", tDica > 0);
     poe(D.dica, !tDica ? "" : R.dataset.via === "teclas" ? "Setas para virar" + (f ? "" : ", seta para baixo para travar") + (m ? ", para cima para acelerar" : "") + ". Larga o acelerador ou trava a virar, e a traseira foge. R recomeça, C muda a câmara, P faz pausa." :
       (i ? "Inclina o telemóvel para virar." : v === "botoes" ? "Usa as setas para virar." : "Desliza o polegar para virar.") +
-      (f ? " O carro acelera e trava sozinho." : m ? i ? " Carrega na metade esquerda do ecrã para travar e na direita para acelerar." : " Do outro lado tens os pedais. Trava a virar, e a traseira foge." : i ? " Carrega no ecrã para travar: o carro acelera sozinho." : " Do outro lado tens o travão: trava a virar, e a traseira foge."));
+      (f ? " O carro acelera e trava sozinho." : m ? i ? " Carrega na metade esquerda do ecrã para travar e na direita para acelerar." : " Do outro lado tens os pedais. Larga o acelerador ou trava a virar, e a traseira foge." : i ? " Carrega no ecrã para travar: o carro acelera sozinho." : " Do outro lado tens o travão: trava a virar, e a traseira foge."));
   }
   function poeFantasma() { const q = rival(), r = refs[q]; fan = null; if (r) { const c = B.partida(); fan = { id: q, r, c, a: copia({}, c), k: 0, alfa: 0 }; } s.fantasma(fan && opc.fantasma ? COR[fan.id] : null); D.nome.className = "ra-nome " + (fan ? fan.id : ""); }
   function andaFantasma() { copia(fan.a, fan.c); const l = fan.r.log; B.passo(fan.c, fan.k < l.length ? B.decifra(l[fan.k++]) : B.piloto(fan.c, .8)); }
