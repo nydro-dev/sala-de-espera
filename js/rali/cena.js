@@ -15,7 +15,7 @@ export async function cena(tela) {
   const eu = carro({ painel: painel.t, papel: papel.t }); c.add(eu.g); const fx = efeitos(rnd); c.add(fx.grupo); let fant = null, corF = null;
   let P = null, W = null, C = null, TV = [], tvA = -1, AM = null, modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, dvx = 0, dvy = 0, tPainel = 0;
   const larga = g => g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); });
-  const LG = SalaLogica.rali, CAM = { D: [4.9, 6.1], A: [1.62, 2.25], O: [.80, .45], F: [58, 80] }, NELE = { cabina: { x: -.36, y: 1.165, z: -.37, B: [.055, .085], F: [62, 86] }, capo: { x: .52, y: 1.20, z: 0, B: [.075, .11], F: [60, 84] } };
+  const LG = SalaLogica.rali, CAM = { D: [4.9, 6.1], A: [1.62, 2.25], O: [.80, .45], F: [58, 80] }, NELE = { cabina: { x: -.36, y: 1.165, z: -.37, B: [.055, .0], F: [62, 86] }, capo: { x: .52, y: 1.20, z: 0, B: [.075, .11], F: [60, 84] } };
 
   /* ---------- Onde assenta o carro ----------
      Na estrada chega a inclinação dela; no ar o carro fica como saiu da rampa e vai baixando o nariz. As molas são só da carroçaria. */
