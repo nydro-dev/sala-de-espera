@@ -30,6 +30,8 @@ const TABELAS_AMIGOS = [
   "CREATE TABLE IF NOT EXISTS duelos (id INTEGER PRIMARY KEY AUTOINCREMENT, de INTEGER NOT NULL, para INTEGER NOT NULL, jogo TEXT NOT NULL, modo TEXT NOT NULL, tab TEXT NOT NULL, quando TEXT NOT NULL, de_s INTEGER, de_t INTEGER, de_p INTEGER, de_w INTEGER, para_s INTEGER, para_t INTEGER, para_p INTEGER, para_w INTEGER, venceu INTEGER, acabou TEXT, visto_de INTEGER NOT NULL DEFAULT 0, visto_para INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS duelos_de ON duelos (de, quando)",
   "CREATE INDEX IF NOT EXISTS duelos_para ON duelos (para, quando)",
+  /* O jogo de quem jogou primeiro, para o outro o ver a jogar ao mesmo tempo (js/logic/fantasma.js). Sai quando o duelo acaba. */
+  "CREATE TABLE IF NOT EXISTS fantasmas (duelo INTEGER PRIMARY KEY, conta INTEGER NOT NULL, dados TEXT NOT NULL)",
   /* Mesas de Sueca, Bisca e Dominó (server/lib/mesas.js). fase: 0 à espera, 1 a jogar; dados: os lugares e a mão em curso (JSON);
      prazo, criada e mexida em ms; versao sobe a cada alteração. Uma mesa parada há 12 horas já não abre e é apagada. */
   "CREATE TABLE IF NOT EXISTS mesas (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL UNIQUE, jogo TEXT NOT NULL, n INTEGER NOT NULL, dono INTEGER NOT NULL, fase INTEGER NOT NULL, dados TEXT NOT NULL, versao INTEGER NOT NULL, prazo INTEGER NOT NULL, criada INTEGER NOT NULL, mexida INTEGER NOT NULL)",
@@ -197,6 +199,7 @@ export async function limpar(env) {
     DB.prepare("DELETE FROM mesa_gente WHERE mesa NOT IN (SELECT id FROM mesas)"),
     DB.prepare("DELETE FROM corridas WHERE dia < ?1").bind(hoje()),
     DB.prepare("DELETE FROM duelos WHERE quando < ?1 OR (venceu IS NULL AND quando < ?2)").bind(d90, diasAtras(30)),
+    DB.prepare("DELETE FROM fantasmas WHERE duelo NOT IN (SELECT id FROM duelos WHERE venceu IS NULL)"),
     DB.prepare("DELETE FROM amigos WHERE estado = 'pedido' AND quando < ?1").bind(d90),
     DB.prepare("UPDATE amigos SET estado = 'bloqueado' WHERE estado = 'recusado' AND quando < ?1").bind(d90),
     DB.prepare("DELETE FROM duelos WHERE de IN (" + velhas + ") OR para IN (" + velhas + ")").bind(d365),
@@ -220,6 +223,7 @@ export async function limpar(env) {
    Quem usar apagarContaSQL chama antes tabelasAmigos. */
 export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncias WHERE autor = ?1 OR nome = (SELECT nome FROM contas WHERE id = ?1)").bind(id)]
   .concat(env.DB.prepare("DELETE FROM mesas WHERE id IN (SELECT mesa FROM mesa_gente WHERE conta = ?1 AND estado = 'lugar')").bind(id), env.DB.prepare("DELETE FROM mesa_gente WHERE conta = ?1 OR mesa NOT IN (SELECT id FROM mesas)").bind(id))
+  .concat(env.DB.prepare("DELETE FROM fantasmas WHERE duelo IN (SELECT id FROM duelos WHERE de = ?1 OR para = ?1)").bind(id))
   .concat(["amigos", "duelos"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE de = ?1 OR para = ?1").bind(id)))
   .concat(["convites", "corridas", "melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));

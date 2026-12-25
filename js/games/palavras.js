@@ -338,6 +338,8 @@
     art: '<svg viewBox="0 0 36 36"><rect x="2" y="11" width="9.5" height="14" rx="2" fill="var(--blue)"/><rect x="13.25" y="11" width="9.5" height="14" rx="2" fill="var(--yellow)"/><rect x="24.5" y="11" width="9.5" height="14" rx="2" fill="var(--cover)"/><text x="6.75" y="21.5" font-size="8" font-weight="900" text-anchor="middle" fill="var(--on-blue)" font-family="Jost,sans-serif">P</text><text x="18" y="21.5" font-size="8" font-weight="900" text-anchor="middle" fill="var(--on-accent)" font-family="Jost,sans-serif">T</text></svg>',
     lastDiff: () => (P && P.mode !== "duelo" && P.mode) || "livre",
     duel: true, duelTime: true,
+    /* Letras no sítio certo na melhor tentativa. */
+    fantasma: () => { const g = P && G(); return g ? { o: g, b: g.word, t: g.time, v: Math.max(0, ...g.guesses.map(w => score(w, g.word).filter(x => x === "correct").length)), total: g.word.length, un: "letras certas" } : null; },
     /* Código curto: número da palavra na lista de soluções, tentativas (7 = falhou) e tempo.
        A própria palavra entra na verificação: se a lista mudar, o código antigo é recusado. */
     code: {

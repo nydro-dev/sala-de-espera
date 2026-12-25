@@ -27,7 +27,7 @@
   /* Um tabuleiro que esta versão da app não sabe abrir não aparece. */
   const valido = x => { const g = gameById(x.jogo); return !!(g && MODOS[x.jogo] && (!g.duelOk || g.duelOk({ d: x.modo, b: x.tab }))); };
   /* Ao sair ou mudar de conta. Ao entrar noutra, o convite que estava à espera fica. */
-  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); if (!entra) store.del("amigos:convite"); menu(); }
+  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); store.del("fantasmas"); if (!entra) store.del("amigos:convite"); menu(); }
 
   /* Dois pedidos ao mesmo tempo podem responder fora de ordem, e o que chega em último pode trazer o estado mais velho. "vez" conta
      os estados que chegaram: se mudou enquanto se esperava pela resposta, ela já não serve e pergunta-se outra vez. */
@@ -37,8 +37,25 @@
     const antes = S(); ultimo = Date.now(); vez++;
     store.set("amigos", { de: eu(), eu: d.eu, dia: d.dia, amigos: d.amigos, pedidos: d.pedidos, enviados: d.enviados, duelos: d.duelos, mesas: d.mesas || [] });
     if (antes && !calado) anuncia(antes);
+    fantasmas();
     menu(); if (janela && janela.isConnected) desenha();
     return true;
+  }
+  /* Os jogos gravados dos duelos à minha espera vêm logo, para se jogarem também sem rede; os que já não servem saem. */
+  let aTrazer = false;
+  async function fantasmas() {
+    const s = S(); if (!s) return;
+    const quero = minhaVez(s).filter(x => x.outro && x.f), g = store.get("fantasmas", {}), fica = {};
+    quero.forEach(x => { if (g[x.id]) fica[x.id] = g[x.id]; }); if (Object.keys(g).length !== Object.keys(fica).length) store.set("fantasmas", fica);
+    const falta = quero.filter(x => !fica[x.id]).slice(0, 10); if (aTrazer || !falta.length) return;
+    aTrazer = true;
+    try {
+      for (const x of falta) {
+        const quem = eu(), r = await OL.api("POST", "duelos", { acao: "fantasma", id: x.id }, OL.sessao());
+        if (!r.ok || quem !== eu()) break;
+        if (SalaLogica.fantasma.valido(x.jogo, r.data.fantasma)) store.set("fantasmas", Object.assign(store.get("fantasmas", {}), { [x.id]: r.data.fantasma }));
+      }
+    } finally { aTrazer = false; }
   }
   /* Novidades desde a última vez, com a app aberta: uma frase, a mais importante. */
   function anuncia(antes) {
@@ -82,7 +99,7 @@
   let aEntregar = null;
   async function esvazia() {
     for (let f = fila(); f.length && OL.ligado(); f = fila()) {
-      const { id, res } = f[0], r = await OL.api("POST", "duelos", { acao: "jogar", id, res, dia: daily.today() }, OL.sessao());
+      const { id, res, f: fan } = f[0], r = await OL.api("POST", "duelos", { acao: "jogar", id, res, f: fan || undefined, dia: daily.today() }, OL.sessao());
       if (r.status === 0 || r.status === 401 || r.status === 429 || r.status >= 500) return false;
       store.set("amigos:fila", fila().filter(x => x.id !== id));
       if (r.ok) guarda(r.data, true);
@@ -174,7 +191,7 @@
       fecho(b => faz(b, "amigos", { acao: "recusar", id: p.id }), "Recusar o pedido de " + p.alcunha),
       botao("Aceitar", b => faz(b, "amigos", { acao: "aceitar", id: p.id }, () => { sound.azulejo(); toast(p.alcunha + " já está nos teus amigos."); }), "primary p", "Aceitar o pedido de " + p.alcunha))));
 
-    lista(box, "A tua vez", minhaVez(s).map(x => linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + (x.outro ? "Para bater: " + fmtNum(x.outro.s) + " pts" : "Ainda ninguém jogou"),
+    lista(box, "A tua vez", minhaVez(s).map(x => linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + (x.outro ? "Para bater: " + fmtNum(x.outro.s) + " pts" + (x.f ? " · com fantasma" : "") : "Ainda ninguém jogou"),
       fecho(() => perguntaAnular(x), (x.meu ? "Anular" : "Recusar") + " o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)),
       botao(duel.aMeio(x.jogo, bid(x)) ? "Continuar" : "Jogar", () => { modal.close(true); Sala.go("amigos/" + x.id); }, "primary p", "Jogar o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)))));
 
@@ -261,7 +278,7 @@
   function desafiar(id) {
     const a = amigo(id); if (!a) return;
     const ult = store.get("amigos:jogo", {}); let jogo = MODOS[ult.jogo] ? ult.jogo : "sudoku", modo = MODOS[jogo].includes(ult.modo) ? ult.modo : PADRAO[jogo];
-    const box = el("div", { class: "am" }, "<p>Jogam os dois o mesmo tabuleiro, cada um quando puder. Ganha quem fizer mais pontos.</p>"), gr = el("div", { class: "am-jogos", role: "group", "aria-label": "Jogo" }), d = el("div", { class: "am-dif" });
+    const box = el("div", { class: "am" }, "<p>Jogam os dois o mesmo tabuleiro, cada um quando puder. Quem jogar em segundo vê o fantasma do outro. Ganha quem fizer mais pontos.</p>"), gr = el("div", { class: "am-jogos", role: "group", "aria-label": "Jogo" }), d = el("div", { class: "am-dif" });
     const difs = () => {
       d.innerHTML = ""; const g = gameById(jogo), m = MODOS[jogo]; if (m.length < 2) return;
       const sg = ui.seg(m.map(x => ({ id: x, label: rotulo(g, x).replace(/ · sem paredes/, " livre") })), modo, v => { modo = v; }, "Dificuldade"); sg.classList.add("wrap"); d.appendChild(sg);
@@ -303,7 +320,7 @@
     modal.open({ title: "Desafiar", body: box, className: "am-m", actions: [{ label: "Outra pessoa, por link", close: false, onClick: porLink }, { label: "Enviar", primary: true, close: false, onClick: () => {
       if (!quem.size) { toast("Escolhe pelo menos um amigo."); return; } if (a1) return; a1 = true;
       duel.saveMine(duel.boardId(jogo, x.d, x.b), res);
-      pede("duelos", { acao: "criar", para: [...quem], jogo, modo: x.d, tab: x.b, res }).then(r => { a1 = false; if (!r.ok) { if (r.erro) toast(r.erro, 4500); return; } modal.close(true); sound.place(); toast("Desafio enviado. O resultado aparece em Amigos.", 3500); });
+      pede("duelos", { acao: "criar", para: [...quem], jogo, modo: x.d, tab: x.b, res, f: x.f || undefined }).then(r => { a1 = false; if (!r.ok) { if (r.erro) toast(r.erro, 4500); return; } modal.close(true); sound.place(); toast("Desafio enviado. O resultado aparece em Amigos.", 3500); });
     } }] });
     return true;
   }
@@ -325,12 +342,12 @@
   /* Fim do jogo (chamado pelo Sala.finish). */
   function fim(o) {
     const n = v => Math.max(0, Math.round(v || 0));
-    acaba(o.duel, { s: n(o.score), t: n(o.time), p: n(o.progress), w: o.won === false ? 0 : 1 }, o.breakdown || []);
+    acaba(o.duel, { s: n(o.score), t: n(o.time), p: n(o.progress), w: o.won === false ? 0 : 1 }, o.breakdown || [], Sala.fantasma.de(o.duel.g, { bid: o.duel.bid }));
     return { pos: 0, id: null };
   }
-  function acaba(D, me, contas) {
+  function acaba(D, me, contas, f) {
     duel.saveMine(D.bid, me);
-    if (!fila().some(f => f.id === D.oid)) store.set("amigos:fila", fila().concat({ id: D.oid, res: me }));
+    if (!fila().some(f => f.id === D.oid)) store.set("amigos:fila", fila().concat(f && D.espera ? { id: D.oid, res: me, f } : { id: D.oid, res: me }));
     const box = janelaFim(D, me, contas);
     entrega().then(ok => {
       const x = ((S() || {}).duelos || []).find(y => y.id === D.oid);
