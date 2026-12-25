@@ -39,7 +39,7 @@
     fantasma: () => prova,
     /* Código curto: onda (3 bits), número do duelo (16) e pontos (21) = 40 bits, 8 caracteres. */
     code: {
-      pre: "ONDA", bits: [3, 16, 21],
+      pre: "OND", bits: [3, 16, 21],
       pack: x => [ONDAS.findIndex(t => t.id === x.d), Sala.duelCode.seedNum(x.b), x.s],
       unpack: v => ONDAS[v[0]] && v[2] > 0 && v[2] < MAX ? { d: ONDAS[v[0]].id, b: Sala.duelCode.seedStr(v[1]), s: v[2], t: 0, p: 0, w: 1 } : null
     },
