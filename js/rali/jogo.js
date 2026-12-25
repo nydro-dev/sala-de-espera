@@ -152,20 +152,22 @@ export async function abre(sitio, G) {
   }
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
   function comandos(c) {
-    const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(10 - c.v * .08, 5.5, 10) : 12) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
+    const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(12 - c.v * .07, 8, 12) : 16) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
     let vol = kv, tr = tc.trava || z.includes("trava") ? 1 : 0, ac = tc.acel || z.includes("acel") ? 1 : 0; if (leme.id !== null) vol = leme.v; else if (opc.volante === "inclinar" && inc.ok && !quer && !kv) vol = inc.v; if (g) { if (Math.abs(g.v) > .02) vol = g.v; tr = Math.max(tr, g.tr); ac = Math.max(ac, g.ac); }
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .6 * lim((Math.abs(vol) - .86) / .14, 0, 1) * lim((c.v - 11) / 10, 0, 1);
     /* "Nenhum": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da estrada. */
     if (opc.ajuda === "facil") { const { vol: v, ac: a, tr: t } = B.piloto(c, .8); vol += (v - vol) * .4; if (tr < .1) { ac = c.piso === B.MATO ? 1 : a; tr = c.piso === B.MATO ? 0 : t; } }
     /* Quem não está a virar quer ir a direito: o carro alinha-se com a estrada, com tão pouca força que não faz as curvas por ninguém. */
     if (opc.ajuda !== "facil" && Math.abs(vol) < .2 && c.v > 7 && !c.contra) vol += lim(B.piloto(c, 1, c.d).vol, -.1, .1) * (1 - Math.abs(vol) / .2);
+    /* Quem já está a virar leva um jeito para a trajetória, nunca mais de 15% do volante: um polegar atrasado não acaba no muro, e quem manda continua a ser ele. */
+    if (opc.ajuda !== "facil" && c.v > 7 && !c.contra) vol += lim(B.piloto(c, 1).vol - vol, -.3, .3) * .5 * Math.min(1, Math.abs(vol) / .2);
     const r = pedeRepor; pedeRepor = false; return B.comando(vol, ac, tr, r);
   }
 
   /* ---------- A passagem ---------- */
   const CI = ["x", "z", "h", "y", "chao", "vy", "vx", "vz", "v", "r", "d", "s", "ax", "ay", "vol", "beta"], CD = ["i", "ac", "tr", "desliza", "piso", "ar", "t"], copia = (a, b) => { for (const k of CI) a[k] = b[k]; return a; };
   function entre(o, a, c, f) { for (const k of CI) o[k] = a[k] + (c[k] - a[k]) * f; for (const k of CD) o[k] = c[k]; o.queda = o.bate = 0; return o; }
-  let auto = 0, C = B.partida(), log = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tMeta = 0, mudou = false, difH = null, antesDaPausa = "corre", ouviu = 0, zona = 0, tBate = 0, tVoo = 0, gente = 0, queda = 0, pancada = 0, res = null, nx = 0; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
+  let auto = 0, C = B.partida(), log = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tMeta = 0, mudou = false, difH = null, antesDaPausa = "corre", ouviu = 0, zona = 0, tBate = 0, tPanc = 0, tVoo = 0, gente = 0, queda = 0, pancada = 0, res = null, nx = 0; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
   const fazSom = () => { const a = Sala.audio && Sala.audio(); if (a && !sm) { try { sm = som(a); sm.voz(opc.voz ? 1 : 0); } catch (e) { sm = null; } } return a ? sm : null; }, ligaSom = () => { const x = fazSom(); if (sm) sm.volume(!!x); };
   const diz = t => sm ? sm.diz(t) : 0;
   function parte() {
@@ -184,7 +186,7 @@ export async function abre(sitio, G) {
   function andaFantasma() { copia(fan.a, fan.c); const l = fan.r.log; B.passo(fan.c, fan.k < l.length ? B.decifra(l[fan.k++]) : B.piloto(fan.c, .8)); }
   function umPasso() {
     if (!log) return; const m = auto ? B.piloto(C, auto) : comandos(C); copia(A, C); log.push(B.codigo(m)); const repor = m.repor, voava = C.voa; if (repor) s.salta(); B.passo(C, m); if (repor) { copia(A, C); cx.poe(C.v); } if (fan) andaFantasma();
-    if (C.bate > 2) { pancada = Math.max(pancada, C.bate); if (sm) sm.pancada(C.bate); if (C.bate > 6) vibrate(40); }
+    if (C.bate > 2) { pancada = Math.max(pancada, C.bate); if (C.t - tPanc > .22 || C.t < tPanc) { tPanc = C.t; if (sm) sm.pancada(C.bate); if (C.bate > 6) vibrate(40); } } /* a raspar no muro, uma pancada de cada vez */
     if (C.queda > 1) { queda = Math.max(queda, C.queda); if (C.queda > 1.6 && sm) sm.pancada(C.queda * 1.3, true); if (voava > .75) tVoo = voava; }
     const d = C.s, t = C.ms ? C.ms / 1000 : C.t; for (; tk <= P.n && tk <= d; tk++) T[tk] = tt + (t - tt) * lim((tk - td) / Math.max(1e-6, d - td), 0, 1); td = Math.max(td, d); tt = t; if (!C.ms && ps.length < 2 && C.dist >= PARCIAIS[ps.length] * P.comp) parcial();
     if (C.ms) acabou(C.ms); else if (log.length >= FIM_LOG) desiste();

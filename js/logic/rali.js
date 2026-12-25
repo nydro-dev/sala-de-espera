@@ -8,7 +8,7 @@
   const LG = raiz.SalaLogica = raiz.SalaLogica || {};
   const lim = (v, a, b) => v < a ? a : v > b ? b : v, PI = 3.141592653589793, G = 9.8;
   const HZ = 60, DT = 1 / HZ; /* 60 passos por segundo, um comando por passo; o ecrã desenha entre dois passos */
-  const PARTIDA = 30, DEPOIS = 170, CARRO = .95; /* estrada antes da partida e depois da meta; meio carro */
+  const PARTIDA = 30, DEPOIS = 170, CARRO = .95, CANTO = 2.2; /* estrada antes da partida e depois da meta; meia largura do carro e meio comprimento */
 
   /* ---------- Seno, cosseno e arco tangente iguais em todos os motores ---------- */
   let SEN = 0, COS = 1;
@@ -96,8 +96,8 @@
      Por chão (terra, asfalto, berma, mato, água): aderência de lado, a travar e a puxar (m/s²); quanto o nariz roda além do que os pneus
      aguentam; quanto se pode atravessar (tangente do ângulo) e quanto mais com a traseira solta; quanto demora a agarrar (s); e o que o
      próprio chão trava (fixo e por velocidade). */
-  const LADO = [20, 22.5, 17, 12, 14], TRAVA = [16.5, 19, 14, 10, 11], PUXA = [14, 16, 11, 7.5, 8], GIRA = [1.75, 1.5, 1.75, 1.7, 1.6], ESC = [.36, .22, .38, .38, .3], SOLTA = [.46, .36, .46, .46, .4], AGARRA = [.3, .2, .32, .34, .28], CHAO = [[0, 0], [0, 0], [.4, .02], [1.6, .12], [1.5, .22]];
-  const POT = 520, ARRASTO = .0014, RAIO = 4.6, VOL = 16, VOLV = 60, VMAX = 72, CAIR = 20; /* CAIR: o que puxa o carro para baixo no ar, mais do que a gravidade, para os saltos serem curtos e secos */
+  const LADO = [24, 26.5, 20, 14, 16], TRAVA = [25, 28, 21, 15, 17], PUXA = [18, 21, 14, 9, 10], GIRA = [2.1, 1.8, 2.1, 1.9, 1.8], ESC = [.36, .22, .38, .38, .3], SOLTA = [.46, .36, .46, .46, .4], AGARRA = [.22, .16, .24, .28, .22], CHAO = [[0, 0], [0, 0], [.4, .02], [1.6, .12], [1.5, .22]];
+  const POT = 640, ARRASTO = .0018, RAIO = 4.6, VOL = 26, VOLV = 90, VMAX = 72, CAIR = 20; /* CAIR: o que puxa o carro para baixo no ar, mais do que a gravidade, para os saltos serem curtos e secos */
   const peso = (lomba, v) => lim(1 + lomba * v * v / G * .5, .6, 1.25); /* nas lombas o carro fica leve, nas covas pesado */
   const puxa = (q, v) => Math.min(PUXA[q], POT / Math.max(v, 5));
 
@@ -117,22 +117,23 @@
     roda(h); const fx = COS, fz = SEN; let vx = c.vx, vz = c.vz, vl = vx * fx + vz * fz, vt = vz * fx - vx * fz, tx = P.tx[i], tz = P.tz[i], r = c.r, f = 0; const v2 = vl * vl + vt * vt, sentido = tx * fx + tz * fz, p = c.piso;
     if (c.ar) { vl -= ARRASTO * vl * vl * DT; r *= 1 - 1.6 * DT; r += (vol * .5 - r) * 1.5 * DT; c.desliza = Math.max(0, c.desliza - 3 * DT); } /* no ar não há travões, e o volante só dá um jeito ao nariz */
     else {
-      let g = 1 + P.lomba[i] * v2 / G * .5; g = g < .6 ? .6 : g > 1.25 ? 1.25 : g; const gl = LADO[p] * g, gt = TRAVA[p] * g, vm = vl > 4 ? vl : 4;
+      let g = 1 + P.lomba[i] * v2 / G * .5; g = g < .6 ? .6 : g > 1.25 ? 1.25 : g; const de = (vt < 0 ? -vt : vt) / (vl > 4 ? vl : 4), gl = LADO[p] * g, gt = TRAVA[p] * g, vm = vl > 4 ? vl : 4;
       /* Ao comprido: motor, travões, ar, chão e inclinação. O que os pneus gastam a virar falta para acelerar, e o que gastam a travar falta, em parte, para virar. */
-      const pega = PUXA[p] * g * Math.sqrt(1 - .35 * vol * vol), pot = POT / vm, motor = tr > .1 ? 0 : ac * (pega < pot ? pega : pot), trava = tr * gt; let uso = (motor * .35 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - .4 * uso * uso);
-      let a = motor - ARRASTO * vl * vl - trava - G * P.sobe[i] * sentido; if (ac < .1) a -= .9 + .025 * vl; a -= CHAO[p][0] * (vl > .5 ? 1 : 0) + CHAO[p][1] * vl;
+      const pega = PUXA[p] * g * Math.sqrt(1 - .35 * vol * vol), pot = POT / vm, motor = tr > .1 ? 0 : ac * (pega < pot ? pega : pot), trava = tr * gt; let uso = (motor * .35 + trava) / gt; if (uso > 1) uso = 1; const livre = gl * Math.sqrt(1 - .25 * uso * uso) * (1 + .2 * c.solto) * (1 + .3 * ac * (1 - tr) * (de > .4 ? 1 : de * 2.5));
+      let a = motor - ARRASTO * vl * vl - trava - G * P.sobe[i] * sentido; a -= (1 - ac) * (2 + .07 * vl); a -= CHAO[p][0] * (vl > .5 ? 1 : 0) + CHAO[p][1] * vl;
       vl += a * DT; if (vl < 0) vl = 0;
       /* A traseira solta-se num instante, com o volante virado e sem acelerador; segura-se enquanto se vira ou se vai atravessado, e agarra quando se endireita. */
       const av = vol < 0 ? -vol : vol, b = vl > 4 ? (vt < 0 ? -vt : vt) / vl : 0; let so = c.solto;
-      if (av > .25 && vl > 9 && (tr > .1 || ac < .3)) so += 7 * DT; else so -= (av > .3 || b > .25 ? .45 : 3.5) * DT; c.solto = so = so > 1 ? 1 : so > 0 ? so : 0;
+      if (av > .25 && vl > 9 && (tr > .1 || ac < .3)) so += 7 * DT; else so -= (av > .3 || b > .25 ? .3 + 1.1 * ac : 3.5) * DT; c.solto = so = so > 1 ? 1 : so > 0 ? so : 0;
       /* De lado: o nariz roda logo, mais do que os pneus aguentam, e o carro vai atrás dele atravessado; a partir de um certo ângulo deixa de rodar: nunca faz pião.
          Quem larga o volante vê o carro endireitar-se sozinho. */
       const r1 = vl / RAIO, r2 = gl / vm * (1 + (GIRA[p] - 1 + .8 * so) * av), foge = (vol > 0 ? -vt : vt) / vm, esc = ESC[p] + SOLTA[p] * so; let vira = vol * (r1 < r2 ? r1 : r2);
       if (foge > esc) { const q = 1 - (foge - esc) * 5; vira *= q > 0 ? q : 0; }
-      vira += vt / vm * (4 - 1.4 * so) * (1 - av) * (vl > 3 ? 1 : vl / 3); r += (vira - r) * (DT / (.036 + .0004 * vl));
+      vira += vt / vm * (5 - 1.2 * so) * (1 - av) * (vl > 3 ? 1 : vl / 3); vira = vira > 3.6 ? 3.6 : vira < -3.6 ? -3.6 : vira; r += (vira - r) * (DT / (.026 + .0003 * vl));
       const quer = -vt / AGARRA[p], v0 = vl * vl + vt * vt; f = quer > livre ? livre : quer < -livre ? -livre : quer; vt += f * DT;
-      /* Os pneus mudam o caminho do carro, mas quase não lhe tiram velocidade: desliza sem perder o balanço. */
-      const v1 = vl * vl + vt * vt; if (v1 < v0 && v1 > 25) { const q = Math.sqrt((v1 + .8 * (v0 - v1)) / v1); vl *= q; vt *= q; }
+      /* Tração às quatro rodas: com o acelerador a fundo, as da frente puxam o carro para onde o nariz aponta (o que "livre" ganha ali em cima) e a traseira agarra mais cedo. */
+      /* Os pneus mudam o caminho do carro, e com o acelerador a fundo quase não lhe tiram velocidade: desliza sem perder o balanço. Sem acelerador, ir atravessado trava. */
+      const v1 = vl * vl + vt * vt; if (v1 < v0 && v1 > 25) { const q = Math.sqrt((v1 + .8 * ac * (1 - tr) * (v0 - v1)) / v1); vl *= q; vt *= q; }
       let q0 = (b - .07) * 2.2 + so * .15 + (trava > gt * .85 && vl > 7 ? .35 : 0) + (motor > pega * .95 && vl < 14 && ac > .8 ? .4 : 0); if (vl < 2) q0 = 0; if (q0 > 1) q0 = 1; const q1 = c.desliza - 4 * DT; c.desliza = q0 > q1 ? (q0 > 0 ? q0 : 0) : q1 > 0 ? q1 : 0;
     }
     vx = vl * fx - vt * fz; vz = vl * fz + vt * fx; h += r * DT; c.r = r; c.beta = vl > 2 ? vt / vl : 0; let x = c.x + vx * DT, z = c.z + vz * DT;
@@ -140,12 +141,14 @@
     let rx = x - P.x[i], rz = z - P.z[i], d = rz * tx - rx * tz, q = 1 - d * P.k[i], ao = (rx * tx + rz * tz) / (q > .2 ? q : .2);
     for (let j = 0; j < 5 && (ao > .5 || ao < -.5); j++) { const o = i; i += ao > 0 ? 1 : -1; if (i > P.n - 1) i = P.n - 1; else if (i < 0) i = 0; if (o === i) break; tx = P.tx[i]; tz = P.tz[i]; rx = x - P.x[i]; rz = z - P.z[i]; d = rz * tx - rx * tz; q = 1 - d * P.k[i]; ao = (rx * tx + rz * tz) / (q > .2 ? q : .2); }
     const s = i + (ao > 1 ? 1 : ao < -1 ? -1 : ao); c.i = i; c.s = s; c.dist = s - PARTIDA;
-    const mx = P.dir[i] - CARRO, mn = CARRO - P.esq[i];
-    if (d > mx || d < mn) { /* o talude ou o muro: empurra para dentro, tira velocidade e endireita o carro ao longo da estrada */
+    /* O talude ou o muro. Conta o canto do carro que lá chega: atravessado, ocupa mais estrada. O carro perde a velocidade que levava contra o muro,
+       raspa um pouco e vai-se endireitando ao longo dele, sem ressaltar nem rodar de repente. */
+    const cr = fx * tz - fz * tx, ocupa = CARRO * (sentido < 0 ? -sentido : sentido) + CANTO * (cr < 0 ? -cr : cr), mx = P.dir[i] - ocupa, mn = ocupa - P.esq[i];
+    if (d > mx || d < mn) {
       const fora = d > mx ? d - mx : d - mn, lado = fora > 0 ? 1 : -1; x += tz * fora; z -= tx * fora; d -= fora;
       let vn = vz * tx - vx * tz, vs = vx * tx + vz * tz;
-      if (vn * lado > 0) { const b = vn * lado; c.bate = b; const fica = 1 - .045 * b; vs *= (fica > .15 ? fica : .15) * (b > .5 ? .97 : .996); vn = -vn * .18; vx = vs * tx - vn * tz; vz = vs * tz + vn * tx; }
-      const cr = fx * tz - fz * tx, torce = sentido < 0 ? -cr : cr; if (torce * lado < 0) h += torce * 7 * DT;
+      if (vn * lado > 0) { const b = vn * lado, raspa = .3 * b + .12 * DT * (vs < 0 ? -vs : vs); c.bate = b; vs = vs > raspa ? vs - raspa : vs < -raspa ? vs + raspa : 0; vn = b > 3 ? -vn * .08 : 0; vx = vs * tx - vn * tz; vz = vs * tz + vn * tx; }
+      let quer = (sentido < -.2 ? -cr : cr) * 7; quer = quer > 3.6 ? 3.6 : quer < -3.6 ? -3.6 : quer; c.r += (quer - c.r) * .3; c.solto = 0;
     }
     /* Para cima e para baixo: o carro segue o chão enquanto ele não lhe foge mais depressa do que a gravidade o puxa. Aí voa, e cai onde cair. */
     const y1 = altura(P, s), vc = (y1 - c.chao) / DT, livreY = c.y + c.vy * DT - CAIR * DT * DT / 2; c.vy -= CAIR * DT;
@@ -161,7 +164,7 @@
      A trajetória nasce no meio da estrada e vai-se esticando como um elástico, sem sair dela. A velocidade sai das mesmas contas do carro. */
   function ideal() {
     const P = troco(); if (P.vi) return P; const n = P.n, li = P.linha = new Float64Array(n), lx = P.lx = Float64Array.from(P.x), lz = P.lz = Float64Array.from(P.z);
-    for (const S of [24, 16, 10, 6]) for (let r = 0; r < 90; r++) for (let i = S; i < n - S; i++) { const mx = (lx[i - S] + lx[i + S]) / 2, mz = (lz[i - S] + lz[i + S]) / 2, m = P.meia[i] - 1.25; li[i] = lim(li[i] + ((mz - lz[i]) * P.tx[i] - (mx - lx[i]) * P.tz[i]) * .5, -m, m); lx[i] = P.x[i] - P.tz[i] * li[i]; lz[i] = P.z[i] + P.tx[i] * li[i]; }
+    for (const S of [24, 16, 10, 6]) for (let r = 0; r < 90; r++) for (let i = S; i < n - S; i++) { const mx = (lx[i - S] + lx[i + S]) / 2, mz = (lz[i - S] + lz[i + S]) / 2, m = P.meia[i] - 1.6; li[i] = lim(li[i] + ((mz - lz[i]) * P.tx[i] - (mx - lx[i]) * P.tz[i]) * .5, -m, m); lx[i] = P.x[i] - P.tz[i] * li[i]; lz[i] = P.z[i] + P.tx[i] * li[i]; }
     media(li, 3); for (let i = 0; i < n; i++) { lx[i] = P.x[i] - P.tz[i] * li[i]; lz[i] = P.z[i] + P.tx[i] * li[i]; }
     const kl = P.kl = new Float64Array(n), vi = P.vi = new Float64Array(n).fill(VMAX), dl = new Float64Array(n).fill(1), S = 5;
     for (let i = 0; i < n; i++) {
@@ -177,7 +180,7 @@
   /* ---------- Pilotos da casa: guiam o mesmo carro, cada um com o seu à-vontade (arte) ----------
      TEMPOS traz, por troço e pela mesma ordem, a arte de cada um e o tempo que faz (ms); se a física ou o troço mudarem, testes/rali.teste.mjs avisa. */
   const PILOTOS = [{ id: "pedro", nome: "Pedro Solberga", medalha: "Bronze" }, { id: "tomas", nome: "Tomás Maquineiro", medalha: "Prata" }, { id: "ogiva", nome: "Sebastião Ogiva", medalha: "Ouro" }, { id: "lobo", nome: "Sebastião Lobo", medalha: "Azulejo" }];
-  const TEMPOS = { xisto: [[.7, 129102], [.79, 114876], [.87, 104312], [.94, 96799]], lua: [[.7, 130447], [.79, 115919], [.87, 105237], [.94, 97577]], planalto: [[.7, 137497], [.79, 122533], [.87, 111588], [.94, 103742]], montado: [[.7, 149370], [.79, 133039], [.87, 121153], [.94, 112668]], costa: [[.7, 142816], [.79, 127184], [.87, 115756], [.94, 107692]], vinhas: [[.7, 157123], [.79, 139567], [.87, 126383], [.94, 117013]] };
+  const TEMPOS = { xisto: [[.7, 117737], [.79, 104467], [.87, 95020], [.94, 88094]], lua: [[.7, 119996], [.79, 106538], [.87, 96708], [.94, 89594]], planalto: [[.7, 126605], [.79, 112561], [.87, 102573], [.94, 95379]], montado: [[.7, 137620], [.79, 122455], [.87, 111720], [.94, 103786]], costa: [[.7, 131008], [.79, 116375], [.87, 105964], [.94, 98527]], vinhas: [[.7, 142945], [.79, 126573], [.87, 114692], [.94, 106094]] };
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
   const frente = c => Math.min(troco().n - 1, c.i + Math.round(5 + c.v * .38)); /* o ponto da estrada para onde se olha */
   /* Com "lado", em vez da trajetória segue a estrada a essa distância do meio. */

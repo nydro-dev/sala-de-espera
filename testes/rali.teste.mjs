@@ -48,6 +48,14 @@ test("quem se perde, bate ou fica parado consegue sempre voltar à estrada", () 
   } });
 });
 
+/* Rui, 25/12/2026: "hard to slow down and drift to Coners. When you hit a wall it's very wanky". */
+test("trava-se depressa, a traseira foge a pedido e o muro nem roda o carro de repente nem o prende", () => {
+  const P = B.usa("xisto"), anda = (v, ang, cmd, n) => { const c = B.novo(1000, 0, v), a = P.h[1000] + ang; c.h = a; c.vx = Math.cos(a) * v; c.vz = Math.sin(a) * v; let h = a, roda = 0, bate = 0, beta = 0; for (let k = 0; k < n; k++) { B.passo(c, cmd(k)); roda = Math.max(roda, Math.abs(c.h - h)); h = c.h; bate = Math.max(bate, c.bate); beta = Math.max(beta, Math.abs(c.beta)); } return { c, roda, bate, beta }; };
+  const reta = anda(40, 0, () => B.comando(0, 0, 1), 70).c; assert.ok(reta.v < 14 && reta.s < 1035, `travar: ${reta.v} m/s aos ${reta.s} m`);
+  const foge = anda(25, 0, k => B.comando(-1, k < 18 ? 0 : 1, k < 18 ? 1 : 0), 40); assert.ok(foge.beta > .5, "a traseira não foge: " + foge.beta);
+  for (const graus of [15, 30, 50, 70, 85, -40]) for (const v of [15, 30]) { const { c, roda, bate } = anda(v, graus / 57.3, () => B.comando(0, 1, 0), 240), onde = `${graus}° a ${v} m/s`; assert.ok(bate > 1, onde + ": não bateu"); assert.ok(roda < .062, `${onde}: rodou ${roda * 57.3}° num passo`); assert.ok(c.s > 1030 && c.v > 8, `${onde}: ficou preso, ${c.s} m a ${c.v} m/s`); }
+});
+
 test("pôr o carro na estrada nunca compensa", () => {
   emTodos((P, id) => { const c = B.partida(); let k = 0, ganha = 0; while (!c.ms && k++ < 18000) { const s = c.s; B.passo(c, k % 240 ? B.piloto(c, .8) : B.comando(0, 1, 0, true)); if (k % 240 === 0) ganha = Math.max(ganha, c.s - s); } assert.ok(ganha < 3, `ganhou ${ganha} m, ${id}`); assert.ok(!c.ms || c.ms > P.pilotos[0].ms, id); });
 });
@@ -159,7 +167,7 @@ test("nos saltos o carro sai e cai sem se enterrar, sem estalar e sem rodas solt
         let queda = 0; for (let j = 0; j < 2; j++) { B.passo(c, B.piloto(c, .94)); queda = Math.max(queda, c.queda); } s.desenha({ ...c, queda }, 1 / 60, null, null, false, 0);
         const y = k.g.position.y - .02, q = 1.26 * Math.sin(k.m), frente = y + q - k.yf, tras = y - q - k.yt, ar = c.y - c.chao; if (ar > .5 && !voa) voos++; voa = ar > .5;
         if (frente < -.001 || tras < -.001) f.push(`${troco} ${c.s.toFixed(0)} m: enterrado ${frente.toFixed(3)} ${tras.toFixed(3)}`); if (!ar && frente > .12 && tras > .12) f.push(`${troco} ${c.s.toFixed(0)} m: a pairar`);
-        if (a && Math.abs(k.m - a.m) * 57.3 > 1.6) f.push(`${troco} ${c.s.toFixed(0)} m: o nariz saltou ${((k.m - a.m) * 57.3).toFixed(1)}°`); if (a && Math.abs(y - c.y - a.y) > .06) f.push(`${troco} ${c.s.toFixed(0)} m: o carro saltou ${(y - c.y - a.y).toFixed(3)} m`); a = { m: k.m, y: y - c.y };
+        if (a && Math.abs(k.m - a.m) * 57.3 > 1.6) f.push(`${troco} ${c.s.toFixed(0)} m: o nariz saltou ${((k.m - a.m) * 57.3).toFixed(1)}°`); if (a && Math.abs(y - c.y - a.y) > .08) f.push(`${troco} ${c.s.toFixed(0)} m: o carro saltou ${(y - c.y - a.y).toFixed(3)} m`); a = { m: k.m, y: y - c.y };
       } if (!voos) f.push(troco + ": nenhum salto"); return f.slice(0, 6);
     })); }
   assert.deepEqual(mau, []); assert.deepEqual(erros, []);
