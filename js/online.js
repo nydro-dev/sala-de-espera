@@ -19,6 +19,7 @@
     concelho: ["dia"],
     bolide: ["barlavento", "linha"],
     rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
+    onda: ["enseada", "laje", "cabo", "farol", "canhao"],
     fuga: ["dia"]
   };
   /* No Bólide, no Rali e na Fuga do dia os pontos são um tempo: o jogo diz como se escrevem (g.pts). */

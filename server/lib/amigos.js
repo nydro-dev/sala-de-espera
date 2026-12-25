@@ -6,6 +6,8 @@ import "../../js/logic/base.js";
 import "../../js/logic/fantasma.js";
 import "../../js/data/rali.js";
 import "../../js/logic/rali.js";
+import "../../js/data/onda.js";
+import "../../js/logic/onda.js";
 import { diasAtras, OCULTA } from "./comum.js";
 
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
@@ -22,7 +24,8 @@ export const DUELOS = {
   dobra: { nome: "Dobra", modos: ["s3", "s4", "s5"], tab: SEMENTE, tempo: false },
   cobra: { nome: "Elétrico", modos: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"], tab: SEMENTE, tempo: false },
   palavras: { nome: "Palavras", modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true },
-  rali: { nome: "Rali", modos: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], tab: SEMENTE, tempo: false }
+  rali: { nome: "Rali", modos: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], tab: SEMENTE, tempo: false },
+  onda: { nome: "Onda gigante", modos: ["enseada", "laje", "cabo", "farol", "canhao"], tab: SEMENTE, tempo: false }
 };
 
 /* Resultado de um duelo: { s: pontos, t: segundos, p: progresso, w: ganhou }. É o aparelho que o diz, como nos
@@ -33,16 +36,21 @@ export function lerResultado(r) {
   return n(r.s, 1e7) && n(r.t, 86400) && n(r.p, 1e6) ? { s: r.s, t: r.t, p: r.p, w: r.w ? 1 : 0 } : null;
 }
 
-/* No Rali não se acredita no aparelho: o registo tem os comandos da passagem, e o servidor repete-a. Tem de chegar à meta
-   no tempo que o resultado diz (600 000 menos os milésimos, como no ranking). Nos outros jogos não há o que confirmar. */
+/* No Rali e na Onda gigante não se acredita no aparelho: o registo tem os comandos, e o servidor repete-os. A passagem tem de chegar
+   à meta no tempo que o resultado diz (600 000 menos os milésimos, como no ranking), e a onda de dar os mesmos pontos. Nos outros jogos não há o que confirmar. */
 export function confirma(jogo, modo, res, f) {
-  if (jogo !== "rali") return true;
+  if (jogo !== "rali" && jogo !== "onda") return true;
   if (!lerFantasma(jogo, f)) return false;
+  if (jogo === "onda") {
+    const S = globalThis.SalaLogica.onda; S.usa(modo); const r = S.repetir({ log: f });
+    if (r.erro || !(r.pts > 0) || res.s !== r.pts) return false;
+    res.t = Math.round(r.ms / 1000); res.p = 0; res.w = 1; return true;
+  }
   const R = globalThis.SalaLogica.rali; R.usa(modo); const r = R.repetir({ log: f });
   if (r.erro || res.s !== 600000 - r.ms) return false;
   res.t = Math.round(r.ms / 1000); res.p = 0; res.w = 1; return true;
 }
-export const NAO_CONFIRMA = "A passagem não bate certo com o tempo. Atualiza a app e tenta outra vez.";
+export const NAO_CONFIRMA = "O resultado não bate certo com o que se jogou. Atualiza a app e tenta outra vez.";
 
 /* O registo de um jogo (js/logic/fantasma.js), ou null. Um registo que não presta não estraga o resultado: fica de fora. */
 export const lerFantasma = (jogo, f) => globalThis.SalaLogica.fantasma.valido(jogo, f) ? f : null;

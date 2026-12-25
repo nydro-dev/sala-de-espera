@@ -267,3 +267,15 @@ test("todos os jogos com duelo abrem a partir da lista", async () => {
   }
   assert.equal((await b.ve()).duelos.length, 6); assert.deepEqual(erros, []); await c.close();
 });
+
+test("Onda gigante: o servidor repete a onda dos duelos, o amigo surfa ao lado e ganha quem fizer mais pontos", async () => {
+  const S = globalThis.SalaLogica.onda, faz = arte => { S.usa("farol"); const v = S.daCasa(arte); return { log: v.log, res: { s: v.pts, t: Math.round(v.c.t), p: 0, w: 1 } }; }, x = faz(.7), y = faz(.9); assert.ok(y.res.s > x.res.s);
+  const a = await conta("Ana Maresia"), b = await conta("Bento Maresia"), [idb] = await junta(a, b), base = { acao: "criar", para: [idb], jogo: "onda", modo: "farol", tab: "0nd4" };
+  for (const mau of [{ res: x.res }, { res: { ...x.res, s: x.res.s + 1 }, f: x.log }, { res: y.res, f: x.log }, { res: x.res, f: x.log.slice(0, -2) }, { res: x.res, f: x.log + "A" }, { res: x.res, f: "1:3.a;" }, { res: x.res, f: "A".repeat(8002) }, { res: x.res, f: x.log, modo: "laje" }, { modo: "roma" }]) await a.du({ ...base, ...mau }, 400);
+  await a.du({ ...base, res: { ...x.res, t: 1, p: 9 }, f: x.log }); assert.deepEqual([(await b.ve()).duelos[0].outro.s, (await b.ve()).duelos[0].outro.t], [x.res.s, x.res.t], "do aparelho só conta o que o servidor confirma");
+  const { p, c, erros } = await pagina(A.b, URL0, { guardado: { ...entra(b), ...semAjuda, "seenHelp:onda": true } }); await semPintar(p); await p.evaluate(() => { window.J = () => Sala.gameById("onda").jogo()._; }); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("sde:fantasmas") || "{}")).length === 1);
+  await p.locator("#m-amigos").click(); await p.getByRole("button", { name: "Jogar o duelo de Onda gigante com Ana Maresia" }).click(); await p.locator('.og[data-modo="menu"]').waitFor({ timeout: 90000 }); assert.match(await p.locator(".og-tabela .amigo").textContent(), /Ana Maresia/); assert.equal(await p.locator(".og-ondas button").count(), 0, "a onda é a do desafio");
+  await p.evaluate(() => { J().parte(); J().avanca(900, .5); }); assert.deepEqual(await p.evaluate(() => [J().onda, J().fan.nome, J().fan.r.pts]), ["farol", "Ana Maresia", x.res.s]); await p.evaluate(() => J().menu()); assert.equal((await b.ve()).duelos[0].eu, null, "desistir a meio não conta");
+  await p.evaluate(() => { J().parte(); J().avanca(6600, .9); J().mostraFim(); }); await p.getByText("Ganhaste o duelo").first().waitFor(); assert.ok(await transborda(p) <= 0); await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:amigos:fila") || "[]").length);
+  const d = (await a.ve()).duelos[0]; assert.deepEqual([d.r, d.outro.s, d.eu.s], [-1, y.res.s, x.res.s]); assert.deepEqual(erros, []); await c.close();
+});

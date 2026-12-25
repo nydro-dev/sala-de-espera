@@ -92,7 +92,7 @@
     "<li><b>Desafio do dia e Fuga do dia:</b> de 5 a 10 por cada jogo ganho, conforme o resultado, e " + E.PERDEU + " se acabares sem ganhar.</li>" +
     "<li><b>Duelos com amigos:</b> " + E.DUELO.v + " por vitória, " + E.DUELO.e + " por empate e " + E.DUELO.d + " por derrota. Contam os três melhores de cada dia.</li>" +
     "<li><b>Sueca, Bisca e Dominó à mesa com amigos:</b> " + E.MESA.v + " por partida ganha e " + E.MESA.d + " por perdida. Também contam as três melhores de cada dia.</li>" +
-    "<li><b>Outros jogos do ranking online</b> (Sudoku, Minas, Solitário, Dobra, Bólide e Rali): " + E.OUTRO + " por cada jogo diferente, uma vez por dia. No Bólide e no Rali, quando bates o teu tempo.</li></ul>" +
+    "<li><b>Outros jogos do ranking online</b> (Sudoku, Minas, Solitário, Dobra, Bólide, Rali e Onda gigante): " + E.OUTRO + " por cada jogo diferente, uma vez por dia. No Bólide, no Rali e na Onda gigante, quando bates a tua melhor marca.</li></ul>" +
     "<p>O casino e os jogos contra o computador que não vão ao ranking não contam. Os pontos de cada um são os mesmos em todas as tabelas; tu vês a dos teus amigos. A época fecha no dia 2 do mês seguinte, para chegar o que ficou por enviar.</p></details>";
   /* O que ainda dá pontos hoje, com atalho. */
   function porFazer() {

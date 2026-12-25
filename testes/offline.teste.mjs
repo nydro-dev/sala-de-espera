@@ -38,6 +38,8 @@ test("abre sem rede", async () => {
   /* O Bólide só se carrega ao abrir, e o segundo circuito só quando se escolhe, mas os ficheiros deles também já cá estão. */
   await p.evaluate(() => { localStorage.setItem("sde:seenHelp:bolide", "true"); location.hash = "#/bolide"; }); await p.locator('.bo[data-modo="menu"]').waitFor({ timeout: 90000 });
   await p.evaluate(() => Sala.modal.close(true)); await p.locator('[data-pista="linha"]').click(); await p.locator('.bo[data-modo="menu"] [data-pista="linha"][aria-checked="true"]').waitFor({ timeout: 90000 });
+  /* E a Onda gigante. */
+  await p.evaluate(() => { localStorage.setItem("sde:seenHelp:onda", "true"); location.hash = "#/onda"; }); await p.locator('.og[data-modo="menu"]').waitFor({ timeout: 90000 });
   /* O Rali também, com a voz do navegador. */
   await p.evaluate(() => { localStorage.setItem("sde:seenHelp:rali", "true"); location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 }); assert.ok(await p.evaluate(async () => (await (await fetch("sons/rali-navegador.mp3")).arrayBuffer()).byteLength) > 2e5);
   /* o motor corre à parte da página e é carregado de outra maneira: tem de vir da cópia guardada na mesma */

@@ -111,12 +111,13 @@
   }
   const concelho = (b, l, r, c) => Object.assign({}, r, l, { games: partidas(ob(b).games, l.games, r.games, c) });
   const nata = (b, l, r) => num(l.all) > num(r.all) || (l.all === r.all && num(l.last) > num(r.last)) ? l : r;
-  /* Os outros jogos (Bólide, Rali, Fuga e os que vierem): campo a campo, pelo nome. */
+  /* Os outros jogos (Bólide, Rali, Onda gigante, Fuga e os que vierem): campo a campo, pelo nome. */
   function campos(b, l, r, c, k) {
     if (k === "medalha") return NIVEIS.indexOf(l) > NIVEIS.indexOf(r) ? l : r;
+    if (k === "melhor" && (ob(l).pts > 0 || ob(r).pts > 0)) return num(ob(l).pts) > num(ob(r).pts) ? l : r; /* na Onda gigante são pontos: quantos mais, melhor */
     if (k === "melhor") return ob(l).ms > 0 && !(ob(r).ms > 0 && r.ms <= l.ms) ? l : r;
     if (k === "vezes" || k === "vitorias") return soma(b, l, r, c);
-    if (k === "aberto") return maior(l, r);
+    if (k === "aberto" || k === "tubo") return maior(l, r);
     if (!eOb(l) || !eOb(r)) return eOb(r) ? r : l;
     if (Array.isArray(l.e) && Array.isArray(r.e)) return l.d !== r.d ? (String(l.d) > String(r.d) ? l : r) : Object.assign({}, l, "total" in r ? (num(l.ms) && l.ms <= r.ms ? {} : r) : { ms: menor(l.ms, r.ms) }, { e: [0, 1, 2].map(i => +!!(l.e[i] || r.e[i])) });
     if ("ult" in l && "ult" in r && "n" in l) { const [ult, n] = seguidos([l.ult, l.n], [r.ult, r.n]); return Object.assign({}, r, { ult, n }); }
@@ -159,7 +160,7 @@
       if (v !== undefined) o[k] = v;
     });
     /* O fantasma é o da melhor volta que ficou. */
-    depois.forEach(k => { const g = cabeca(k), ms = m => num(ob(percurso(m, k).melhor).ms), fica = ms(o[g]), v = l[k] !== undefined && ms(l[g]) === fica ? l[k] : r[k] !== undefined && ms(r[g]) === fica ? r[k] : l[k] || r[k]; if (v !== undefined) o[k] = v; });
+    depois.forEach(k => { const g = cabeca(k), ms = m => { const q = ob(percurso(m, k).melhor); return num(q.ms) || num(q.pts); }, fica = ms(o[g]), v = l[k] !== undefined && ms(l[g]) === fica ? l[k] : r[k] !== undefined && ms(r[g]) === fica ? r[k] : l[k] || r[k]; if (v !== undefined) o[k] = v; });
     const q = tres(tira(b), tira(l), tira(r), c, banca); if (q) Object.assign(o, q);
     return o;
   }

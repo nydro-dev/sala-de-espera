@@ -14,7 +14,7 @@
     sudoku: [1700, 1500, 1200, 900, 600], minas: [2800, 2400, 2000, 1300, 900], soli: [0, 0, 0, 0, 0], fuga: null
   };
   const FUGA = [1, 1.25, 1.5, 2, 3]; /* na Fuga do dia, quantas vezes o tempo a bater dessa noite */
-  const OUTROS = ["sudoku", "minas", "soli", "dobra", "bolide", "rali"];
+  const OUTROS = ["sudoku", "minas", "soli", "dobra", "bolide", "rali", "onda"];
 
   /* ---------- Meses ("AAAA-MM") ---------- */
   const MES = /^20\d\d-(0[1-9]|1[0-2])$/;

@@ -32,7 +32,7 @@ const st = (played, won, o = {}) => ({ played, won, streak: 0, best: 0, tSum: 0,
 test("todas as chaves que a app guarda têm destino marcado", () => {
   const js = [], anda = d => fs.readdirSync(d, { withFileTypes: true }).forEach(f => f.isDirectory() ? f.name !== "vendor" && f.name !== "data" && anda(path.join(d, f.name)) : f.name.endsWith(".js") && js.push(path.join(d, f.name))); anda("js");
   const jogos = new Set(js.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/registerGame\(\{\s*id: "(\w+)"/g)].map(m => m[1]))), sem = [];
-  for (const f of js) for (const [, k] of fs.readFileSync(f, "utf8").matchAll(/\bstore\.set\("([^":]+)/g)) if (!COMUM.includes(k) && !DO_APARELHO.includes(k) && !jogos.has(k) && !["bolide", "rali", "fuga", "dobra", "nata", "sueca", "bisca", "domino"].includes(k)) sem.push(k + " (" + f + ")");
+  for (const f of js) for (const [, k] of fs.readFileSync(f, "utf8").matchAll(/\bstore\.set\("([^":]+)/g)) if (!COMUM.includes(k) && !DO_APARELHO.includes(k) && !jogos.has(k) && !["bolide", "rali", "onda", "fuga", "dobra", "nata", "sueca", "bisca", "domino"].includes(k)) sem.push(k + " (" + f + ")");
   assert.deepEqual(sem, [], "decide em js/logic/progresso.js: COMUM (segue com a conta) ou DO_APARELHO (fica)");
   for (const k of ["online", "online:fila", "amigos", "avisos", "epoca", "fantasmas", "sudoku:duelo", "duelos:meio", "sala3dLenta", "desconhecida"]) assert.equal(vai(k, ["sudoku"]), false, k);
   for (const k of ["rank", "sudoku", "sudoku:dia", "seenHelp:minas", "settings"]) assert.equal(vai(k, ["sudoku"]), true, k);
@@ -65,6 +65,11 @@ test("com uma versão em comum, soma só o que cada um fez desde então, seja qu
 test("um duelo registado nos dois aparelhos conta uma vez", () => {
   const seen = at => ({ "x|ana": { r: 1, at } }), d = (w, s) => ({ duelos: { mine: {}, seen: s, recent: [], rivals: { ana: { name: "Ana", w, l: 0, e: 0, last: 5 } } } });
   assert.equal(junta(null, d(3, seen(5)), d(2, seen(9))).duelos.rivals.ana.w, 4);
+});
+
+test("Onda gigante: fica a onda com mais pontos, com o registo dela, e o tubo mais comprido", () => {
+  const q = (pts, medalha, tubo) => ({ melhor: { pts, t: 60000, em: pts }, medalha, tubo }), l = { onda: { ondas: { cabo: q(9000, "Ouro", 3), laje: q(2000, "Bronze", 5) }, vezes: 3 }, "onda:passagem:cabo": { log: "L1" }, "onda:passagem:laje": { log: "L2" } }, r = { onda: { ondas: { cabo: q(5000, "Prata", 4), laje: q(6000, "Prata", 1), farol: q(700, "", 0) }, vezes: 2 }, "onda:passagem:cabo": { log: "R1" }, "onda:passagem:laje": { log: "R2" }, "onda:passagem:farol": { log: "R3" } };
+  for (const j of [junta(null, l, r), junta(null, r, l)]) { const o = j.onda.ondas; assert.deepEqual([o.cabo.melhor.pts, o.cabo.medalha, o.cabo.tubo, o.laje.melhor.pts, o.laje.medalha, o.laje.tubo, o.farol.melhor.pts, j.onda.vezes], [9000, "Ouro", 4, 6000, "Prata", 5, 700, 5]); assert.deepEqual(["cabo", "laje", "farol"].map(k => j["onda:passagem:" + k].log), ["L1", "R2", "R3"]); }
 });
 
 test("Bólide, Rali e Fuga: a melhor volta de cada pista leva o seu fantasma, e o que é do aparelho fica", () => {
@@ -111,7 +116,7 @@ const HOJE = "2026-12-20", jogos = { rank: { "minas:easy": [{ ...rec("m1", 900),
 
 test("um telemóvel novo recebe tudo ao entrar, e o que lá se faz volta ao primeiro", async () => {
   const c = await conta("Ana Dois"), um = await abre(c, jogos); assert.equal(await sinc(um.p), true);
-  assert.deepEqual(await um.p.evaluate(() => Sala.games.filter(g => g.ready && !g.esquece).map(g => g.id).sort()), ["bolide", "fuga", "rali"], "só estes leem sempre do armazenamento ao abrir; os outros precisam de esquece()");
+  assert.deepEqual(await um.p.evaluate(() => Sala.games.filter(g => g.ready && !g.esquece).map(g => g.id).sort()), ["bolide", "fuga", "onda", "rali"], "só estes leem sempre do armazenamento ao abrir; os outros precisam de esquece()");
   const novo = await abre(null); assert.match(await novo.p.getAttribute("#m-vitrina", "aria-label"), /, 0 de/);
   await novo.p.evaluate(() => Sala.online.showLogin()); await novo.p.fill("#ol-user", c.alcunha); await novo.p.fill("#ol-pass", c.senha); await novo.p.click("#modal-foot .primary");
   await novo.p.waitForFunction(() => Sala.store.get("rank", {})["minas:easy"]); assert.equal(await novo.p.evaluate(() => Sala.modal.isOpen), false, "num aparelho vazio não se pergunta nada");

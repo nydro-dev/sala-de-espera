@@ -1,10 +1,10 @@
 /* Telemóvel deitado: o tabuleiro à esquerda, com a altura toda, e ao lado o título, os números e os botões.
    O mesmo limite está em ui.deitado() (js/core.js). O Bólide, o Rali e as mesas de cartas têm o ecrã inteiro para si. */
 @media (orientation:landscape) and (max-height:500px){
-  .game:not([data-g="bolide"],[data-g="rali"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]){--alto:calc(100svh - env(safe-area-inset-bottom,0px) - 24px);
+  .game:not([data-g="bolide"],[data-g="rali"],[data-g="onda"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]){--alto:calc(100svh - env(safe-area-inset-bottom,0px) - 24px);
     display:grid;grid-template:"board topo" auto "board stats" auto "board controls" 1fr/minmax(0,1fr) minmax(210px,42%);gap:8px 20px;align-items:start;max-width:none;
     padding-top:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
-  .game:not([data-g="bolide"],[data-g="rali"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]) .game-body{display:contents}
+  .game:not([data-g="bolide"],[data-g="rali"],[data-g="onda"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]) .game-body{display:contents}
   .game .topbar{grid-area:topo}
   .topbar h2{font-size:1.25rem}
   .game .stats{display:flex;gap:6px 10px;padding:0 4px}
@@ -54,8 +54,8 @@
 /* Os mais pequenos, deitados: o nome do jogo dava com as cartas do parceiro. */
 @media (orientation:landscape) and (max-height:500px) and (max-width:700px){:is(.game[data-g="sueca"],.game[data-g="bisca"],.game[data-g="domino"]) .topbar h2{visibility:hidden}}
 @media (orientation:landscape) and (max-height:500px) and (max-width:700px){
-  .game:not([data-g="bolide"],[data-g="rali"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]){grid-template-columns:minmax(0,1fr) minmax(210px,44%);column-gap:14px}
-  .game:not([data-g="bolide"],[data-g="rali"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]) .topbar{gap:4px}
+  .game:not([data-g="bolide"],[data-g="rali"],[data-g="onda"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]){grid-template-columns:minmax(0,1fr) minmax(210px,44%);column-gap:14px}
+  .game:not([data-g="bolide"],[data-g="rali"],[data-g="onda"],[data-g="fuga"],[data-g="sueca"],[data-g="bisca"],[data-g="domino"]) .topbar{gap:4px}
   .topbar h2{font-size:1.08rem;padding-left:0}.topbar .icon-btn{width:40px;height:40px}
   .game .stats{gap:4px 6px}.stat small{font-size:.68rem;letter-spacing:-.01em}.stat b{font-size:.95rem}.stat.hl b{font-size:1.1rem}
   .controls .seg button,.controls .seg.wrap button{padding:4px 2px;font-size:.74rem}

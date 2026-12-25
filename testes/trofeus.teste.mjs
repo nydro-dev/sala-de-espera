@@ -11,19 +11,19 @@ test("todos os jogos do menu têm peça, e a Taça pede-os a todos menos ao casi
   const { p, c, erros } = await pagina(A.b, A.url);
   const [jogos, pecas, contam, pede, desenhos] = await p.evaluate(() => { const T = Sala.trofeus.PECAS; return [Sala.games.filter(g => g.ready && g.rankAs !== "casino").map(g => g.id), T.map(q => q.id), T.filter(q => q.conta).map(q => q.id), T.find(q => q.id === "casa").metas.map(m => m[1]), Sala.pecas.ids]; });
   assert.deepEqual([...contam].sort(), jogos.sort()); assert.deepEqual(pede, Array(4).fill(jogos.length)); assert.deepEqual([...pecas].sort(), [...desenhos].sort());
-  assert.deepEqual(await niveis(p), {}); assert.match(await p.locator("#m-vitrina").getAttribute("aria-label"), /0 de 19 peças$/); assert.deepEqual(erros, []); await c.close();
+  assert.deepEqual(await niveis(p), {}); assert.match(await p.locator("#m-vitrina").getAttribute("aria-label"), /0 de 20 peças$/); assert.deepEqual(erros, []); await c.close();
 });
 
 test("conta o que já estava guardado neste aparelho", async () => {
   const guardado = {
     stats: { sudoku: { "*": { won: 4 }, evil: { won: 1 } }, sueca: { "*": { won: 6 } }, soli: { "*": { won: 20 } }, palavras: { "*": { won: 9 } } },
     rank: { "minas:hard": [{ score: 900 }], "dobra:s4": [{ score: 9, extra: { big: 512 } }, { score: 8, extra: { big: 2048 } }], "cobra:normal-livre": [{ score: 90, extra: { len: 26 } }], "casino:banca": [{ score: 1000 }] },
-    bolide: { medalha: "Bronze", pistas: { linha: { medalha: "Ouro" } } }, rali: { trocos: { lua: { medalha: "Azulejo" } } }, fuga: { n: { um: { ms: 9, e: [1, 1, 0] } } }, nata: { all: 2e6 },
+    bolide: { medalha: "Bronze", pistas: { linha: { medalha: "Ouro" } } }, rali: { trocos: { lua: { medalha: "Azulejo" } } }, onda: { ondas: { cabo: { medalha: "Prata" }, laje: { medalha: "Bronze" } } }, fuga: { n: { um: { ms: 9, e: [1, 1, 0] } } }, nata: { all: 2e6 },
     passaporte: Object.fromEntries([...Array(30)].map((_, i) => [i, ["2026-12-20", 2, 0]])), duelos: { nk: 2, mine: {}, seen: {}, recent: [], rivals: { ana: { name: "Ana", w: 4, l: 0, e: 0 } } },
     amigos: { duelos: [{ id: 7, r: 1 }, { id: 8, r: -1 }] }, painel: { "2026-12-01": { minas: 1, sudoku: 2, soli: 1, palavras: 2 }, "2026-12-02": { minas: 2 } }
   };
   const { p, c, erros } = await pagina(A.b, A.url, { guardado });
-  assert.deepEqual(await niveis(p), { dia: 1, duelos: 2, bolide: 3, rali: 4, fuga: 1, sudoku: 3, concelho: 2, palavras: 1, sueca: 2, minas: 2, soli: 3, dobra: 3, cobra: 2, nata: 2, casino: 1 });
+  assert.deepEqual(await niveis(p), { dia: 1, duelos: 2, bolide: 3, rali: 4, onda: 2, fuga: 1, sudoku: 3, concelho: 2, palavras: 1, sueca: 2, minas: 2, soli: 3, dobra: 3, cobra: 2, nata: 2, casino: 1 });
   await p.locator("#m-vitrina").click(); await p.locator('.vt-b[data-p="sudoku"]').click();
   assert.match(await p.locator(".vt-nota").textContent(), /SudokuOuro.*1 de 10.*Feito/); assert.equal(await p.locator("#modal-foot .primary").textContent(), "Jogar");
   assert.match(await p.locator('.vt-b[data-p="casino"]').textContent(), /peça única/); await p.evaluate(() => Sala.modal.close());
@@ -38,7 +38,7 @@ test("uma peça nova aparece no resultado do jogo, no menu e com a data", async 
   await p.evaluate(() => Sala.finish({ game: "sudoku", diff: "hard", diffLabel: "Difícil", score: 500, time: 90 }));
   assert.match(await p.locator(".vt-fim").textContent(), /Sudoku em prata/); await p.evaluate(() => Sala.modal.close());
   await p.evaluate(() => Sala.finish({ game: "sudoku", diff: "hard", diffLabel: "Difícil", score: 400, time: 99 })); assert.equal(await p.locator(".vt-fim").count(), 0, "só se anuncia uma vez"); await p.evaluate(() => Sala.modal.close());
-  await volta(p); assert.match(await p.locator("#m-vitrina").textContent(), /1 nova.*1 de 19/); assert.equal(await p.locator(".vt-p.cai").count(), 1);
+  await volta(p); assert.match(await p.locator("#m-vitrina").textContent(), /1 nova.*1 de 20/); assert.equal(await p.locator(".vt-p.cai").count(), 1);
   /* O que não passa pelo fim comum (cartas, Bólide, Fuga) anuncia-se no menu. */
   await p.evaluate(() => Sala.stats.record("sueca", "partida", { won: true, time: 60 })); await volta(p); assert.match(await p.locator("#toast").textContent(), /Na vitrina: Sueca em bronze/);
   assert.deepEqual(await p.evaluate(() => Sala.trofeus.guardado().v), { sudoku: [HOJE, HOJE], sueca: [HOJE] });
@@ -46,13 +46,13 @@ test("uma peça nova aparece no resultado do jogo, no menu e com a data", async 
 });
 
 test("a Taça da Sala chega com a última peça que faltava", async () => {
-  const { p, c } = await pagina(A.b, A.url, { guardado: { trofeus: { v: Object.fromEntries("rali fuga sudoku concelho palavras sueca bisca domino minas soli dobra cobra nata".split(" ").map(k => [k, ["2026-12-20", "2026-12-21"]])), visto: {}, du: [] } } });
+  const { p, c } = await pagina(A.b, A.url, { guardado: { trofeus: { v: Object.fromEntries("rali onda fuga sudoku concelho palavras sueca bisca domino minas soli dobra cobra nata".split(" ").map(k => [k, ["2026-12-20", "2026-12-21"]])), visto: {}, du: [] } } });
   assert.equal((await niveis(p)).casa, undefined); await p.evaluate(() => Sala.store.set("bolide", { medalha: "Bronze" })); const l = await p.evaluate(() => Sala.trofeus.recolhe().map(x => [x.p.id, x.n]));
   assert.deepEqual(l, [["bolide", 1], ["casa", 1]]); await c.close();
 });
 
 test("dados estragados não param o menu", async () => {
-  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { trofeus: { v: { sudoku: ["<b>", 5, "2026-12-20", "", "", ""], minas: "x", nada: [1] }, visto: { sudoku: "a" }, du: "x" }, rank: { "dobra:s4": "x", "cobra:normal": [null, { extra: 3 }] }, stats: { sudoku: 3, sueca: { "*": { won: "Infinity" } } }, bolide: 4, rali: { trocos: [null] }, fuga: { n: { a: null, b: { e: 3 } } }, nata: "x", painel: { x: null } } });
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { trofeus: { v: { sudoku: ["<b>", 5, "2026-12-20", "", "", ""], minas: "x", nada: [1] }, visto: { sudoku: "a" }, du: "x" }, rank: { "dobra:s4": "x", "cobra:normal": [null, { extra: 3 }] }, stats: { sudoku: 3, sueca: { "*": { won: "Infinity" } } }, bolide: 4, rali: { trocos: [null] }, onda: { ondas: [3, null] }, fuga: { n: { a: null, b: { e: 3 } } }, nata: "x", painel: { x: null } } });
   assert.deepEqual(await niveis(p), { sudoku: 4 }); await p.locator("#m-vitrina").click(); await p.locator('.vt-b[data-p="sudoku"]').click(); assert.match(await p.locator(".vt-nota").textContent(), /20\/12\/2026/); assert.deepEqual(erros, []); await c.close();
 });
 

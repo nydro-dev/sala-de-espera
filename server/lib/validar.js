@@ -16,6 +16,8 @@ import "../../js/data/circuito-linha.js";
 import "../../js/logic/bolide.js";
 import "../../js/data/rali.js";
 import "../../js/logic/rali.js";
+import "../../js/data/onda.js";
+import "../../js/logic/onda.js";
 import "../../js/logic/fuga.js";
 import "../../js/logic/fuga-dia.js";
 import "../../js/data/fuga-dias.js";
@@ -44,13 +46,14 @@ export const JOGOS = {
   concelho: ["dia"],
   bolide: ["barlavento", "linha"],
   rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
+  onda: ["enseada", "laje", "cabo", "farol", "canhao"],
   fuga: ["dia"]
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */
 /* No Rali é igual, com o tempo de uma passagem (js/games/rali.js); o máximo de comandos está em js/logic/rali.js. */
 const RALI_LOTE = 600000;
-JOGOS.bolide.forEach(L.bolide.usa); JOGOS.rali.forEach(t => { L.rali.usa(t); L.rali.troco(); });
+JOGOS.bolide.forEach(L.bolide.usa); JOGOS.rali.forEach(t => { L.rali.usa(t); L.rali.troco(); }); JOGOS.onda.forEach(L.onda.usa);
 /* As contas dos circuitos e dos troços ficam feitas quando o servidor arranca, fora dos pedidos. No Rali falta de propósito a linha ideal:
    só serve aos pilotos da casa, repetir uma passagem não a usa, e levava 200 ms a cada arranque. */
 /* Impressão digital de uma volta, para a mesma não contar duas vezes. */
@@ -166,6 +169,13 @@ export function validar(b, hoje) {
     if (r.erro) return erro("passagem");
     if (r.ms !== b.ms) return erro("versão");
     return Object.assign(out(RALI_LOTE - r.ms, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
+  }
+  if (jogo === "onda") {
+    /* Também se parte sempre do mesmo sítio: os comandos bastam para somar os pontos outra vez. */
+    L.onda.usa(modo); const r = L.onda.repetir({ log: b.log });
+    if (r.erro || !(r.pts > 0)) return erro("onda");
+    if (r.pts !== b.pts) return erro("versão");
+    return Object.assign(out(r.pts, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
   }
   if (jogo === "fuga") {
     /* A Fuga do dia repete-se as vezes que se quiser, e fica a melhor: por isso vai com a marca dos comandos, para a mesma não contar duas vezes. */

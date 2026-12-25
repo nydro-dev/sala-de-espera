@@ -9,9 +9,10 @@
   /* Jogos com duelo e as dificuldades de cada um (as mesmas que server/lib/amigos.js aceita). */
   const MODOS = {
     sudoku: ["beginner", "easy", "medium", "hard", "evil"], palavras: ["livre4", "livre", "livre6", "livre7"], cobra: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"],
-    minas: ["beginner", "easy", "medium", "hard", "extreme"], soli: ["d3"], dobra: ["s3", "s4", "s5"], rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
+    minas: ["beginner", "easy", "medium", "hard", "extreme"], soli: ["d3"], dobra: ["s3", "s4", "s5"], rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
+    onda: ["enseada", "laje", "cabo", "farol", "canhao"]
   };
-  const PADRAO = { sudoku: "easy", palavras: "livre", cobra: "normal", minas: "easy", soli: "d3", dobra: "s4", rali: "xisto" };
+  const PADRAO = { sudoku: "easy", palavras: "livre", cobra: "normal", minas: "easy", soli: "d3", dobra: "s4", rali: "xisto", onda: "enseada" };
   const DIA = ["concelho", "palavras", "sudoku", "minas", "soli"], MAX_ESCOLHA = 10;
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
@@ -289,6 +290,7 @@
       d.innerHTML = ""; const g = gameById(jogo), m = MODOS[jogo]; if (m.length < 2) return;
       const sg = ui.seg(m.map(x => ({ id: x, label: rotulo(g, x).replace(/ · sem paredes/, " livre") })), modo, v => { modo = v; }, "Dificuldade"); sg.classList.add("wrap"); d.appendChild(sg);
       if (jogo === "cobra") d.appendChild(el("p", { class: "hint" }, "“Livre” é sem paredes: sai-se de um lado e entra-se pelo outro."));
+      if (jogo === "onda") d.appendChild(el("p", { class: "hint" }, "Fazem a mesma onda, e ganha quem somar mais pontos. Conta a primeira onda em que fizerem pontos; o outro surfa ao teu lado."));
       if (jogo === "rali") d.appendChild(el("p", { class: "hint" }, "Fazem o mesmo troço, e ganha o menor tempo. Conta a primeira passagem que chegar à meta; o carro do outro vai na estrada contigo."));
     };
     Object.keys(MODOS).forEach(j => {
