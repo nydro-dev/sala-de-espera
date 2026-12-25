@@ -123,6 +123,19 @@ test("servidor: convites, lugares, jogadas a sério e recusas", async () => {
   const s = await b.me({ acao: "criar", jogo: "bisca", n: 2 }); await b.me({ acao: "sair", id: s.id }); assert.equal((await b.mesa(s.id)).s, 404);
 });
 
+test("servidor: uma partida inteira entre duas pessoas conta para a época, uma só vez", async () => {
+  const a = await conta("Ana Época"), b = await conta("Bento Época"), [idb] = await junta(a, b), gente = [a, b], ep = x => pede("GET", "epoca", null, x.sessao).then(r => (assert.equal(r.s, 200, JSON.stringify(r.d)), r.d));
+  const { id } = await a.me({ acao: "criar", jogo: "bisca", n: 2, para: [idb] }); await b.me({ acao: "entrar", id }); await a.me({ acao: "comecar", id });
+  let ds; for (let k = 0; k < 500; k++) {
+    ds = await Promise.all(gente.map(x => x.mesa(id).then(r => r.d)));
+    if (ds[0].fim) { if (Math.max(...ds[0].placar) >= 4) break; assert.equal((await ep(a)).gente[0].mesa, null, "uma mão não é uma partida"); for (const x of gente) await x.me({ acao: "dar", id, mao: ds[0].mao }); continue; }
+    const q = ds.findIndex(d => ver(d).vez === 0), { R, j } = ver(ds[q]); await gente[q].me({ acao: "jogar", id, mao: ds[q].mao, k: j.saidas.length, carta: R.legais(j.maos[0], j.vaza)[0] });
+  }
+  assert.ok(Math.max(...ds[0].placar) >= 4, "a partida tinha de acabar"); const l = (await ep(a)).gente; assert.deepEqual(l.map(x => [x.pos, x.pontos, x.mesa]), [[1, 6, [6, 1, 1]], [2, 2, [2, 0, 1]]]);
+  for (const x of gente) await x.me({ acao: "dar", id, mao: ds[0].mao }); assert.deepEqual((await ep(b)).gente.map(x => x.pontos), [6, 2], "começar outra partida não mexe no que está feito");
+  assert.equal(l[0].alcunha, ds[0].placar[0] > ds[0].placar[1] ? "Ana Época" : "Bento Época", "ganha quem ganhou à mesa");
+});
+
 const transborda = p => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll("#modal-body")].map(b => b.scrollWidth - b.clientWidth)));
 const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao }, "duelPass:off": true, "seenHelp:sueca": true, "seenHelp:bisca": true, "seenHelp:domino": true });
 const foto = async (p, n) => { if (process.env.FOTOS) await p.screenshot({ path: path.join(process.env.FOTOS, n + ".png") }); };

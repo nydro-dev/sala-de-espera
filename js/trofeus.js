@@ -1,7 +1,8 @@
 /* Sala de Espera — a vitrina: uma peça por jogo, que passa de bronze a prata, a ouro e a azulejo (desenhos em js/pecas.js).
    Quase tudo se tira do que os jogos já guardam (estatísticas, ranking, medalhas, Passaporte, estrelas), por isso conta também
    o que se fez antes de haver vitrina. Uma peça ganha não se perde, mesmo que o resultado saia do top 10.
-   Guarda em sde:trofeus { v: { peça: [dia em que chegou a cada nível, "" se foi antes da vitrina] }, visto: { peça: nível }, du: [duelos com amigos ganhos] }. */
+   Guarda em sde:trofeus { v: { peça: [dia em que chegou a cada nível, "" se foi antes da vitrina] }, visto: { peça: nível }, du: [duelos com amigos ganhos],
+   ep: { mês: lugar em que acabou a época com amigos (js/epoca.js) } }. */
 (function () {
   "use strict";
   const { $, el, esc, fmtNum, store, sound, vibrate, toast, modal, daily, painel, pecas, gameById, motion } = Sala;
@@ -24,7 +25,8 @@
       estrelas: Object.values(fu).reduce((s, q) => s + (Array.isArray(obj(q).e) ? q.e.slice(0, 3).filter(Boolean).length : 0), 0),
       bancas: lista("casino", "banca").length, concelhos: Sala.passaporte.conta(),
       dias: Object.keys(pn).filter(ds => pn[ds] && painel.completo(ds)).length,
-      duelos: Object.values(du).reduce((s, x) => s + num(obj(x).w), 0) + T.du.length
+      duelos: Object.values(du).reduce((s, x) => s + num(obj(x).w), 0) + T.du.length,
+      epocas: Object.values(T.ep)
     };
   }
 
@@ -39,6 +41,7 @@
     { id: "dia", nome: "Desafio do dia", metas: conta(c => c.dias, [["Completar o azulejo de um dia", 1], ["Completar 7 azulejos", 7], ["Completar 30 azulejos", 30], ["Completar 100 azulejos", 100]]) },
     { id: "casa", nome: "Taça da Sala", metas: [["Uma peça de cada jogo", JOGOS, todos(1)], ["Todos os jogos em prata", JOGOS, todos(2)], ["Todos os jogos em ouro", JOGOS, todos(3)], ["Todos os jogos em azulejo", JOGOS, todos(4)]] },
     { id: "duelos", nome: "Duelos", metas: conta(c => c.duelos, [["Ganhar um duelo", 1], ["Ganhar 5 duelos", 5], ["Ganhar 20 duelos", 20], ["Ganhar 50 duelos", 50]]) },
+    { id: "epoca", nome: "Época", metas: [["Acabar um mês no pódio", 1, c => c.epocas.filter(p => p <= 3).length]].concat([["Ganhar uma época", 1], ["Ganhar 3 épocas", 3], ["Ganhar 6 épocas", 6]].map(([t, n]) => [t, n, c => c.epocas.filter(p => p === 1).length])) },
     { id: "bolide", nome: "Bólide", conta: true, metas: medalhas("bolide", "num circuito") },
     { id: "rali", nome: "Rali", conta: true, metas: medalhas("rali", "num troço") },
     { id: "onda", nome: "Onda gigante", conta: true, metas: medalhas("onda", "numa onda") },
@@ -67,10 +70,10 @@
       const l = obj(g.v)[p.id]; if (Array.isArray(l) && l.length) v[p.id] = l.slice(0, p.metas.length).map(d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : "");
       visto[p.id] = Math.min(p.metas.length, Math.floor(num(obj(g.visto)[p.id])));
     });
-    return { v, visto, du: (Array.isArray(g.du) ? g.du : []).filter(Number.isInteger), novo: !g.v };
+    return { v, visto, du: (Array.isArray(g.du) ? g.du : []).filter(Number.isInteger), ep: Object.fromEntries(Object.entries(obj(g.ep)).filter(([m, p]) => /^\d{4}-\d\d$/.test(m) && Number.isInteger(p) && p > 0)), novo: !g.v };
   }
   const nivel = (T, id) => (T.v[id] || []).length;
-  const guarda = T => store.set("trofeus", { v: T.v, visto: T.visto, du: T.du });
+  const guarda = T => store.set("trofeus", { v: T.v, visto: T.visto, du: T.du, ep: T.ep });
   const porOrdem = () => PECAS.filter(p => p.id !== "casa").concat(peca("casa")); /* a Taça conta as outras: fica para o fim */
 
   /* Compara com o que se fez entretanto e guarda o que for novo. Devolve [{ p, n }], uma entrada por peça que subiu. */
@@ -79,6 +82,8 @@
     const T = guardado(), hoje = T.novo ? "" : daily.today(), novas = []; let mudou = T.novo;
     /* Os duelos com amigos saem da lista do servidor ao fim de 90 dias: guarda-se o número dos ganhos. */
     (Array.isArray(obj(store.get("amigos", null)).duelos) ? store.get("amigos").duelos : []).forEach(x => { if (x && x.r > 0 && Number.isInteger(x.id) && !T.du.includes(x.id)) { T.du.push(x.id); mudou = true; } });
+    /* O mesmo com as épocas: o servidor só tem os últimos meses. Vale o melhor lugar que se viu de cada mês. */
+    const ep = Sala.epoca ? Sala.epoca.lugares() : {}; for (const m in ep) if (!(T.ep[m] <= ep[m])) { T.ep[m] = ep[m]; mudou = true; }
     const c = le(T);
     porOrdem().forEach(p => {
       let n = p.metas.length; while (n && !(p.metas[n - 1][2](c) >= p.metas[n - 1][1])) n--;
@@ -98,7 +103,7 @@
     const l = PECAS.slice().sort((x, y) => porVer.includes(y) - porVer.includes(x) || cor(y, nivel(T, y.id)) - cor(x, nivel(T, x.id)));
     b.setAttribute("aria-label", "A tua vitrina, " + tem + " de " + PECAS.length + " peças" + (porVer.length ? ", " + porVer.length + (porVer.length === 1 ? " nova" : " novas") : ""));
     b.innerHTML = '<span class="vt-topo"><b>A tua vitrina</b>' + (porVer.length ? '<span class="chip yellow">' + porVer.length + (porVer.length === 1 ? " nova" : " novas") + "</span>" : "") + "<small>" + tem + " de " + PECAS.length + " peças</small></span>" +
-      '<span class="vt-fila">' + l.map(p => '<span class="vt-p' + (aCair.has(p.id) ? " cai" : "") + '">' + pecas.svg(p.id, cor(p, nivel(T, p.id))) + "</span>").join("") + "</span>";
+      '<span class="vt-fila" style="--n:' + l.length + '">' + l.map(p => '<span class="vt-p' + (aCair.has(p.id) ? " cai" : "") + '">' + pecas.svg(p.id, cor(p, nivel(T, p.id))) + "</span>").join("") + "</span>";
     if (aCair.size) { sound.azulejo(); vibrate(20); }
     aCair = new Set();
     if (!novas.length) return;
@@ -137,7 +142,7 @@
       const f = $("modal-foot").lastChild; if (f) f.textContent = destino(p)[0];
     }
     /* O botão leva ao jogo da peça escolhida. */
-    const destino = p => p.id === "duelos" ? ["Ver amigos", () => Sala.amigos.mostrar()] : gameById(p.id) && gameById(p.id).ready ? ["Jogar", () => Sala.go(p.id)] : ["Fechar", () => {}];
+    const destino = p => p.id === "epoca" && Sala.amigos.lista().length ? ["Ver a época", () => Sala.epoca.abrir()] : p.id === "duelos" || p.id === "epoca" ? ["Ver amigos", () => Sala.amigos.mostrar()] : gameById(p.id) && gameById(p.id).ready ? ["Jogar", () => Sala.go(p.id)] : ["Fechar", () => {}];
     modal.open({ title: "A tua vitrina", body: box, className: "vt-m", actions: [{ label: "Partilhar", close: false, onClick: () => partilhar(T) }, { label: "Fechar", primary: true, onClick: () => { const f = destino(sel)[1]; setTimeout(f, 0); } }] });
     escolhe(sel);
     const b = movel.querySelector('[data-p="' + sel.id + '"]'); if (b && sel !== PECAS[0]) b.parentNode.scrollIntoView({ block: "nearest", behavior: motion() ? "smooth" : "auto" });
@@ -146,11 +151,11 @@
 
   /* ---------- Partilhar: a vitrina inteira numa imagem ---------- */
   function imagemSVG(T) {
-    const L = 940, A = 774, s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + L + '" height="' + A + '" viewBox="0 0 ' + L + " " + A + '">' + pecas.DEFS;
+    const L = 940, F = Math.ceil(PECAS.length / 7), A = 40 + F * 216, s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + L + '" height="' + A + '" viewBox="0 0 ' + L + " " + A + '">' + pecas.DEFS;
     let d = '<rect width="' + L + '" height="' + A + '" rx="14" fill="#4a2512"/><rect x="16" y="16" width="' + (L - 32) + '" height="' + (A - 32) + '" fill="#101c44"/>';
-    /* Aqui cabem seis por prateleira, em três prateleiras. */
-    PECAS.forEach((p, k) => { const x = 28 + (k % 6) * 148, y = 26 + Math.floor(k / 6) * 246; d += '<svg x="' + x + '" y="' + (y + 40) + '" width="144" height="176" viewBox="0 0 100 122">' + pecas.dentro(p.id, cor(p, nivel(T, p.id))) + "</svg>"; });
-    for (let k = 0; k < 3; k++) d += '<rect x="16" y="' + (26 + k * 246 + 213) + '" width="' + (L - 32) + '" height="20" fill="#7a4422"/><rect x="16" y="' + (26 + k * 246 + 213) + '" width="' + (L - 32) + '" height="3" fill="#c98a55"/>';
+    /* Aqui cabem sete por prateleira. */
+    PECAS.forEach((p, k) => { const x = 26 + (k % 7) * 127, y = 20 + Math.floor(k / 7) * 216; d += '<svg x="' + x + '" y="' + (y + 41) + '" width="126" height="154" viewBox="0 0 100 122">' + pecas.dentro(p.id, cor(p, nivel(T, p.id))) + "</svg>"; });
+    for (let k = 0; k < F; k++) { const y = 20 + k * 216 + 194; d += '<rect x="16" y="' + y + '" width="' + (L - 32) + '" height="18" fill="#7a4422"/><rect x="16" y="' + y + '" width="' + (L - 32) + '" height="3" fill="#c98a55"/>'; }
     return s + d + "</svg>";
   }
   async function partilhar(T) {
@@ -159,7 +164,7 @@
     x.fillStyle = "#14213D"; x.fillRect(0, 0, W, 1160); x.fillStyle = "#E0A526"; x.fillRect(0, 0, W, 14);
     x.fillStyle = "#EEF2F8"; x.font = "900 76px Jost,sans-serif"; x.fillText("A minha vitrina", 70, 126);
     x.fillStyle = "#A9B4C8"; x.font = "500 38px Jost,sans-serif"; x.fillText(tem + " de " + PECAS.length + " peças", 70, 184);
-    try { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(imagemSVG(T)); await i.decode(); x.drawImage(i, 70, 228, 940, 774); } catch (e) {}
+    try { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(imagemSVG(T)); await i.decode(); x.drawImage(i, 70, 228 + Math.max(0, 774 - i.height) / 2, 940, i.height); } catch (e) {}
     x.fillStyle = "#8DB3F2"; x.font = "500 34px Jost,sans-serif"; x.fillText(Sala.SITE.replace(/^https:\/\//, "").replace(/\/$/, ""), 70, 1086);
     const blob = new Promise(r => { try { c.toBlob(r, "image/png"); } catch (e) { r(null); } });
     Sala.share({ title: "A minha vitrina", text: "A minha vitrina na Sala de Espera já tem " + tem + " de " + PECAS.length + " peças.\n" + Sala.SITE }, blob);

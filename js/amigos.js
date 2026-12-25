@@ -28,7 +28,7 @@
   /* Um tabuleiro que esta versão da app não sabe abrir não aparece. */
   const valido = x => { const g = gameById(x.jogo); return !!(g && MODOS[x.jogo] && (!g.duelOk || g.duelOk({ d: x.modo, b: x.tab }))); };
   /* Ao sair ou mudar de conta. Ao entrar noutra, o convite que estava à espera fica. */
-  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); store.del("fantasmas"); if (!entra) store.del("amigos:convite"); menu(); }
+  function limpar(entra) { store.del("amigos"); store.del("amigos:fila"); store.del("fantasmas"); store.del("epoca"); if (!entra) store.del("amigos:convite"); menu(); }
 
   /* Dois pedidos ao mesmo tempo podem responder fora de ordem, e o que chega em último pode trazer o estado mais velho. "vez" conta
      os estados que chegaram: se mudou enquanto se esperava pela resposta, ela já não serve e pergunta-se outra vez. */
@@ -40,6 +40,8 @@
     if (antes && !calado) anuncia(antes);
     fantasmas();
     menu(); if (janela && janela.isConnected) desenha();
+    /* Quem juntou ou perdeu um amigo tem outra tabela da época (js/epoca.js). */
+    if (Sala.epoca) { const ids = l => l.map(a => a.id).sort().join(); if (!antes || ids(antes.amigos) !== ids(d.amigos)) Sala.epoca.atualiza(true); }
     return true;
   }
   /* Os jogos gravados dos duelos à minha espera vêm logo, para se jogarem também sem rede; os que já não servem saem. */
@@ -174,7 +176,7 @@
     querAmigos = true;
     modal.open({
       title: "Amigos", className: "am-m",
-      body: '<div class="am-vazio">' + [7, 12, 3].map(n => azulejo(n, "g")).join("") + "</div><p>Junta os teus amigos, desafia-os para o mesmo tabuleiro e vê, todos os dias, quem se safou melhor no desafio.</p>" +
+      body: '<div class="am-vazio">' + [7, 12, 3].map(n => azulejo(n, "g")).join("") + "</div><p>Junta os teus amigos, desafia-os para o mesmo tabuleiro e vê, todos os dias, quem se safou melhor no desafio. Todos os meses há uma época nova, com os pontos de todos os jogos e um vencedor.</p>" +
         '<p class="bk-note">' + (volta ? "A sessão de <b>" + esc(c.alcunha) + "</b> terminou. Entra outra vez para os ver." : "Precisas de uma conta: uma alcunha e uma palavra-passe, sem email.") + " Sem conta, podes desafiar na mesma, por link, no fim de cada jogo.</p>",
       actions: [{ label: volta ? "Criar conta" : "Já tenho conta", onClick: () => { setTimeout(volta ? OL.showJoin : OL.showLogin, 0); } }, { label: volta ? "Entrar" : "Criar conta", primary: true, onClick: () => { setTimeout(volta ? OL.showLogin : OL.showJoin, 0); } }]
     });
@@ -202,6 +204,7 @@
       const li = linha(azulejo(a.id), a.alcunha, esc(placar(a)) + dia4(h ? a.hoje : {}), botao("Desafiar", () => desafiar(a.id), "p", "Desafiar " + a.alcunha));
       const t = li.querySelector(".am-txt"), b = el("button", { type: "button", class: "am-txt", "aria-label": a.alcunha + ", " + placar(a) + ". Ver mais" }, t.innerHTML); b.onclick = () => perfil(a.id); t.replaceWith(b); return li;
     }));
+    if (s.amigos.length && Sala.epoca) { const b = botao("<span><b>" + Sala.epoca.titulo() + "</b><small>" + (Sala.epoca.resumo() || "Os pontos de todos os jogos, mês a mês") + "</small></span>", () => { modal.close(true); Sala.epoca.abrir(); }, "block am-epoca"); box.appendChild(b); }
     box.appendChild(botao("Jogar às cartas ou ao Dominó", () => Sala.mesas.nova(), "block am-cartas"));
     if (!s.amigos.length) box.appendChild(el("div", { class: "am-vazio" }, [7, 12, 3].map(n => azulejo(n, "g")).join("") + "<p>Ainda não tens amigos aqui.<br>Manda um convite: quem o aceitar entra logo na tua lista.</p>"));
 
