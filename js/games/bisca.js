@@ -19,6 +19,6 @@
     desc: "Três cartas na mão e o trunfo à vista.",
     art: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#1E4FA3"/>' + naipeSVG("O", 18, 18, .3, "#E9AE2B") + "</svg>",
     meta: () => mesas.meta(["dois", "quatro", "amigos"]),
-    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save
+    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save, esquece: mesas.esquece
   });
 })();

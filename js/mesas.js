@@ -199,6 +199,7 @@
         if (o && o.mesa) { if (!OL.ligado()) { setTimeout(() => { Sala.go(""); setTimeout(Sala.amigos.mostrar, 60); }, 0); return; } on = online(c, id, o.mesa); topo("Sair", on.sair); pil.setAttribute("aria-label", "Sair da mesa"); return; }
         so.mount(c); topo(id === "sueca" ? "Com amigos" : "Jogadores", () => id === "sueca" ? nova(id) : jogadores(id, so));
       },
+      esquece: () => so.esquece(),
       unmount() { if (pil) pil.remove(); pil = null; if (on) { on.fim(); on = null; } else so.unmount(); },
       tick() { if (!on) so.tick(); }, save() { if (!on) so.save(); },
       meta(difs) { const m = Sala.amigos ? Sala.amigos.mesas().filter(x => x.jogo === id) : [], l = so.meta(difs); return m.length ? [{ text: m.some(x => !x.sentado) ? "Chamam-te" : "Mesa posta", cls: "blue" }, ...l.filter(x => !x.cls)] : l; }

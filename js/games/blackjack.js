@@ -286,7 +286,7 @@
       if (S.phase === "play") out.push({ text: "Mão a meio" });
       return out;
     },
-    help, mount, unmount, onKey, save,
+    help, mount, unmount, onKey, save, esquece() { S = null; },
     tick() { C.tick(); }
   });
 })();
