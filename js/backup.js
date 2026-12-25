@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   const { el, esc, toast, modal, copyText } = Sala;
-  const PFX = "sde:", BAK = "sde-bak", MAX = 4e6;
+  const PFX = "sde:", BAK = "sde-bak", MAX = 4e6, DA_SESSAO = ["online", "online:fila", "online:erro", "avisos"];
 
   /* ---------- base64url e verificação ---------- */
   const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -95,10 +95,10 @@
     /* A sessão do ranking online deste aparelho fica (Fase 8.1): importar progresso antigo não deve tirar ninguém da conta. */
     const keep = {}; let on = null;
     try { on = JSON.parse(localStorage.getItem(PFX + "online") || "null"); } catch (e) {}
-    if (on && on.sessao) ["online", "online:fila", "online:erro"].forEach(k => { const v = localStorage.getItem(PFX + k); if (v != null) keep[PFX + k] = v; });
+    if (on && on.sessao) DA_SESSAO.forEach(k => { const v = localStorage.getItem(PFX + k); if (v != null) keep[PFX + k] = v; });
     if (Sala.progresso) Sala.progresso.importou(); /* o que veio no código junta-se ao que está na conta, em vez de o substituir */
     if (!restore(o.d)) { toast("Não foi possível guardar o progresso neste aparelho."); return false; }
-    if (on && on.sessao) { ["online", "online:fila", "online:erro"].forEach(k => localStorage.removeItem(PFX + k)); for (const k in keep) localStorage.setItem(k, keep[k]); }
+    if (on && on.sessao) { DA_SESSAO.forEach(k => localStorage.removeItem(PFX + k)); for (const k in keep) localStorage.setItem(k, keep[k]); }
     Sala.importing = true; /* nada em memória volta a escrever por cima */
     history.replaceState(null, "", location.pathname + location.search + "#imp-ok");
     location.reload();

@@ -127,6 +127,7 @@
   }
   function vibrate(p) {
     if (!settings.vibrate) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; /* antes do primeiro toque o browser recusa */
     if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} return; }
     if (!IOS) return;
     /* Um padrão vira um toque por cada vibração (máximo três), espaçados como no padrão. */
@@ -967,6 +968,8 @@
     if (Sala.online) box.appendChild(Sala.online.settingsField());
     /* Progresso na conta (js/progresso.js): só com a sessão aberta */
     const naConta = Sala.progresso && Sala.progresso.settingsField(); if (naConta) box.appendChild(naConta);
+    /* Avisos no telemóvel (js/avisos.js), com sessão iniciada */
+    const av = Sala.avisos && Sala.avisos.campo("set-avisos"); if (av) box.appendChild(av);
     /* Versão e atualizações (preenchido pelo app.js) */
     const U = Sala.updates;
     if (U && U.supported) {

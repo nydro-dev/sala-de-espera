@@ -18,7 +18,7 @@
      COMUM e os jogos registados vão; DO_APARELHO fica (sessão, amigos, duelos por jogar, o que se mediu neste aparelho).
      Uma chave nova tem de entrar numa das listas (testes/progresso.teste.mjs falha se não entrar), a não ser que comece pelo id do jogo. */
   const COMUM = ["rank", "stats", "daily", "duelos", "painel", "passaporte", "trofeus", "vistos", "seenHelp", "statsSeeded", "senha", "casino", "bj", "rl", "minasDiff", "cobraPrefs", "settings"];
-  const DO_APARELHO = ["online", "amigos", "fantasmas", "fantasma", "mesas", "epoca", "visita", "sala3dLenta", "painelVisto", "painelAntigo", "duelPass", "migrated", "migr", "natal", "minasZoom"];
+  const DO_APARELHO = ["online", "amigos", "fantasmas", "fantasma", "mesas", "epoca", "avisos", "visita", "sala3dLenta", "painelVisto", "painelAntigo", "duelPass", "migrated", "migr", "natal", "minasZoom"];
   const cabeca = k => k.split(":")[0];
   function vai(k, jogos) { const c = cabeca(k); return !DO_APARELHO.includes(c) && k !== "duelos:meio" && !/:duelo$/.test(k) && (COMUM.includes(c) || jogos.includes(c)); }
   /* Jogos guardados inteiros: um tabuleiro a meio não se mistura com outro. */

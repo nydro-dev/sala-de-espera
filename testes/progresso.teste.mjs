@@ -9,7 +9,7 @@ import "../js/logic/base.js";
 import "../js/logic/progresso.js";
 import { arranca, pagina } from "./ajuda.mjs";
 const { junta, vai, limpa, repoe, COMUM, DO_APARELHO } = SalaLogica.progresso, copia = x => JSON.parse(JSON.stringify(x));
-const PORTA = 8805, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "sala-progresso-")), estado = path.join(dir, "estado"), site = path.join(dir, "site");
+const PORTA = 8807, URL0 = "http://127.0.0.1:" + PORTA + "/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "sala-progresso-")), estado = path.join(dir, "estado"), site = path.join(dir, "site");
 const W = path.resolve("node_modules/wrangler/bin/wrangler.js"), env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 let proc, A;
 before(async () => {
@@ -34,7 +34,7 @@ test("todas as chaves que a app guarda têm destino marcado", () => {
   const jogos = new Set(js.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/registerGame\(\{\s*id: "(\w+)"/g)].map(m => m[1]))), sem = [];
   for (const f of js) for (const [, k] of fs.readFileSync(f, "utf8").matchAll(/\bstore\.set\("([^":]+)/g)) if (!COMUM.includes(k) && !DO_APARELHO.includes(k) && !jogos.has(k) && !["bolide", "rali", "fuga", "dobra", "nata", "sueca", "bisca", "domino"].includes(k)) sem.push(k + " (" + f + ")");
   assert.deepEqual(sem, [], "decide em js/logic/progresso.js: COMUM (segue com a conta) ou DO_APARELHO (fica)");
-  for (const k of ["online", "online:fila", "amigos", "fantasmas", "sudoku:duelo", "duelos:meio", "sala3dLenta", "desconhecida"]) assert.equal(vai(k, ["sudoku"]), false, k);
+  for (const k of ["online", "online:fila", "amigos", "avisos", "epoca", "fantasmas", "sudoku:duelo", "duelos:meio", "sala3dLenta", "desconhecida"]) assert.equal(vai(k, ["sudoku"]), false, k);
   for (const k of ["rank", "sudoku", "sudoku:dia", "seenHelp:minas", "settings"]) assert.equal(vai(k, ["sudoku"]), true, k);
 });
 
