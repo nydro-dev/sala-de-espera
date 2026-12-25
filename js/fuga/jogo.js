@@ -2,11 +2,12 @@
    As regras estão em js/logic/fuga.js (andam sempre a 60 passos por segundo, seja qual for o ecrã) e o desenho em cena.js. */
 import "../logic/fuga.js";
 import "../data/fuga-niveis.js";
+import "../logic/fuga-dia.js";
+import "../data/fuga-dias.js";
 import { cena } from "./cena.js";
 import { som } from "./som.js";
 
-const F = SalaLogica.fuga, { DT, NIVEIS, LIMIAR } = F, { el, esc, modal, motion, vibrate, sound, fx, share, SITE } = Sala, lim = (v, a, b) => v < a ? a : v > b ? b : v;
-const tempo = ms => { const s = Math.max(0, ms) / 1000, m = Math.floor(s / 60); return m + ":" + (s - m * 60).toFixed(1).padStart(4, "0").replace(".", ","); };
+const F = SalaLogica.fuga, FD = SalaLogica.fugaDia, { DT, NIVEIS, LIMIAR } = F, { el, esc, modal, motion, vibrate, sound, fx, share, SITE } = Sala, lim = (v, a, b) => v < a ? a : v > b ? b : v;
 const ANEL = 44, FUNDO = 70; /* do polegar: até ao anel anda-se devagar, daí para fora corre-se */
 const ICO = {
   pausa: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>', estrela: '<svg viewBox="0 0 24 24"><path d="M12 2.800l2.800 5.900 6.400.8-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.8z"/></svg>',
@@ -19,42 +20,73 @@ const APANHADO = {
 };
 
 export function abre(sitio, G) {
-  const M = G.guardado(); NIVEIS.forEach((n, i) => { const q = M.n[n.id]; if (q && q.e[0]) M.aberto = Math.max(M.aberto, Math.min(NIVEIS.length, i + 2)); }); /* quem já tinha feito a última fuga de antes tem a seguinte aberta */ const raiz = document.documentElement, RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const { tempo } = G, OL = Sala.online, M = G.guardado(); NIVEIS.forEach((n, i) => { const q = M.n[n.id]; if (q && q.e[0]) M.aberto = Math.max(M.aberto, Math.min(NIVEIS.length, i + 2)); }); /* quem já tinha feito a última fuga de antes tem a seguinte aberta */ const raiz = document.documentElement, RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
   const R = el("div", { class: "fu" }, `
     <canvas class="fu-tela" role="img" aria-label="O hospital, visto de cima"></canvas><div class="fu-aperto" aria-hidden="true"></div>
     <div class="fu-toque" aria-hidden="true"><div class="fu-anel"><i></i></div></div><div class="fu-sinais" aria-hidden="true"></div>
     <div class="fu-hud"><div class="fu-topo"><b></b><span><time>0:00,0</time><i class="p">${ICO.pastel}</i><i class="k">${ICO.cartao}</i></span></div><p class="fu-cam"></p><p class="fu-dica"></p></div>
     <button class="icon-btn fu-pausa" type="button" aria-label="Pausa">${ICO.pausa}</button><button class="btn primary fu-acao" type="button" hidden></button>
-    <section class="fu-painel" aria-label="Fuga do hospital"><div class="fu-cabeca"><small></small><h3></h3><p></p></div><div class="fu-estrelas"></div><div class="fu-niveis" role="group" aria-label="Escolher a fuga"></div><div class="fu-botoes"></div></section>
-    <p class="sr" role="status"></p>`), q = s => R.querySelector(s), D = { tela: q(".fu-tela"), aperto: q(".fu-aperto"), toque: q(".fu-toque"), anel: q(".fu-anel"), sinais: q(".fu-sinais"), nome: q(".fu-topo b"), tempo: q("time"), p: q(".fu-topo .p"), k: q(".fu-topo .k"), cam: q(".fu-cam"), dica: q(".fu-dica"), pausa: q(".fu-pausa"), acao: q(".fu-acao"), painel: q(".fu-painel"), sobre: q(".fu-cabeca small"), tit: q(".fu-cabeca h3"), txt: q(".fu-cabeca p"), est: q(".fu-estrelas"), niveis: q(".fu-niveis"), botoes: q(".fu-botoes"), fala: q(".sr") };
+    <section class="fu-painel" aria-label="Fuga do hospital"><div class="fu-cabeca"><small></small><h3></h3><p></p></div><div class="fu-estrelas"></div><div class="fu-porta"></div><div class="fu-niveis" role="group" aria-label="Escolher a fuga"></div><div class="fu-botoes"></div></section>
+    <p class="sr" role="status"></p>`), q = s => R.querySelector(s), D = { tela: q(".fu-tela"), aperto: q(".fu-aperto"), toque: q(".fu-toque"), anel: q(".fu-anel"), sinais: q(".fu-sinais"), nome: q(".fu-topo b"), tempo: q("time"), p: q(".fu-topo .p"), k: q(".fu-topo .k"), cam: q(".fu-cam"), dica: q(".fu-dica"), pausa: q(".fu-pausa"), acao: q(".fu-acao"), painel: q(".fu-painel"), sobre: q(".fu-cabeca small"), tit: q(".fu-cabeca h3"), txt: q(".fu-cabeca p"), est: q(".fu-estrelas"), porta: q(".fu-porta"), niveis: q(".fu-niveis"), botoes: q(".fu-botoes"), fala: q(".sr") };
   sitio.appendChild(R); let C; try { C = cena(D.tela); } catch (e) { R.remove(); throw e; } raiz.classList.add("fu-cheio");
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }, diz = t => { D.fala.textContent = t; };
-  let modo = "", nivel = Math.min(M.ult, M.aberto - 1), S = null, raf = 0, ult = 0, sobra = 0, lento = 0, fim = 0, falhas = {}, sm = null, T = 0, luzAtiva = null, tDica = 0, festa = false, semMenu = 0;
-  const guarda = () => { M.ult = nivel; G.guarda(M); }, N = () => NIVEIS[nivel], feito = i => M.n[NIVEIS[i].id];
+  let modo = "", nivel = Math.min(M.ult, M.aberto - 1), S = null, raf = 0, ult = 0, sobra = 0, lento = 0, fim = 0, falhas = {}, sm = null, T = 0, luzAtiva = null, tDica = 0, festa = false, semMenu = 0, dia = null /* a Fuga do dia, quando é essa que se joga */, comandos = [], quadroOl = 0;
+  const guarda = () => { M.ult = nivel; G.guarda(M); }, N = () => dia || NIVEIS[nivel], feito = i => M.n[NIVEIS[i].id];
 
   /* ---------- Modos: menu, corre, pausa, cai (acabou, a ver-se o fim), resultado ---------- */
   function poeModo(m) { semMenu = 0; modo = m; R.dataset.modo = m; const c = m === "corre" || m === "cai"; raiz.classList.toggle("fu-corre", c); acorda(c); if (!c) { solta(); D.acao.hidden = true; D.sinais.textContent = ""; sinais.clear(); D.aperto.style.opacity = 0; } }
   async function acorda(on) { try { if (on && !luzAtiva && navigator.wakeLock) { luzAtiva = await navigator.wakeLock.request("screen"); if (modo !== "corre" && modo !== "cai") acorda(false); } else if (!on && luzAtiva) { const l = luzAtiva; luzAtiva = null; await l.release(); } } catch (e) { luzAtiva = null; } }
-  function carrega(i) { nivel = i; S = F.nova(N()); C.poe(S); sobra = lento = fim = 0; festa = false; }
+  function carrega(i) { nivel = i; comandos = []; S = F.nova(N()); C.poe(S); sobra = lento = fim = 0; festa = false; }
   const botao = (texto, f, prim) => { const b = el("button", { class: "btn" + (prim ? " primary" : ""), type: "button" }, esc(texto)); b.onclick = () => { sound.tap(); f(); }; return b; };
   function painel(sobre, tit, txt, bs, est) {
-    poe(D.sobre, sobre); poe(D.tit, tit); poe(D.txt, txt); D.est.innerHTML = est || ""; D.niveis.textContent = ""; D.botoes.textContent = ""; D.botoes.append(...bs.filter(Boolean)); D.painel.scrollTop = 0; const p = D.botoes.querySelector(".primary"); if (p && RATO) p.focus({ preventScroll: true });
+    poe(D.sobre, sobre); poe(D.tit, tit); poe(D.txt, txt); D.est.innerHTML = est || ""; D.porta.textContent = ""; D.niveis.textContent = ""; D.botoes.textContent = ""; D.botoes.append(...bs.filter(Boolean)); D.painel.scrollTop = 0; const p = D.botoes.querySelector(".primary"); if (p && RATO) p.focus({ preventScroll: true });
+  }
+  /* ---------- A Fuga do dia ---------- */
+  const hoje = () => Sala.daily.today(), melhorDoDia = () => dia && M.dia && M.dia.d === dia.dia ? M.dia : null;
+  const seguidos = () => { const [a, m, d] = hoje().split("-").map(Number), o = new Date(a, m - 1, d - 1), p = v => String(v).padStart(2, "0"); return M.serie.ult === hoje() || M.serie.ult === o.getFullYear() + "-" + p(o.getMonth() + 1) + "-" + p(o.getDate()) ? M.serie.n : 0; };
+  function escolheDia() { if (!dia || dia.dia !== hoje()) dia = FD.doDia(hoje()); carrega(nivel); }
+  const estrelinhas = e => '<span class="fu-pts" aria-label="' + e.reduce((a, b) => a + b, 0) + ' de 3 estrelas">' + e.map(x => '<i class="' + (x ? "on" : "") + '"></i>').join("") + "</span>";
+  /* Quem já fugiu hoje: os amigos e o próprio. Sem conta, um convite para a criar. */
+  async function amigosHoje() {
+    const eu = ++quadroOl, ds = dia.dia, cx = el("div", { class: "fu-amigos" }), diz = (t, b, f) => { cx.innerHTML = "<p>" + t + "</p>"; if (b) { const x = el("button", { class: "fu-liga", type: "button" }, b); x.onclick = () => { sound.tap(); f(); }; cx.appendChild(x); } }; D.est.appendChild(cx); if (!OL || !OL.ATIVO) return cx.remove();
+    if (!OL.ligado()) return diz("Queres saber em quanto tempo fogem os teus amigos?", OL.conta() ? "Entrar na conta" : "Criar conta", OL.conta() ? OL.showLogin : OL.showJoin);
+    diz("A ver quem já fugiu hoje…"); const r = await OL.api("GET", "ranking?jogo=" + G.ID + "&modo=dia&amigos=1&dia=" + ds, null, OL.sessao()); if (eu !== quadroOl || !cx.isConnected) return;
+    const todos = () => { const b = el("div"); modal.open({ title: "Fuga do dia", body: b, actions: [{ label: "Fechar", primary: true }] }); OL.drawRanking(b, Sala.gameById(G.ID), "dia"); }; if (!r.ok) return diz(r.status ? "O ranking não respondeu. Tenta daqui a pouco." : "Sem rede: a comparação com os amigos fica para depois."); const l = r.data.lista; if (!l.length) return diz("Entre os teus amigos, ainda ninguém fugiu hoje.", "Ver toda a gente", todos);
+    const eles = l.slice(0, 5); if (r.data.eu && r.data.eu.pos > 5) { const q = l.find(x => x.eu); eles.splice(4, 1, q || { ...r.data.eu, eu: true }); }
+    cx.innerHTML = "<ol>" + eles.map(x => { const t = G.LOTE - x.pontos, f = lim(Math.round((t - x.tempo * 1000) / FD.POR_ESTRELA), 0, 2); return "<li" + (x.eu ? ' class="eu"' : "") + "><b>" + x.pos + ".º</b><span>" + esc(x.eu ? "Tu" : x.alcunha) + "</span><em>" + "★".repeat(3 - f) + "</em><time>" + tempo(t) + "</time></li>"; }).join("") + "</ol>";
+    if (l.length === 1 && l[0].eu && Sala.amigos) { const p = el("p", {}, "Só cá estás tu. Desafia alguém:"); cx.append(p); } const b = el("button", { class: "fu-liga", type: "button" }, "Ver toda a gente"); b.onclick = () => { sound.tap(); todos(); }; cx.appendChild(b);
+  }
+  function acabaDia() {
+    const p = FD.pontos(S), a = melhorDoDia(), rec = !a || p.total < a.total, falta = 3 - p.e[0] - p.e[1] - p.e[2]; let vai = null;
+    if (rec) { M.dia = { d: dia.dia, ms: p.ms, total: p.total, e: p.e }; if (M.serie.ult !== dia.dia) M.serie = { n: seguidos() + 1, ult: dia.dia }; guarda(); if (OL && comandos.length <= FD.MAX) vai = OL.submit({ game: G.ID, daily: dia.dia, time: p.ms / 1000, so: true, online: { ms: p.total, log: comandos.join("") } }); } /* o servidor repete a fuga com os mesmos comandos */
+    Sala.stats.record(G.ID, "fugas", { time: Math.round(S.t), score: p.e[0] + p.e[1] + p.e[2] }); poeModo("resultado"); const n = seguidos();
+    painel("Fuga do dia" + (a && rec ? " · melhoraste" : n > 1 ? " · " + n + " dias seguidos" : ""), tempo(p.total), (falta ? "Fugiste em " + tempo(p.ms) + ", mais " + falta * 15 + " s pelo que ficou por fazer. " : p.total <= dia.casa ? "Mais depressa do que a casa (" + tempo(dia.casa) + "). " : "Perfeito. O tempo da casa é " + tempo(dia.casa) + ". ") + (rec ? comandos.length > FD.MAX ? "Online só contam fugas até três minutos." : "" : "O teu melhor de hoje: " + tempo(a.total) + "."),
+      [botao("Outra vez", parte, true), botao("Partilhar", () => partilhaDia(rec ? p : a)), botao("Outra fuga", menu)], "<ul>" + ["Saíste", "Levaste o pastel", "Ninguém deu por ti"].map((t, i) => '<li class="' + (p.e[i] ? "on" : "") + '" style="--i:' + i + '">' + ICO.estrela + "<span>" + t + (p.e[i] ? "" : " <small>+15 s</small>") + "</span></li>").join("") + "</ul>");
+    diz("Fugiste em " + tempo(p.total) + ", com " + (3 - falta) + " de 3 estrelas."); if (!falta) fx.confetti(); Promise.resolve(vai).then(() => { if (modo === "resultado" && dia) amigosHoje(); });
+  }
+  function partilhaDia(q) { const n = q.e[0] + q.e[1] + q.e[2], l = "★".repeat(n) + "☆".repeat(3 - n), d = Sala.daily.label(dia.dia); share({ title: "Fuga do dia", sub: d, big: tempo(q.total), unit: "min", lines: [dia.nome, l], text: "Fuga do dia, " + d + "\n" + l + " " + tempo(q.total) + (q.total <= dia.casa ? " (bati a casa!)" : "") + "\nE tu, em quanto tempo sais daqui?\n" + SITE + "#/fuga/dia" }); }
+
+  function menuDia() {
+    escolheDia(); poeModo("menu"); const r = melhorDoDia(), n = seguidos(), d = Sala.daily.long(dia.dia); painel("Fuga do dia · " + d, dia.nome, (r ? "O teu melhor: " + tempo(r.total) + ". " : "") + "Tempo da casa: " + tempo(dia.casa) + "." + (n > 1 ? " Já vais em " + n + " dias seguidos." : r ? "" : " É a mesma para toda a gente."), [botao(r ? "Fugir outra vez" : "Fugir", parte, true), r && botao("Partilhar", () => partilhaDia(r)), botao("As dezoito fugas", () => { dia = null; carrega(nivel); menu(); })]);
+    amigosHoje(); diz("Fuga do dia. " + dia.nome);
   }
   function menu() {
-    poeModo("menu"); const r = feito(nivel); painel("Fuga " + (nivel + 1) + " de " + NIVEIS.length, N().nome, r && r.ms ? "O teu melhor tempo: " + tempo(r.ms) : N().foge ? "Aqui não há segredos: é correr." : nivel >= 12 ? "Segunda noite. Voltaste por causa das chaves." : "Já passa da meia-noite. Sai de fininho.", [botao("Fugir", parte, true)]);
+    quadroOl++; if (dia) return menuDia(); poeModo("menu"); const r = feito(nivel); painel("Fuga " + (nivel + 1) + " de " + NIVEIS.length, N().nome, r && r.ms ? "O teu melhor tempo: " + tempo(r.ms) : N().foge ? "Aqui não há segredos: é correr." : nivel >= 12 ? "Segunda noite. Voltaste por causa das chaves." : "Já passa da meia-noite. Sai de fininho.", [botao("Fugir", parte, true)]);
+    const h = M.dia && M.dia.d === hoje() ? M.dia : null, bd = el("button", { type: "button", class: "fu-dodia" }, "<span><b>Fuga do dia</b><small>" + (h ? "Hoje: " + tempo(h.total) : "Igual para toda a gente") + "</small></span>" + (h ? estrelinhas(h.e) : "<em>Nova</em>")); bd.onclick = () => { sound.loica(); dia = FD.doDia(hoje()); menu(); }; D.porta.appendChild(bd);
     NIVEIS.forEach((n, i) => { const f = feito(i), ab = i < M.aberto, b = el("button", { type: "button", class: i === nivel ? "on" : "", "aria-pressed": String(i === nivel), "aria-label": "Fuga " + (i + 1) + ", " + n.nome + (ab ? f ? ", " + (f.e[0] + f.e[1] + f.e[2]) + " de 3 estrelas" : ", por fazer" : ", fechada") }, ab ? "<b>" + (i + 1) + "</b><span>" + [0, 1, 2].map(k => '<i class="' + (f && f.e[k] ? "on" : "") + '"></i>').join("") + "</span>" : ICO.fechado); b.disabled = !ab; b.onclick = () => { if (i === nivel) return parte(); sound.loica(); carrega(i); guarda(); menu(); const a = D.niveis.children[i]; if (a) a.focus({ preventScroll: true }); }; D.niveis.appendChild(b); });
   }
   function parte() {
     const a = Sala.audio && Sala.audio(); if (a && !sm) try { sm = som(a); } catch (e) { sm = null; }
-    carrega(nivel); guarda(); ronco = 0; C.salta(); poe(D.nome, (nivel + 1) + ". " + N().nome); D.p.classList.remove("on"); D.k.classList.remove("on"); D.k.hidden = !S.M.cartao; if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
-    const d = RATO && N().tecla || N().dica; tDica = (falhas[nivel] || 0) < 3 ? 6.5 : 0; poe(D.dica, tDica ? d : ""); diz(N().nome + ". " + d); poeModo("corre"); ult = 0;
+    carrega(nivel); guarda(); ronco = 0; C.salta(); poe(D.nome, dia ? "Fuga do dia" : (nivel + 1) + ". " + N().nome); D.p.classList.remove("on"); D.k.classList.remove("on"); D.k.hidden = !S.M.cartao; if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
+    const d = RATO && N().tecla || N().dica; tDica = (falhas[dia ? "dia" : nivel] || 0) < 3 ? 6.5 : 0; poe(D.dica, tDica ? d : ""); diz(N().nome + ". " + d); poeModo("corre"); ult = 0;
   }
   function pausa() { if (modo !== "corre") return; poeModo("pausa"); painel("Em pausa", N().nome, N().dica, [botao("Continuar", continua, true), botao("Recomeçar", parte), botao("Outra fuga", menu), botao(M.musica ? "Música: ligada" : "Música: desligada", () => { M.musica = !M.musica; guarda(); poeModo("corre"); pausa(); })]); }
   function continua() { if (modo === "pausa") { if (Sala.audio) Sala.audio(); poeModo("corre"); ult = 0; } }
   function acaba() {
+    if (dia && S.fim === "fugiu") return acabaDia(); const chave = dia ? "dia" : nivel;
     if (S.fim === "apanhado") {
-      falhas[nivel] = (falhas[nivel] || 0) + 1; const l = APANHADO[S.por.tipo] || APANHADO.enfermagem, passa = falhas[nivel] >= 4 && nivel + 1 < NIVEIS.length && nivel + 1 >= M.aberto; poeModo("resultado");
-      painel(N().nome, "De volta à sala", l[falhas[nivel] % l.length], [botao("Outra vez", parte, true), passa && botao("Passar à frente", () => { M.aberto = nivel + 2; nivel++; guarda(); carrega(nivel); menu(); }), botao("Outra fuga", menu)]); diz("Apanharam-te. " + D.txt.textContent); return;
+      falhas[chave] = (falhas[chave] || 0) + 1; const l = APANHADO[S.por.tipo] || APANHADO.enfermagem, passa = !dia && falhas[nivel] >= 4 && nivel + 1 < NIVEIS.length && nivel + 1 >= M.aberto; poeModo("resultado");
+      painel(N().nome, "De volta à sala", l[falhas[chave] % l.length], [botao("Outra vez", parte, true), passa && botao("Passar à frente", () => { M.aberto = nivel + 2; nivel++; guarda(); carrega(nivel); menu(); }), botao("Outra fuga", menu)]); diz("Apanharam-te. " + D.txt.textContent); return;
     }
     const e = F.estrelas(S).map(Number), ms = Math.round(S.t * 1000), a = M.n[N().id] || { ms: 0, e: [0, 0, 0] }, rec = a.ms && ms < a.ms, ultima = nivel + 1 === NIVEIS.length; M.n[N().id] = { ms: a.ms ? Math.min(a.ms, ms) : ms, e: a.e.map((x, i) => +(x || e[i])) }; M.aberto = Math.max(M.aberto, Math.min(NIVEIS.length, nivel + 2)); falhas[nivel] = 0; guarda(); Sala.stats.record(G.ID, "fugas", { time: Math.round(S.t), score: e[0] + e[1] + e[2] });
     poeModo("resultado"); const nomes = ["Saíste", "Levaste o pastel", N().foge ? "Em menos de " + N().foge + " s" : "Ninguém deu por ti"];
@@ -118,13 +150,13 @@ export function abre(sitio, G) {
     raf = requestAnimationFrame(quadro); const dt = ult ? Math.min(.1, (agora - ult) / 1000) : 1 / 60; if (sm) sm.anda(S.perigo, S.gente.some(g => g.modo === "caca"), modo === "corre" && M.musica && !!Sala.audio && Sala.settings.sound);
     if (modo === "corre") {
       if (modal.isOpen || document.hidden) { pausa(); return; } ult = agora; T += dt; adapta(dt); let v = 1; if (lento > 0) { lento -= dt; v = .35; } sobra += dt * v; let n = 0;
-      while (sobra >= DT && n++ < 8 && !S.fim) { sobra -= DT; const k = pega(); antes(S.eu); S.gente.forEach(antes); S.limpeza.forEach(antes); F.passo(S, k); for (const e of S.ev.slice()) conta(e); } if (n > 8) sobra = 0;
+      while (sobra >= DT && n++ < 8 && !S.fim) { sobra -= DT; let k = pega(); if (dia) { const c = FD.escreve(k); k = FD.comando(c, 0); if (comandos.length <= FD.MAX) comandos.push(c); } antes(S.eu); S.gente.forEach(antes); S.limpeza.forEach(antes); F.passo(S, k); for (const e of S.ev.slice()) conta(e); } if (n > 8) sobra = 0;
       ressona(); if (tDica > 0 && (tDica -= dt) <= 0) poe(D.dica, ""); if (S.fim) { fim = 0; poeModo("cai"); poe(D.dica, ""); D.acao.hidden = true; } desenha(dt, S.fim ? 1 : lim(sobra / DT, 0, 1)); avisos(lim(sobra / DT, 0, 1)); return;
     }
     if (modo === "cai") { ult = agora; T += dt; fim += dt; if (S.fim === "fugiu" && fim > .9) festa = true; desenha(dt, 1); if (S.fim !== "fugiu") avisos(1); if (fim > (S.fim === "fugiu" ? 1.5 : 1.05)) acaba(); return; }
     if (agora - ult < (modo === "menu" ? 32 : 90)) return; if (modo !== "menu" || !motion()) { if (semMenu > 6) return; semMenu++; } ult = agora; T += dt; desenha(dt, 1); /* no menu, um passeio devagar; parado, não se gasta bateria */
   }
-  addEventListener("resize", tamanho); carrega(nivel); tamanho(); menu(); raf = requestAnimationFrame(quadro);
+  addEventListener("resize", tamanho); if (G.dia) escolheDia(); else carrega(nivel); tamanho(); menu(); raf = requestAnimationFrame(quadro);
   return { pausa, fecha() { cancelAnimationFrame(raf); removeEventListener("resize", tamanho); removeEventListener("keydown", tecla, true); removeEventListener("keyup", tecla, true); removeEventListener("gamepadconnected", temComando); removeEventListener("blur", semTeclas); modo = "fora"; acorda(false); if (sm) sm.fecha(); C.fim(); R.remove(); raiz.classList.remove("fu-cheio", "fu-corre"); },
     /* para os testes */ estado: () => S, modo: () => modo, info: () => C.info() };
 }

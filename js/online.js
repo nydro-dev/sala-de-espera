@@ -18,9 +18,10 @@
     palavras: ["dia"],
     concelho: ["dia"],
     bolide: ["barlavento", "linha"],
-    rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
+    rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
+    fuga: ["dia"]
   };
-  /* No Bólide e no Rali os pontos são um tempo: o jogo diz como se escrevem (g.pts). */
+  /* No Bólide, no Rali e na Fuga do dia os pontos são um tempo: o jogo diz como se escrevem (g.pts). */
   const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };
   const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;
@@ -68,7 +69,7 @@
     const f = o.so ? fila().filter(x => x.jogo !== item.jogo || x.modo !== item.modo) : fila();
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);
-    if (ligado()) flush(true);
+    if (ligado()) return flush(true);
     else toast("Resultado guardado para o ranking online: entra na conta nas Definições para o enviar.", 4500);
   }
   /* Tira da fila só este resultado: enquanto ele ia a caminho, pode ter entrado outro. */

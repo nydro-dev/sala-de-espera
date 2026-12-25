@@ -16,6 +16,9 @@ import "../../js/data/circuito-linha.js";
 import "../../js/logic/bolide.js";
 import "../../js/data/rali.js";
 import "../../js/logic/rali.js";
+import "../../js/logic/fuga.js";
+import "../../js/logic/fuga-dia.js";
+import "../../js/data/fuga-dias.js";
 import "../../js/data/validas.js";
 import "../../js/data/solucoes.js";
 import "../../js/data/validas-4.js";
@@ -40,7 +43,8 @@ export const JOGOS = {
   palavras: ["dia"],
   concelho: ["dia"],
   bolide: ["barlavento", "linha"],
-  rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
+  rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
+  fuga: ["dia"]
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */
@@ -162,6 +166,13 @@ export function validar(b, hoje) {
     if (r.erro) return erro("passagem");
     if (r.ms !== b.ms) return erro("versão");
     return Object.assign(out(RALI_LOTE - r.ms, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
+  }
+  if (jogo === "fuga") {
+    /* A Fuga do dia repete-se as vezes que se quiser, e fica a melhor: por isso vai com a marca dos comandos, para a mesma não contar duas vezes. */
+    const r = L.fugaDia.repetir({ dia, log: b.log });
+    if (r.erro) return erro("fuga");
+    if (r.total !== b.ms) return erro("versão");
+    return Object.assign(out(L.fugaDia.LOTE - r.total, true), { tempo: Math.round(r.ms / 1000), tab: "dia:" + dia + ":" + marca(b.log), repete: true });
   }
   return erro("jogo");
 }

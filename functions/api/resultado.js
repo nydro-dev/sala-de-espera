@@ -1,5 +1,6 @@
 /* Envio de um resultado para o ranking online (Fase 8). O servidor repete as jogadas e calcula os pontos
-   (server/lib/validar.js); o desafio do dia conta uma só vez por conta, e o mesmo tabuleiro também. */
+   (server/lib/validar.js); o desafio do dia conta uma só vez por conta, e o mesmo tabuleiro também.
+   A Fuga do dia é diferente: tenta-se as vezes que se quiser e conta a melhor (v.repete). */
 import { json, falha, hoje, agora, corpo, contaDoPedido, limpar, SEM_SESSAO } from "../../server/lib/comum.js";
 import { validar } from "../../server/lib/validar.js";
 
@@ -9,7 +10,7 @@ const ERROS = {
   semente: "Este jogo é de uma versão antiga da app.", jogo: "Este jogo não tem ranking online.",
   palavra: "Uma das palavras não está na lista do jogo.", tentativas: "As tentativas não batem certo com a palavra do dia.",
   concelhos: "As tentativas não batem certo com o concelho do dia.",
-  passagem: "O servidor repetiu a passagem e ela não chegou à meta.", volta: "O servidor repetiu a volta e ela não chegou ao fim.", "versão": "O servidor repetiu os comandos e deu outro tempo. Atualiza a app e tenta outra vez."
+  passagem: "O servidor repetiu a passagem e ela não chegou à meta.", fuga: "O servidor repetiu a fuga e ela não chegou à saída.", volta: "O servidor repetiu a volta e ela não chegou ao fim.", "versão": "O servidor repetiu os comandos e deu outro tempo. Atualiza a app e tenta outra vez."
 };
 
 export async function onRequestPost({ request, env, waitUntil }) {
@@ -24,9 +25,14 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
   let pos = null, total = null;
   if (v.dia) {
-    const r = await DB.prepare("INSERT INTO diarios (conta, jogo, dia, pontos, tempo, ganhou, quando) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT DO NOTHING")
+    if (v.repete) {
+      const r = await DB.prepare("INSERT INTO tabuleiros (conta, jogo, tab, quando) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING").bind(c.id, v.jogo, v.tab, t).run();
+      if (!r.meta.changes) return falha(409, "Esta fuga já tinha sido enviada.");
+    }
+    const r = await DB.prepare("INSERT INTO diarios (conta, jogo, dia, pontos, tempo, ganhou, quando) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) " + (v.repete
+      ? "ON CONFLICT (conta, jogo, dia) DO UPDATE SET pontos = excluded.pontos, tempo = excluded.tempo, quando = excluded.quando WHERE excluded.pontos > diarios.pontos" : "ON CONFLICT DO NOTHING"))
       .bind(c.id, v.jogo, v.dia, v.pontos, v.tempo, v.ganhou ? 1 : 0, t).run();
-    if (!r.meta.changes) return falha(409, "O desafio de hoje já tinha sido enviado (só a primeira tentativa conta).");
+    if (!r.meta.changes && !v.repete) return falha(409, "O desafio de hoje já tinha sido enviado (só a primeira tentativa conta).");
     if (v.pontos > 0) {
       const q = await DB.batch([
         DB.prepare("SELECT COUNT(*) AS n FROM diarios WHERE jogo = ?1 AND dia = ?2 AND pontos > 0 AND (pontos > ?3 OR (pontos = ?3 AND tempo < ?4))").bind(v.jogo, v.dia, v.pontos, v.tempo),

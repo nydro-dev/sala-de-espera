@@ -3,8 +3,12 @@
 import "../js/logic/base.js";
 import "../js/logic/fuga.js";
 import "../js/data/fuga-niveis.js";
+import "../js/logic/fuga-dia.js";
+import "../js/data/fuga-dias.js";
 export const F = globalThis.SalaLogica.fuga, { DT, ANDA, LIMIAR } = F, TQ = 15;
-const perde = o => structuredClone(o);
+const perde = ({ log, ...o }) => structuredClone(o);
+/* Um passo do robô. Na Fuga do dia (quando há log), com o comando arredondado como no ecrã, e a tomar nota dele. */
+const passo = (S, k) => { if (!S.log) return F.passo(S, k); const D = globalThis.SalaLogica.fugaDia, c = D.escreve(k); S.log.push(c); return F.passo(S, D.comando(c, 0)); };
 
 /* Onde vai estar cada um nos próximos n quartos de segundo, se ninguém der por mim. */
 function futuro(S, n) {
@@ -30,16 +34,37 @@ export function plano(S, alvo, { perto = .5, segundos = 75, folga = 0 } = {}) {
 }
 /* Anda pelo plano; ve recebe cada passo. */
 export function segue(S, r, ve = () => {}) {
-  for (let i = 1; i < r.length && !S.fim; i++) { let j = i; while (r[j] == null) j++; const p = r[j], tempo = (j - i + 1) * TQ, antes = r[i - 1] || p, corre = Math.hypot(p.x - antes.x, p.z - antes.z) / (j - i + 1) > .6; /* só corre onde o plano corria: os passos ouvem-se */ for (let q = 0; q < TQ && !S.fim; q++) { const falta = (tempo - q) * DT, dx = p.x - S.eu.x, dz = p.z - S.eu.z, d = Math.hypot(dx, dz), v = d / Math.max(falta, .06), f = d < .03 ? 0 : corre && v > ANDA * 1.15 ? 1 : Math.min(1, v / ANDA) * LIMIAR * .7; F.passo(S, { x: d ? dx / d * f : 0, z: d ? dz / d * f : 0 }); ve(S); } }
+  for (let i = 1; i < r.length && !S.fim; i++) { let j = i; while (r[j] == null) j++; const p = r[j], tempo = (j - i + 1) * TQ, antes = r[i - 1] || p, corre = Math.hypot(p.x - antes.x, p.z - antes.z) / (j - i + 1) > .6; /* só corre onde o plano corria: os passos ouvem-se */ for (let q = 0; q < TQ && !S.fim; q++) { const falta = (tempo - q) * DT, dx = p.x - S.eu.x, dz = p.z - S.eu.z, d = Math.hypot(dx, dz), v = d / Math.max(falta, .06), f = d < .03 ? 0 : corre && v > ANDA * 1.15 ? 1 : (v >= ANDA ? LIMIAR * .9 : v / ANDA * LIMIAR * .7); passo(S, { x: d ? dx / d * f : 0, z: d ? dz / d * f : 0 }); ve(S); } }
 }
-const espera = (S, s, ve) => { for (let k = 0; k < s * 60 && !S.fim; k++) { F.passo(S, { x: 0, z: 0 }); ve(S); } };
+const espera = (S, s, ve) => { for (let k = 0; k < s * 60 && !S.fim; k++) { passo(S, { x: 0, z: 0 }); ve(S); } };
 /* Joga um nível pelo guião. Nas perseguições corre pelo caminho mais curto, sem esperar por nada. */
-export function joga(N, { ve = () => {}, guiao = N.guiao, fala } = {}) {
-  const S = F.nova(N), M = S.M, onde = c => c === "E" ? M.saida : c === "*" ? M.pastel : c === "k" ? M.cartao : c === "v" ? M.maquinas[0] : c === "q" ? M.quadros[0] : c === "i" ? M.interruptores[0] : c === "j" ? M.batas[0] : c === "u" ? M.elevadores.find(u => F.caminho(M, S.eu, u)) : c === "a" ? M.armarios[0] : c === "r" ? M.carros[0] : M.sitios[c];
+export function joga(N, { ve = () => {}, guiao = N.guiao, fala, log } = {}) {
+  const S = Object.assign(F.nova(N), log && { log }), M = S.M, onde = c => c === "E" ? M.saida : c === "*" ? M.pastel : c === "k" ? M.cartao : c === "v" ? M.maquinas[0] : c === "q" ? M.quadros[0] : c === "i" ? M.interruptores[0] : c === "j" ? M.batas[0] : c === "u" ? M.elevadores.find(u => F.caminho(M, S.eu, u)) : c === "a" ? M.armarios[0] : c === "r" ? M.carros[0] : M.sitios[c];
   for (const m of guiao.matchAll(/([^\d!])(!?)(\d*)/g)) {
-    const alvo = onde(m[1]); if (N.foge) { let n = 0; while (Math.hypot(S.eu.x - alvo.x, S.eu.z - alvo.z) > .55 && !S.fim && n++ < 7200) { const c = F.caminho(M, S.eu, alvo); let q = c[0]; for (const p of c.slice(0, 7)) { let ok = true; const d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z); for (let t = 0; t <= d && ok; t += .15) for (const o of [0, .32, -.32]) { const i = F.casa(M, S.eu.x + (p.x - S.eu.x) / d * t - (p.z - S.eu.z) / d * o, S.eu.z + (p.z - S.eu.z) / d * t + (p.x - S.eu.x) / d * o); if (i < 0 || M.solido[i]) ok = false; } if (ok) q = p; } const d = Math.hypot(q.x - S.eu.x, q.z - S.eu.z) || 1; F.passo(S, { x: (q.x - S.eu.x) / d, z: (q.z - S.eu.z) / d }); ve(S); } continue; }
+    const alvo = onde(m[1]); if (N.foge) { let n = 0; while (Math.hypot(S.eu.x - alvo.x, S.eu.z - alvo.z) > .55 && !S.fim && n++ < 7200) { const c = F.caminho(M, S.eu, alvo); let q = c[0]; for (const p of c.slice(0, 7)) { let ok = true; const d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z); for (let t = 0; t <= d && ok; t += .15) for (const o of [0, .32, -.32]) { const i = F.casa(M, S.eu.x + (p.x - S.eu.x) / d * t - (p.z - S.eu.z) / d * o, S.eu.z + (p.z - S.eu.z) / d * t + (p.x - S.eu.x) / d * o); if (i < 0 || M.solido[i]) ok = false; } if (ok) q = p; } const d = Math.hypot(q.x - S.eu.x, q.z - S.eu.z) || 1; passo(S, { x: (q.x - S.eu.x) / d, z: (q.z - S.eu.z) / d }); ve(S); } continue; }
     let r = null; const ate = m[2] ? "uj".includes(m[1]) ? .55 : 1.15 : m[1] === "E" ? .3 : .55; for (let k = 0; k < 4 && !r && !S.fim; k++) { r = plano(S, alvo, { perto: ate }); if (!r) espera(S, 1.3, ve); } if (fala) fala(m[0] + ": " + (r ? r.length / 4 + " s" : "sem caminho")); if (!r) return S; segue(S, r, ve);
-    if (m[2] && !S.fim) { const q = F.perto(S); if (fala) fala("  botão: " + (q && q.nome)); F.passo(S, { x: 0, z: 0, acao: true }); ve(S); } if (m[3]) espera(S, +m[3], ve);
+    if (m[2] && !S.fim) { const q = F.perto(S); if (fala) fala("  botão: " + (q && q.nome)); passo(S, { x: 0, z: 0, acao: true }); ve(S); } if (m[3]) espera(S, +m[3], ve);
   }
   return S;
 }
+
+/* Sempre a correr pelo caminho mais curto, sem olhar a nada: o cartão, se o houver, e a saída, pelo elevador quando não há outro caminho. */
+export function aDireito(N) {
+  const S = F.nova(N), M = S.M, anda = n => { for (let k = 0; k < n && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); }, corre = (a, r) => { for (let n = 0; n < 3000 && !S.fim && Math.hypot(S.eu.x - a.x, S.eu.z - a.z) > r; n++) { const c = F.caminho(M, S.eu, a); if (!c) { F.passo(S, { x: 0, z: 0 }); continue; } const p = c[Math.min(c.length - 1, Math.hypot(c[0].x - S.eu.x, c[0].z - S.eu.z) < .3 ? 1 : 0)], d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z) || 1; F.passo(S, { x: (p.x - S.eu.x) / d, z: (p.z - S.eu.z) / d }); } };
+  const sobe = M.elevadores.find(u => F.caminho(M, S.eu, u)); if (sobe) { corre(sobe, .5); F.passo(S, { x: 0, z: 0, acao: true }); anda(130); }
+  for (const a of [M.cartao, M.saida].filter(Boolean)) corre(a, .5); anda(900); return S;
+}
+/* Uma fuga sorteada (js/logic/fuga-dia.js) serve? Tem de ter tudo ao alcance, não apanhar quem está parado à partida, não ser de caras e fazer-se com as três estrelas.
+   Devolve { casa: ms, guiao } ou { nao: porque não }. Os guiões tentados: sem nada, e com cada uma das ajudas (café, câmaras, luz, bata), logo de início ou só antes da saída. */
+export function serve(N) {
+  let S; try { S = F.nova(N); } catch (e) { return { nao: "mapa" }; } const M = S.M, porta = M.portas.filter(p => p.chave), vai = (a, b) => !!F.caminho(M, a, b), sobe = M.elevadores.find(u => vai(S.eu, u)), la = M.elevadores.find(u => u !== sobe);
+  if (!M.saida || !M.pastel || M.elevadores.length === 2 && !sobe || porta.length && (!M.cartao || !vai(S.eu, M.cartao) || vai(S.eu, M.saida))) return { nao: "mapa" }; porta.forEach(p => { p.abre = 1; });
+  const antes = p => vai(S.eu, p), chega = p => antes(p) || !!la && vai(la, p); if (![M.saida, M.pastel, ...Object.values(M.sitios), ...M.maquinas, ...M.quadros, ...M.interruptores, ...M.batas, ...M.portas].every(chega) || la && antes(M.saida)) return { nao: "sem caminho" };
+  if (S.gente.some(g => Math.hypot(g.x - S.eu.x, g.z - S.eu.z) < 3)) return { nao: "à porta" }; const p = F.nova(N); for (let k = 0; k < 1500 && !p.fim; k++) F.passo(p, { x: 0, z: 0 }); if (p.vistos || p.fim) return { nao: "parado" };
+  if (aDireito(N).fim === "fugiu") return { nao: "de caras" };
+  const base = [], depois = []; (antes(M.pastel) ? base : depois).push("*"); if (M.cartao) base.push("k"); if (sobe) base.push("u!3"); const todos = [...base, ...depois, "E"], ajudas = [["v", M.maquinas], ["q", M.quadros], ["i", M.interruptores], ["j", M.batas]].filter(([, l]) => l.length).map(([c, l]) => [c + "!", antes(l[0]) || !sobe]);
+  const guioes = [todos]; if (M.cartao) guioes.push([...todos].sort((a, b) => (b === "k") - (a === "k"))); for (const [a, cedo] of ajudas) { if (cedo) guioes.push([a, ...todos]); guioes.push([...todos.slice(0, -1), a, "E"]); }
+  for (const g of guioes) { const r = joga(N, { guiao: g.join(""), log: [] }); if (r.fim === "fugiu" && r.pastel && !r.vistos) return r.t < 9 ? { nao: "curta" } : r.t > 75 ? { nao: "comprida" } : { casa: Math.round(r.t * 1000), guiao: g.join(""), S: r }; } return { nao: "robô" };
+}
+/* A Fuga do dia jogada pelo robô: o que se envia ao servidor. */
+export function gravaDia(ds, o = {}) { const D = globalThis.SalaLogica.fugaDia, N = D.doDia(ds), q = serve(N), S = o.semPastel ? joga(N, { guiao: q.guiao.replace("*", ""), log: [] }) : q.S; return { S, log: S.log.join(""), ...D.pontos(S) }; }
