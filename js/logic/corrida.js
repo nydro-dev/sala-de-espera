@@ -60,6 +60,7 @@
 
   /* ---------- Uma corrida ----------
      o: { nivel, voltas, carros (2 a 10), lugar (o de quem joga na grelha, a contar de 1), semente, eu: false para correrem só adversários }
+     grelha: os ids de todos ("eu" é quem joga) pela ordem em que partem, quando já está decidida, como no campeonato (js/logic/campeonato.js); sem ela, a dos adversários sai à sorte.
      Com amigos: { gente: [{ id, nome, curto }] pela ordem em que partem, juntos, a partir de lugar; rivais: os ids dos adversários; meu: o id de quem joga neste aparelho (no servidor, nenhum) } */
   const sorte = R => { R.sem = R.sem * 16807 % 2147483647; return R.sem / 2147483647; };
   function nova(o) {
@@ -67,6 +68,7 @@
     for (let j = 0; j < 5; j++) sorte(R);
     const l = (o.rivais ? RIVAIS.filter(q => o.rivais.includes(q.id)) : RIVAIS.slice(0, n - gente.length)).map(q => ({ quem: q, mao: lim(q.jeito + (sorte(R) - .5) * .4, 0, 1), garra: q.garra * N.garra, tempo: q.jeito + (sorte(R) - .5) * 1.6 })); l.sort((a, b) => b.tempo - a.tempo); /* nem os dias nem a qualificação são sempre iguais: há quem ande depressa e parta de trás */
     l.splice(lim(Math.round(o.lugar) || 1, 1, l.length + 1) - 1, 0, ...gente.map(q => ({ gente: true, eu: q.id === meu, quem: q, mao: o.gente ? ((NIVEIS[0].mao[0] + NIVEIS[0].mao[1]) / 2 - N.mao[0]) / (N.mao[1] - N.mao[0]) : .5, garra: .5 }))); /* com amigos, o carro de quem se ausentou vai a passo de Fácil, seja qual for o nível: esconder a aplicação nunca é a melhor maneira de ganhar */
+    if (o.grelha) l.sort((a, b) => o.grelha.indexOf(a.quem.id) - o.grelha.indexOf(b.quem.id));
     l.forEach((q, j) => {
       const s = P.grelha - 3.7 - LUGAR * j, c = B.novo(s, j % 2 ? -P.polo : P.polo, 0), i = c.i, resto = s - Math.round(s / P.ds) * P.ds; c.x += P.tx[i] * resto; c.z += P.tz[i] * resto; c.s += resto; c.dist += resto;
       const k = Object.assign(q, { n: j, c, g: mist(N.mao[0], N.mao[1], q.mao), hora: new Float32Array(P.n), vai: 0, vf: 0, forma: 0, tenta: -1, arrisca: 0, grelha: j + 1, pos: j + 1, prog: s, f: 0, desv: c.d - P.linha[i], mania: (sorte(R) - .5) * .7, reage: mist(N.larga[0], N.larga[1], sorte(R)), alvo: null, lado: 0, tA: 0, curva: -1, erro: 0, fora: 0, tapa: -1, preso: 0, imune: 0, toque: 0, ar: 0, feitas: 0, tVolta: 0, ultima: 0, melhor: 0, fim: 0 });
