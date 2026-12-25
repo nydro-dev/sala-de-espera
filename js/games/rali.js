@@ -7,19 +7,20 @@
   const TROCOS = [{ id: "xisto", label: "Xisto" }, { id: "lua", label: "Lua" }, { id: "planalto", label: "Planalto" }, { id: "montado", label: "Montado" }, { id: "costa", label: "Costa" }, { id: "vinhas", label: "Vinhas" }];
   const tempo = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000); return m + ":" + ((ms - m * 60000) / 1000).toFixed(3).padStart(6, "0"); };
   const guardado = () => store.get(ID, {}) || {}, atual = g => TROCOS.some(t => t.id === g.troco) ? g.troco : TROCOS[0].id;
-  let jogo = null, vez = 0;
+  let jogo = null, vez = 0, prova = null; /* prova: a passagem que segue com um duelo (js/fantasma.js) */
 
   /* O estilo também só entra com o jogo. */
   const estilo = () => new Promise(r => { let l = document.getElementById("css-rali"); if (l) return r(); l = el("link", { id: "css-rali", rel: "stylesheet", href: "css/rali.css" }); l.onload = l.onerror = () => r(); document.head.appendChild(l); });
-  async function mount({ board }) {
+  async function mount({ board }, { duel } = {}) {
+    prova = null;
     const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir a estrada…"); board.appendChild(espera);
     try {
       const [mod] = await Promise.all([import("../rali/jogo.js"), estilo()]); if (eu !== vez) return;
-      const j = await mod.abre(board, { ID, TROCOS, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
+      const j = await mod.abre(board, { ID, TROCOS, LOTE, tempo, vivo: () => eu === vez, duelo: duel || null, prova: x => { prova = x; } }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
     } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Rali pela primeira vez." : "Não foi possível abrir o Rali. Volta ao menu e tenta outra vez."; }
   }
   /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */
-  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; document.documentElement.classList.remove("ra-cheio", "ra-corre"); }
+  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = prova = null; document.documentElement.classList.remove("ra-cheio", "ra-corre"); }
 
   Sala.registerGame({
     id: ID, name: "Rali", ready: true, statsKind: "score", diffs: TROCOS, lastDiff: () => atual(guardado()),
@@ -33,7 +34,18 @@
       "<h4>O piso</h4><p>Em terra o carro foge e trava pior: trava cedo, em linha reta, e deixa-o escorregar. O asfalto molhado agarra mais, mas perdoa menos. Nos saltos vai direito: no ar não há volante nem travões.</p>" +
       "<h4>Os troços</h4><p><b>Aldeia do Xisto</b>: terra entre pinheiros e uma aldeia estreita ao meio. <b>Serra da Lua</b>: asfalto molhado, nevoeiro e um castelo no alto. <b>Planalto</b>: terra solta, rápido, com os maiores saltos. <b>Montado</b>: terra vermelha entre sobreiros, retas compridas, ribeiros a atravessar a estrada e chuva para o fim. <b>Costa do Farol</b>: curvas largas por cima do mar, com um farol a varrer a noite. <b>Vinhas do Rio</b>: ganchos entre socalcos, a descer até à ponte e a subir do outro lado, ora em terra ora em asfalto. São estradas inventadas, cada uma com o seu ranking, os seus tempos a bater e o teu fantasma.</p>" +
       "<h4>Quem perseguir</h4><p>Escolhe um piloto da casa e o carro fantasma dele parte contigo. O número por baixo do relógio diz quanto levas de atraso (+) ou de avanço (−). Bater o Pedro Solberga vale bronze, o Tomás Maquineiro prata, o Sebastião Ogiva ouro e o Sebastião Lobo um azulejo.</p>" +
+      "<h4>Duelo</h4><p><b>Desafiar</b> manda o teu melhor tempo num troço a quem quiseres. Essa pessoa faz o mesmo troço, com o teu carro fantasma na estrada, e ganha o menor tempo. Pode recomeçar as vezes que quiser: conta a primeira passagem que chegar à meta, e essa também serve para os recordes e para o ranking. Por link vai só o tempo, sem o carro.</p>" +
       "<h4>A voz</h4><p>A voz do navegador é sintética e foi feita com o Piper. Os avisos estão em <a href=\"licencas/voz.txt\" target=\"_blank\" rel=\"noopener\">licencas/voz.txt</a>.</p>",
+    duel: true, duelProva: true, /* duelProva: o servidor confirma a passagem de um duelo da lista, que por isso leva sempre os comandos */
+    fantasma: () => prova,
+    /* Código curto: troço (4 bits), número do duelo (16) e milésimos (20) = 40 bits, 8 caracteres. */
+    code: {
+      pre: "RAL", bits: [4, 16, 20],
+      pack: x => [TROCOS.findIndex(t => t.id === x.d), Sala.duelCode.seedNum(x.b), LOTE - x.s],
+      unpack: v => TROCOS[v[0]] && v[2] < LOTE ? { d: TROCOS[v[0]].id, b: Sala.duelCode.seedStr(v[1]), s: LOTE - v[2], t: Math.round(v[2] / 1000), p: 0, w: 1 } : null
+    },
+    duelOk: D => TROCOS.some(t => t.id === D.d) && /^[0-9a-z]{4}$/.test(D.b) && (D.s === undefined || D.s > 0 && D.s < LOTE),
+    duelText: () => "",
     mount, unmount, save() { if (jogo) jogo.pausa(); }, jogo: () => jogo
   });
 })();

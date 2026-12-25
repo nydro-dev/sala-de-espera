@@ -126,7 +126,7 @@ test("os seis troços montam-se e correm sem erros; no Montado chove só no fim,
 });
 
 test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiros em todos os ecrãs", async () => {
-  const q = medalha => ({ medalha, melhor: { ms: 146543, parciais: [47000, 95000] } }), { p, c, erros } = await abre({ guardado: { rali: { trocos: { xisto: q("Bronze"), lua: q("Bronze"), planalto: q("Prata") } } } }), cdp = await c.newCDPSession(p), faltas = [];
+  const q = medalha => ({ medalha, melhor: { ms: 146543, parciais: [47000, 95000] } }), { p, c, erros } = await abre({ guardado: { "duelPass:off": true, rali: { trocos: { xisto: q("Bronze"), lua: q("Bronze"), planalto: q("Prata") } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async (fase, ve) => { for (const e of ECRAS) { const [width, height, top, right, bottom, left] = e; await noEcra(p, cdp, e); for (const x of await p.evaluate(ve, { x: left, y: top, X: width - right, Y: height - bottom, deitado: width > height })) faltas.push(`${fase} ${width}x${height}: ${x}`); } };
   const painel = e => {
     const f = [], q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth), r = n => n.getBoundingClientRect(), nome = n => (n.querySelector("span, b") || n).textContent || n.getAttribute("aria-label"), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -143,7 +143,10 @@ test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiro
       for (const n of document.querySelectorAll(".ra-rel, .ra-dif, .ra-notas div, .ra-mapa, .ra-vel, .ra-bts, .ra-leme, .ra-pedal, .ra-mao, .ra-metade span")) if (n.offsetWidth && toca(b, r(n))) f.push(`a dica (${volante}, ${mao}) tapa ${n.className}`);
     } for (const s of [".ra-rel", ".ra-bts", ".ra-notas .a"]) if (toca(r(dif), r(document.querySelector(s)))) f.push("a diferença por cima de " + s); return f;
   });
-  await p.evaluate(() => J().usa({ volante: "polegar", mao: "esquerda", ajuda: "manual" })); await p.keyboard.press("Escape"); await p.locator('.ra[data-modo="pausa"]').waitFor(); await percorre("pausa", painel); await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); }); await percorre("resultado", painel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+  await p.evaluate(() => J().usa({ volante: "polegar", mao: "esquerda", ajuda: "manual" })); await p.keyboard.press("Escape"); await p.locator('.ra[data-modo="pausa"]').waitFor(); await percorre("pausa", painel); await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); }); await percorre("resultado", painel); await p.evaluate(() => J().menu()); await percorre("menu com recorde", painel);
+  /* Num duelo, com a alcunha mais larga que há: na tabela acaba em reticências, por cima está inteira. */
+  await p.evaluate(() => { location.hash = "#/d/" + Sala.duelCode.encode("rali", { d: "montado", b: "0001", s: 440000, t: 160, p: 0, w: 1 }, "WWWWWWWWWWWWWWWW"); }); await p.locator('.ra[data-modo="menu"] .ra-linha.amigo').waitFor({ timeout: 90000 }); await percorre("duelo", painel);
+  await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); Sala.modal.close(true); }); await percorre("fim do duelo", painel); assert.deepEqual(faltas.filter(f => !/W{16} com o texto cortado/.test(f)), []); assert.deepEqual(erros, []);
 });
 
 /* Rui, 23/12/2026, sobre o Bólide: "the motion sickness, it's horrible. The screen shake when you go over something, or you slow down, or you brake." Aqui também não pode haver. */

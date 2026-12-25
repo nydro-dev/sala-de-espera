@@ -97,6 +97,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra .tomas{--m:#CBD6E8}
 .ra .ogiva{--m:#F0BC45}
 .ra .lobo{--m:#8FB8FF}
+.ra .amigo{--m:#FF9AD5}
 
 /* ---------- Comandos no vidro ----------
    --bd: folga dos lados; --ch: folga de baixo; --lw: volante; --sl e --sh: setas; --pl e --ph: pedais. */
@@ -214,10 +215,14 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-linha:disabled span{font-weight:500;font-size:.95rem}
 .ra-linha em{display:block;line-height:0}
 .ra-linha em svg{width:36px;height:15px;fill:currentColor}
-.ra-acoes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.ra-acoes .btn{grid-column:span 2;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
+.ra-acoes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.ra-acoes .btn{grid-column:span 4;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
 .ra-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.2rem}
-.ra-acoes .btn:nth-child(2):nth-last-child(2),.ra-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 3}
+.ra-acoes .btn:nth-child(2):nth-last-child(2),.ra-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 6}
+.ra-acoes .btn:nth-child(2):nth-last-child(1){grid-column:1/-1}
+/* com quatro botões pequenos, o desenho fica por cima do nome, para caberem lado a lado */
+.ra[data-lado] .ra-acoes.quatro .btn:not(.primary){grid-column:span 3;flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:4px 0 5px;border-radius:14px;font-size:.84rem;line-height:1.15}
+.ra[data-lado] .ra-acoes.quatro .btn:not(.primary) svg{width:19px;height:19px}
 
 .ra[data-modo="fim"] .ra-capa h3{font-size:3.3rem}
 
