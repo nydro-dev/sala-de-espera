@@ -51,7 +51,12 @@ O botão **Amigos**, no menu, precisa da conta do ranking online. Os amigos junt
 - No separador **Online** do ranking, **Só amigos** mostra só a lista de cada um.
 - Limites: 100 amigos, 10 duelos por acabar entre duas pessoas, 60 duelos novos por dia. Um duelo por acabar desaparece ao fim de 30 dias.
 
-As tabelas (`amigos`, `convites`, `duelos` e `fantasmas`) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
+### Avisos no telemóvel
+Quem quiser liga os **Avisos dos duelos** em Amigos ou nas Definições, em cada aparelho: chega um aviso quando um amigo o desafia, quando o amigo desafiado joga primeiro e quando o duelo acaba, mesmo com a app fechada. Tocar no aviso abre Amigos. No iPhone e no iPad só funcionam com a app instalada (iOS 16.4 ou mais recente).
+
+É Web Push normal, sem bibliotecas (`server/lib/avisos.js`): cada mensagem vai cifrada para o aparelho (RFC 8291) e assinada (VAPID, RFC 8292). O par de chaves do servidor faz-se sozinho no primeiro uso e fica na tabela `avisos_chaves`; se for apagado, cada aparelho volta a inscrever-se da próxima vez que confirmar a inscrição (ao abrir a app, uma vez por semana). O servidor só manda pedidos aos serviços de avisos da Apple, da Google, da Mozilla e da Microsoft. Cada inscrição está presa a uma sessão e desaparece com ela.
+
+As tabelas (`amigos`, `convites`, `duelos`, `fantasmas`, `avisos` e `avisos_chaves`) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
 
 ## Ranking online (opcional)
 Vem desligado. Nas definições, **Ranking online → Criar conta** pede uma alcunha (única), uma palavra-passe e a confirmação de 13 anos ou mais; os formulários deixam o iPhone e o Chrome sugerir, guardar e preencher a palavra-passe. Noutro aparelho, **Entrar** com a alcunha e a palavra-passe. Ao criar a conta aparece, uma só vez, um **código de reserva** (16 letras e números) para quem esquecer a palavra-passe; não há email. Há também **Mudar palavra-passe**, **Terminar sessão** (aqui ou em todos os aparelhos) e **Código de reserva** (gera um novo). A partir daí, cada jogo acabado segue para o servidor (se não houver rede, espera numa fila), e a janela do ranking ganha o separador **Online**, com o top 20 de cada jogo e dificuldade e do desafio do dia. **Apagar conta** apaga a alcunha e os resultados do servidor.
@@ -113,6 +118,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `functions/api/visita.js` e `server/visitas.sql`: contador de visitas (Cloudflare Pages Functions + D1).
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
 - `js/fantasma.js` e `js/logic/fantasma.js`: o fantasma dos duelos com amigos (registar um jogo e voltar a mostrá-lo).
+- `js/avisos.js`, `functions/api/avisos.js` e `server/lib/avisos.js`: os avisos dos duelos no telemóvel (quem os recebe e mostra é o `sw.js`).
 - `js/amigos.js`, `functions/api/amigos.js`, `convite.js`, `duelos.js` e `server/lib/amigos.js`: amigos e duelos na lista.
 - `functions/api/_middleware.js`: se uma função falhar, a app recebe na mesma uma resposta em JSON.
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.

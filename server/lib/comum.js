@@ -38,7 +38,11 @@ const TABELAS_AMIGOS = [
   "CREATE INDEX IF NOT EXISTS mesas_dono ON mesas (dono, criada)",
   /* estado: convite | lugar. */
   "CREATE TABLE IF NOT EXISTS mesa_gente (mesa INTEGER NOT NULL, conta INTEGER NOT NULL, estado TEXT NOT NULL, PRIMARY KEY (mesa, conta))",
-  "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)"
+  "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)",
+  /* Avisos no telemóvel (server/lib/avisos.js), um por sessão. Saem com ela, seja qual for a maneira como acaba (sair, mudar a palavra-passe, apagar a conta). */
+  "CREATE TABLE IF NOT EXISTS avisos (sessao TEXT PRIMARY KEY REFERENCES sessoes (chave) ON DELETE CASCADE, destino TEXT NOT NULL UNIQUE, chave TEXT NOT NULL, segredo TEXT NOT NULL, quando TEXT NOT NULL)",
+  /* A chave que assina os avisos (id "servidor") e a assinatura em uso em cada serviço, até quando vale (segundos). */
+  "CREATE TABLE IF NOT EXISTS avisos_chaves (id TEXT PRIMARY KEY, valor TEXT NOT NULL, ate INTEGER NOT NULL)"
 ];
 let prontas = false;
 export async function tabelasAmigos(env) {
