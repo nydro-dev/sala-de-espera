@@ -6,7 +6,7 @@ const longe = d => { const l = [[45, "quarenta"], [55, "cinquenta"], [65, "sesse
 const nome = n => n.tipo === "salto" ? ["", "salto", "salto grande", "salto enorme"][n.n] : n.tipo === "agua" ? "água" : (n.gancho ? "gancho à " + (n.lado > 0 ? "direita" : "esquerda") : (n.lado > 0 ? "direita " : "esquerda ") + NUM[n.n]) + (n.fecha ? ", fecha" : n.abre ? ", abre" : n.longa && !n.gancho ? ", longa" : "");
 const maiuscula = t => t[0].toUpperCase() + t.slice(1);
 /* O resto do que diz, por ocasião */
-export const FALAS = { c5: "Cinco!", c4: "Quatro!", c3: "Três!", c2: "Dois!", c1: "Um!", vai: "Vai, vai, vai!", vila: "Aldeia, estrada estreita!", nevoa: "Nevoeiro, confia nas notas!", ponte: "Atenção à ponte!", meta: "Meta à vista, a fundo!",
+export const FALAS = { c5: "Cinco!", c4: "Quatro!", c3: "Três!", c2: "Dois!", c1: "Um!", vai: "Vai, vai, vai!", vila: "Aldeia, estrada estreita!", nevoa: "Nevoeiro, confia nas notas!", ponte: "Atenção à ponte!", chuva: "Vem aí chuva, cuidado!", meta: "Meta à vista, a fundo!",
   salto: ["Boa! Que grande salto!", "Isto é que é voar!"], bate: ["Cuidado com o carro!", "Segue, segue, estamos bem!", "Esse muro não saiu do sítio!"], ganha: ["Estamos a ganhar tempo!", "Boa, continua assim!"], perde: ["Estamos a perder tempo!", "Vamos lá, mais depressa!"],
   fim: ["Meta! Boa passagem!", "Meta! Já podes respirar!"], melhor: ["Meta! É o nosso melhor tempo!"], volta: "Volta para trás, é para o outro lado!" };
 /* As notas do troço em frases: duas curvas muito juntas dizem-se de seguida. Cada uma traz o sítio de onde se conta (s) e as notas a que se refere (de, ate). */

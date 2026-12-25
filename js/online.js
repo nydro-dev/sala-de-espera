@@ -18,7 +18,7 @@
     palavras: ["dia"],
     concelho: ["dia"],
     bolide: ["barlavento", "linha", "tropico"],
-    rali: ["xisto", "lua", "planalto"]
+    rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
   };
   /* No Bólide e no Rali os pontos são um tempo: o jogo diz como se escrevem (g.pts). */
   const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };

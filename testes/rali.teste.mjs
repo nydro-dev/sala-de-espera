@@ -11,7 +11,7 @@ import { VOZ } from "../js/data/rali-voz.js";
 import { frases, avisa, todas, FALAS } from "../js/rali/navegador.js";
 import { Motor, CAMPOS } from "../js/rali/motor.js";
 import { validar } from "../server/lib/validar.js";
-const B = globalThis.SalaLogica.rali, TROCOS = ["xisto", "lua", "planalto"], emTodos = f => { for (const id of [...TROCOS].reverse()) { B.usa(id); f(B.ideal(), id); } };
+const B = globalThis.SalaLogica.rali, TROCOS = ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], emTodos = f => { for (const id of [...TROCOS].reverse()) { B.usa(id); f(B.ideal(), id); } };
 
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 async function abre(o = {}) {
@@ -115,6 +115,16 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   assert.deepEqual([...new Set(faltas)], []); assert.deepEqual(Object.keys(vistos).sort(), ["acel", "d", "e", "ra-mao", "trava"]); assert.deepEqual(erros, []);
 });
 
+test("os seis troços montam-se e correm sem erros; no Montado chove só no fim, e quem pediu menos movimento não vê relâmpagos", async () => {
+  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); }
+  await p.evaluate(() => { location.hash = ""; }); await p.locator(".mn-tile").first().waitFor(); await p.evaluate(() => { location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 });
+  for (const id of ["montado", "costa", "vinhas"]) {
+    await escolhe(p, id); await p.getByRole("button", { name: "Arrancar" }).click(); const r = await p.evaluate(() => { const l = [], { s, P } = J(); let raio = 0; for (let k = 0; k < 90; k++) { J().avanca(150, .8); s.desenha(J().C, .5, null, null, false); raio = Math.max(raio, s.raio); if (J().modo !== "corre") break; l.push([J().C.s / P.L, s.chuva]); } return { l, raio }; });
+    assert.equal(r.raio, 0, id); if (id === "montado") { assert.ok(r.l.filter(([s]) => s < .5).every(([, q]) => q === 0)); assert.ok(r.l.some(([s, q]) => s > .6 && q > .9)); } else assert.ok(r.l.every(([, q]) => q === 0), id); assert.ok(r.l.at(-1)[0] > .8, id); await p.evaluate(() => J().menu());
+  }
+  assert.deepEqual(erros, []);
+});
+
 test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiros em todos os ecrãs", async () => {
   const q = medalha => ({ medalha, melhor: { ms: 146543, parciais: [47000, 95000] } }), { p, c, erros } = await abre({ guardado: { rali: { trocos: { xisto: q("Bronze"), lua: q("Bronze"), planalto: q("Prata") } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async (fase, ve) => { for (const e of ECRAS) { const [width, height, top, right, bottom, left] = e; await noEcra(p, cdp, e); for (const x of await p.evaluate(ve, { x: left, y: top, X: width - right, Y: height - bottom, deitado: width > height })) faltas.push(`${fase} ${width}x${height}: ${x}`); } };
@@ -124,7 +134,7 @@ test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiro
     for (const n of [...trocos, ...botoes]) { const b = r(n); if (b.left < e.x - 1 || b.right > e.X + 1) f.push(nome(n) + " sai para o lado"); if (n.scrollWidth > n.clientWidth + 2 || !n.matches(".ra-linha:first-child") && [...n.querySelectorAll("b")].some(t => t.scrollWidth > t.clientWidth)) f.push(nome(n) + " com o texto cortado"); if (b.top < e.y - 1 || b.bottom > e.Y + 1 && (cabe || !n.matches(".ra-linha"))) f.push(nome(n) + " sai em altura"); for (const t of q(".topbar .icon-btn")) if (toca(b, r(t))) f.push(nome(n) + " por baixo de um botão do canto"); }
     for (const n of trocos) { if (e.deitado && r(n).right > lado.left) f.push(nome(n) + " atrás do painel"); if (r(n).height < 44) f.push(nome(n) + " baixo demais para o dedo"); } const capa = q(".ra-capa > div")[0]; if (r(capa).top < e.y - 1 && (!e.deitado || cabe)) f.push("o título sai por cima"); for (const t of q(".topbar .icon-btn")) if (toca(r(q(".ra-capa h3")[0]), r(t))) f.push("o título por baixo de um botão do canto"); for (const n of q(".ra-fim th, .ra-fim td, .ra-fim caption")) if (e.deitado ? r(n).right > lado.left || r(n).bottom > e.Y + 1 : r(n).right > e.X + 1 || r(n).bottom > lado.top) f.push("setores: " + n.textContent + " fora do sítio"); return f;
   };
-  await percorre("menu", painel); assert.equal(await p.locator(".ra-pistas button").count(), 3); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 1200, .8); await p.evaluate(() => J().avanca(0, 0));
+  await percorre("menu", painel); assert.equal(await p.locator(".ra-pistas button").count(), 6); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 1200, .8); await p.evaluate(() => J().avanca(0, 0));
   await percorre("corrida", e => {
     const f = [], dica = document.querySelector(".ra-dica"), dif = document.querySelector(".ra-dif"), r = n => n.getBoundingClientRect(), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; dif.textContent = "+12.3"; dif.className = "ra-dif mau grande";
     for (const n of document.querySelectorAll(".ra-notas div")) n.querySelector("b").outerHTML = '<b class="t">Gancho</b>'; for (const b of document.querySelectorAll(".ra-notas b")) if (r(b).width > b.parentNode.clientWidth) f.push("a palavra não cabe no sinal");
@@ -137,7 +147,7 @@ test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiro
 });
 
 /* Rui, 23/12/2026, sobre o Bólide: "the motion sickness, it's horrible. The screen shake when you go over something, or you slow down, or you brake." Aqui também não pode haver. */
-test("a imagem não treme: nos três troços e nas três câmaras, a travar, nas valas e nos saltos, o andamento da câmara muda sem solavancos", async () => {
+test("a imagem não treme: nos seis troços e nas três câmaras, a travar, nas valas e nos saltos, o andamento da câmara muda sem solavancos", async () => {
   const { p, erros } = await abre({}), mau = [];
   for (const id of TROCOS) { if (id !== "xisto") await escolhe(p, id); for (const [width, height] of [[393, 852], [852, 393]]) { await p.setViewportSize({ width, height }); await p.locator(`.ra[data-lado="${width > height ? "largo" : "alto"}"]`).waitFor();
     mau.push(...await p.evaluate(() => {
@@ -151,7 +161,7 @@ test("a imagem não treme: nos três troços e nas três câmaras, a travar, nas
   assert.deepEqual(mau, []); assert.deepEqual(erros, []);
 });
 
-test("três troços: cada um tem o seu tempo, a sua medalha e o seu ranking, e o jogo reabre naquele em que se esteve", async () => {
+test("vários troços: cada um tem o seu tempo, a sua medalha e o seu ranking, e o jogo reabre naquele em que se esteve", async () => {
   const { p, erros } = await abre({}); await escolhe(p, "lua"); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 18000, .75); let M = await guardado(p, "rali"); assert.equal(M.troco, "lua"); assert.equal(M.trocos.lua.medalha, "Bronze"); assert.ok(!M.trocos.xisto.melhor); assert.ok((await guardado(p, "rank"))["rali:lua"]); assert.equal((await guardado(p, "rank"))["rali:xisto"], undefined);
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="rali"]').waitFor(); await p.evaluate(() => { location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"] [data-troco="lua"][aria-checked="true"]').waitFor({ timeout: 90000 }); assert.equal(await p.locator('[data-troco="lua"] i').getAttribute("aria-label"), "Medalha: bronze"); assert.deepEqual(erros, []);
 });
