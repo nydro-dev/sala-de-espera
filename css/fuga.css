@@ -81,7 +81,7 @@ html.fu-corre .game[data-g="fuga"] .topbar,html.fu-corre .update-bar{display:non
 .fu-niveis button:disabled{color:#8CA2CF;background:rgba(140,162,207,.09);cursor:default}
 .fu-niveis svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 /* A Fuga do dia: a porta no menu e o quadro dos amigos */
-.fu-porta:empty{display:none}
+.fu :is(.fu-porta,.fu-quadro):empty{display:none}
 .fu-porta button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:58px;padding:0 16px;border:0;border-radius:12px;background:#1D4E89;color:var(--papel);font:inherit;text-align:left;cursor:pointer}
 .fu-dodia>span:first-child{display:block;min-width:0}
 .fu-dodia b{font-size:1.250rem;font-weight:700;line-height:1}
@@ -91,7 +91,6 @@ html.fu-corre .game[data-g="fuga"] .topbar,html.fu-corre .update-bar{display:non
 .fu-pts{display:flex;gap:5px}
 .fu-pts i{width:11px;height:11px;border-radius:50%;background:rgba(246,244,236,.28)}
 .fu-pts i.on{background:var(--ocre)}
-.fu-estrelas ul+.fu-amigos{margin-top:12px}
 .fu-amigos{padding:10px 14px 12px;border-radius:14px;background:rgba(140,162,207,.14)}
 .fu-amigos p{font-size:1rem;line-height:1.350;color:#d9e1f3}
 .fu-amigos ol{margin:0;padding:0;list-style:none}
@@ -125,6 +124,7 @@ html.fu-corre .game[data-g="fuga"] .topbar,html.fu-corre .update-bar{display:non
   .fu .fu-niveis{gap:6px}
   .fu .fu-niveis button{height:44px}
   .fu .fu-porta button{height:46px}
+  .fu .fu-quadro{order:1} /* deitado, os botões primeiro: os amigos veem-se a deslizar */
   .fu .fu-amigos li{padding:2px 0;font-size:.98rem}
   .fu .fu-botoes .btn{min-height:44px;flex-basis:30%;padding:0 8px}
   .fu .fu-botoes .btn.primary{min-height:46px}

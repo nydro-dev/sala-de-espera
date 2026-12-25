@@ -104,7 +104,7 @@ test("um progresso estragado ou inventado não impede o jogo de abrir", async ()
 });
 
 /* Cinco amigos inventados no quadro, um deles de nome comprido. */
-const quadro = p => p.evaluate(() => { const a = document.querySelector(".fu-amigos"), d = a || document.querySelector(".fu-estrelas").appendChild(Object.assign(document.createElement("div"), { className: "fu-amigos" })); d.innerHTML = "<ol>" + [1, 2, 3, 4, 12].map(n => "<li><b>" + n + ".º</b><span>" + (n === 3 ? "Alcunha Comprida" : "Rita") + "</span><em>★★★</em><time>0:23,4</time></li>").join("") + "</ol><button class=\"fu-liga\" type=\"button\">Ver toda a gente</button>"; });
+const quadro = p => p.evaluate(() => { const a = document.querySelector(".fu-amigos"), d = a || document.querySelector(".fu-quadro").appendChild(Object.assign(document.createElement("div"), { className: "fu-amigos" })); d.innerHTML = "<ol>" + [1, 2, 3, 4, 12].map(n => "<li><b>" + n + ".º</b><span>" + (n === 3 ? "Alcunha Comprida" : "Rita") + "</span><em>★★★</em><time>0:23,4</time></li>").join("") + "</ol><button class=\"fu-liga\" type=\"button\">Ver toda a gente</button>"; });
 
 test("cabe tudo, com o entalhe e a barra do sistema: menu, jogo, pausa e resultado", async () => {
   const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { aberto: 18, ult: 6, n: { lavandaria: { ms: 61200, e: [1, 1, 0] } } } } }), cdp = await c.newCDPSession(p), faltas = [];

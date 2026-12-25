@@ -59,6 +59,7 @@
 
   /* ---------- Envio dos resultados (com fila, para quando não há rede ou a sessão terminou) ---------- */
   const fila = () => store.get("online:fila", []).filter(x => Date.now() - (x.em || 0) < FILA_DIAS * 864e5);
+  let envio = null; /* o último envio, para quem quiser esperar por ele (a Fuga do dia mostra a seguir o lugar entre os amigos) */
   function submit(o) {
     const c = conta();
     if (!ATIVO || !c || c.antiga || !o || !o.online || !MODOS[o.game]) return;
@@ -69,7 +70,7 @@
     const f = o.so ? fila().filter(x => x.jogo !== item.jogo || x.modo !== item.modo) : fila();
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);
-    if (ligado()) return flush(true);
+    if (ligado()) envio = flush(true);
     else toast("Resultado guardado para o ranking online: entra na conta nas Definições para o enviar.", 4500);
   }
   /* Tira da fila só este resultado: enquanto ele ia a caminho, pode ter entrado outro. */
@@ -91,7 +92,7 @@
         saiDaFila(item); f = fila();
         if (r.ok) {
           store.del("online:erro");
-          if (show && !f.length) toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500);
+          if (show && !f.length && body.jogo !== "fuga") /* a Fuga do dia mostra logo o lugar entre os amigos */ toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500);
         } else {
           /* Recusado (409 repetido, 422 não confirmado): não volta a tentar, mas fica escrito no separador Online. */
           const msg = r.data.erro || "O servidor recusou o resultado.";
@@ -411,5 +412,5 @@
     out.querySelectorAll("[data-den]").forEach(b => { b.onclick = () => showDenuncia(b.dataset.den, () => Sala.showRanking(g.id, d, null, "online")); });
   }
 
-  Sala.online = { ATIVO, ligado, conta, submit, flush, settingsField, supports, modes, drawRanking, showJoin, showLogin, showRecover, showDenuncia, api, sessao, sessaoTerminou, erroDe };
+  Sala.online = { ATIVO, ligado, conta, submit, enviado: () => envio, flush, settingsField, supports, modes, drawRanking, showJoin, showLogin, showRecover, showDenuncia, api, sessao, sessaoTerminou, erroDe };
 })();
