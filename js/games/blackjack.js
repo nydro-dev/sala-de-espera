@@ -33,18 +33,21 @@
   const draw = () => S.shoe.pop();
 
   /* ---------- Ronda ---------- */
+  /* Mudar a aposta levanta as cartas da ronda anterior: no pano tem de se ver a ficha que vai a jogo, e não o valor da mão que já acabou. */
+  function levanta() { if (S.hands.length) { S.hands = []; S.dealer = []; S.reveal = false; seen = {}; } }
   function addChip(v) {
     if (S.phase !== "bet") return;
     if (S.bet + v > C.balance) { toast("Não tens fichas para isso. Saldo: " + fmtNum(C.balance) + "."); sound.error(); return; }
-    S.bet += v; sound.tap(); vibrate(8); save(); render();
+    levanta(); S.bet += v; sound.tap(); vibrate(8); save(); render();
   }
-  function clearBet() { if (S.phase !== "bet") return; S.bet = 0; sound.tap(); save(); render(); }
+  function clearBet() { if (S.phase !== "bet") return; levanta(); S.bet = 0; sound.tap(); save(); render(); }
   function deal() {
     if (S.phase !== "bet") return;
     if (!S.bet && S.lastBet && S.lastBet <= C.balance) S.bet = S.lastBet;
     if (S.bet < C.MIN_BET) { toast("A aposta mínima é de " + C.MIN_BET + " fichas."); return; }
     if (!C.take(S.bet)) { toast("Saldo insuficiente."); return; }
     if (S.shoe.length < RESHUFFLE_AT) { S.shoe = newShoe(); toast("Baralhos novos no sapato."); }
+    timers.forEach(clearTimeout); timers = []; /* o fim da ronda anterior ainda podia estar por mostrar */
     C.round();
     S.lastBet = S.bet;
     S.hands = [{ cards: [draw()], bet: S.bet, done: false }];
@@ -109,7 +112,7 @@
       const pv = value(h.cards).total; staked += h.bet;
       let pay = 0, res;
       if (pv > 21) res = "Rebentou";
-      else if (isBJ(h) && !dBJ) { pay = h.bet * 2.5; res = "Blackjack"; best = "bj"; }
+      else if (isBJ(h) && !dBJ) { pay = h.bet + Math.ceil(h.bet * 1.5); res = "Blackjack"; best = "bj"; }
       else if (isBJ(h) && dBJ) { pay = h.bet; res = "Empate"; }
       else if (dBJ) res = "Blackjack da banca";
       else if (dv > 21 || pv > dv) { pay = h.bet * 2; res = "Ganhou"; if (best !== "bj") best = "win"; }
@@ -130,16 +133,22 @@
       else if (net < 0) { sound.error(); }
       else sound.tap();
       showNote();
-      C.checkBust(false);
+      C.checkBust(S.phase === "play");
     }, delay);
   }
+  /* A banca fechou (aqui ou na Roleta): uma mão a meio morre com ela, para não pagar à banca nova. */
+  C.onClose(() => {
+    if (!S) load();
+    if (S.phase === "play") { S = Object.assign(fresh(), { shoe: S.shoe }); seen = {}; }
+    S.bet = S.lastBet = 0; save(); render(true);
+  });
   function later(f, ms) { timers.push(setTimeout(f, ms)); }
 
   /* ---------- Ecrã ---------- */
   /* O que está impresso no pano, como nas mesas a sério: as duas regras que interessam. */
   const PANO = '<svg class="bj-pano" viewBox="0 0 340 130" aria-hidden="true" focusable="false"><path d="M8 18Q170 96 332 18M8 62Q170 140 332 62" fill="none" stroke="#E9AE2B" stroke-opacity=".4"/><path id="bj-arco1" d="M8 34Q170 112 332 34" fill="none"/><path id="bj-arco2" d="M8 53Q170 131 332 53" fill="none"/><g text-anchor="middle" font-family="Jost,sans-serif" font-weight="650"><text font-size="17" fill="#E9AE2B" fill-opacity=".75"><textPath href="#bj-arco1" startOffset="50%">Blackjack paga 3 para 2</textPath></text><text font-size="11.5" fill="#F6F4EC" fill-opacity=".55"><textPath href="#bj-arco2" startOffset="50%">A banca pede até 17</textPath></text></g></svg>';
   /* A aposta vê-se no pano, em ficha da cor do maior valor que lá cabe. */
-  const ficha = v => '<span class="chip-btn c' + [500, 100, 25, 10].find(x => v >= x) + '"><span>' + fmtNum(v) + "</span></span>";
+  const ficha = v => '<span class="chip-btn c' + [500, 100, 25, 10].find(x => v >= x) + '"' + (v >= 1000 ? ' style="font-size:.7rem"' : "") + "><span>" + fmtNum(v) + "</span></span>";
   function mount(c) {
     if (!S) load();
     els = c; seen = {};
@@ -160,13 +169,14 @@
     [["bj-hit", "Pedir", hit], ["bj-stand", "Ficar", stand], ["bj-double", "Dobrar", double], ["bj-split", "Dividir", split]].forEach(([id, l, f], k) => {
       const b = el("button", { class: "btn" + (k < 2 ? " primary" : ""), type: "button", id }, l); b.onclick = f; playRow.appendChild(b);
     });
-    const bClose = el("button", { class: "btn ghost", type: "button" }, "Fechar a banca"); bClose.onclick = () => C.askClose();
+    const bClose = el("button", { class: "btn ghost", type: "button" }, "Fechar a banca"); bClose.onclick = () => { if (S.phase === "play") toast("Acaba primeiro esta mão."); else C.askClose(); };
     const kb = el("p", { class: "hint for-mouse" }, "Teclado: <kbd>Espaço</kbd> dar cartas, <kbd>P</kbd> pedir, <kbd>F</kbd> ficar, <kbd>D</kbd> dobrar, <kbd>V</kbd> dividir.");
     const tip = el("p", { class: "hint" }, "Toca nas fichas para apostar. Fichas virtuais, sem valor.");
     c.controls.append(chips, betRow, playRow, bClose, tip, kb);
     offChange = C.onChange(() => { if (els) drawStats(); });
     render(true);
     if (S.note) showNote();
+    later(() => C.checkBust(S.phase === "play"), 0); /* saiu-se antes de a banca falida fechar */
   }
   function unmount() { save(); timers.forEach(clearTimeout); timers = []; if (offChange) offChange(); els = null; }
 
@@ -189,6 +199,8 @@
   }
   function valText(cards) { const v = value(cards); return v.soft && v.total < 21 ? (v.total - 10) + " / " + v.total : String(v.total); }
 
+  /* Quando perder a mão acaba com a banca, o botão di-lo. */
+  const rotulo = () => !S.bet ? "Dar cartas" : (C.balance - S.bet < C.MIN_BET ? "Apostar tudo · " : "Dar cartas · ") + fmtNum(S.bet);
   function render(first) {
     if (!els) return;
     const anim = motion() && !first;
@@ -224,7 +236,7 @@
     const betting = S.phase === "bet";
     document.getElementById("bj-betrow").hidden = !betting;
     document.getElementById("bj-playrow").hidden = betting;
-    document.getElementById("bj-deal").textContent = S.bet ? "Dar cartas · " + fmtNum(S.bet) : "Dar cartas";
+    document.getElementById("bj-deal").textContent = rotulo();
     document.getElementById("bj-deal").disabled = betting && S.bet < C.MIN_BET && !(S.lastBet && S.lastBet <= C.balance);
     document.getElementById("bj-clear").disabled = !S.bet;
     document.getElementById("bj-double").disabled = !canDouble();
@@ -239,7 +251,7 @@
   function drawStats() {
     const inPlay = S.phase === "play" ? S.hands.reduce((s, h) => s + h.bet, 0) : S.bet;
     C.drawStats("bj", inPlay);
-    if (S.phase === "bet") { const b = document.getElementById("bj-deal"); if (b) b.textContent = S.bet ? "Dar cartas · " + fmtNum(S.bet) : "Dar cartas"; }
+    if (S.phase === "bet") { const b = document.getElementById("bj-deal"); if (b) b.textContent = rotulo(); }
   }
 
   function onKey(e) {
@@ -256,7 +268,7 @@
       "<li><b>Dobrar:</b> com duas cartas, dobras a aposta e recebes só mais uma.</li>" +
       "<li><b>Dividir:</b> com duas cartas do mesmo valor, fazes duas mãos (uma vez por ronda). Ases divididos recebem uma carta cada.</li>" +
       "<li>Teclado: <kbd>Espaço</kbd> dar cartas, <kbd>P</kbd> pedir, <kbd>F</kbd> ficar, <kbd>D</kbd> dobrar, <kbd>V</kbd> dividir.</li></ul>" +
-      "<h4>Regras da mesa</h4><ul><li>Seis baralhos, baralhados de novo quando resta um quarto.</li><li>A banca pede até 17 e fica com qualquer 17, incluindo com ás.</li><li>Blackjack paga 3 para 2; as outras vitórias pagam 1 para 1; empate devolve a aposta. Não há seguro.</li></ul>" +
+      "<h4>Regras da mesa</h4><ul><li>Seis baralhos, baralhados de novo quando resta um quarto.</li><li>A banca pede até 17 e fica com qualquer 17, incluindo com ás.</li><li>Blackjack paga 3 para 2, arredondado para cima à ficha; as outras vitórias pagam 1 para 1; empate devolve a aposta. Não há seguro.</li></ul>" +
       "<h4>Banca e ranking</h4><ul><li>O Blackjack e a Roleta usam a mesma banca, que começa com 1000 fichas virtuais, sem valor real e sem compras.</li>" +
       "<li>Se ficares abaixo de 10 fichas, a banca fecha e começas outra. Também a podes fechar quando quiseres.</li>" +
       "<li>Cada banca fechada entra no ranking do casino com o maior saldo que atingiu.</li></ul>" + C.helpNote;
