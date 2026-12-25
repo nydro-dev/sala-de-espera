@@ -97,6 +97,17 @@ test("ranking: só amigos", async () => {
   assert.equal((await a.ve()).amigos[0].hoje.palavras.ganhou, true);
 });
 
+test("época: a tabela do mês, com os duelos, só entre amigos", async () => {
+  const a = await conta("Ana E"), b = await conta("Bento E"), z = await conta("Zé E"), ep = (x, m = "") => pede("GET", "epoca" + m, null, x?.sessao);
+  assert.equal((await ep()).s, 401); for (const m of ["2026-11", "2026-13", "x", "2099-01"]) assert.equal((await ep(a, "?mes=" + m)).s, 400, m);
+  const so = await ep(a); assert.equal(so.s, 200, JSON.stringify(so.d)); assert.deepEqual(so.d.gente.map(x => [x.alcunha, x.eu, x.pontos]), [["Ana E", true, 0]]);
+  const [idb] = await junta(a, b), id = (await a.du({ acao: "criar", para: [idb], jogo: "sudoku", modo: "easy", tab: "0001", res: res(400, 90) })).criados[0];
+  assert.deepEqual((await ep(a)).d.gente.map(x => x.pontos), [0, 0], "um duelo por acabar ainda não vale");
+  await b.du({ acao: "jogar", id, res: res(500, 80) });
+  const va = (await ep(a)).d, vb = (await ep(b)).d; assert.equal(va.fechada, false); assert.deepEqual(va.gente.map(x => [x.pos, x.alcunha, x.eu, x.pontos, x.duelos]), [[1, "Bento E", false, 6, [6, 1, 1]], [2, "Ana E", true, 2, [2, 0, 1]]]);
+  assert.deepEqual(vb.gente.map(x => x.pontos), [6, 2], "os pontos são os mesmos nas duas tabelas"); assert.equal((await ep(z)).d.gente.length, 1);
+});
+
 test("fantasmas: só o recebe quem falta jogar, e desaparecem com o duelo", async () => {
   const a = await conta("Ana F"), b = await conta("Bento F"), c = await conta("Carla F"), [idb, ida] = await junta(a, b), f = "1:3.a;5.1k;", vem = (x, id) => pede("POST", "duelos", { acao: "fantasma", id }, x.sessao);
   const base = { acao: "criar", para: [idb], jogo: "sudoku", modo: "easy", tab: "0001" }, cria = async o => (await a.du({ ...base, ...o })).criados[0], doBento = async id => (await b.ve()).duelos.find(d => d.id === id).f;
