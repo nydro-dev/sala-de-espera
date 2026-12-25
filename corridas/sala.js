@@ -4,7 +4,7 @@
    de corrida de cada um, não por qual das notícias chegou antes. As mensagens de texto são JSON com t a dizer o que são; as de bytes estão em js/logic/rede.js. */
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
-import "../js/data/circuito-planalto.js";
+import "../js/data/circuito-tropico.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import "../js/logic/rede.js";

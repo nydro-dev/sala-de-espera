@@ -80,10 +80,10 @@ export function terreno(P, V) {
     const ax = pos[f * 3] - pos[t * 3], ay = pos[f * 3 + 1] - pos[t * 3 + 1], az = pos[f * 3 + 2] - pos[t * 3 + 2], bx = pos[r * 3] - pos[e * 3], by = pos[r * 3 + 1] - pos[e * 3 + 1], bz = pos[r * 3 + 2] - pos[e * 3 + 2];
     let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, g = ny < 0 ? -127 : 127; nor[q * 4] = nx / l * g; nor[q * 4 + 1] = ny / l * g; nor[q * 4 + 2] = nz / l * g;
   }
-  const TROCO = 58, relva = [96, 116, 46, 255];
+  const TROCO = 58, relva = [96, 116, 46];
   for (let a0 = 0; a0 < m - 1; a0 += TROCO) {
     const a1 = Math.min(m - 1, a0 + TROCO), nv = (a1 - a0 + 1) * NV, idx = new Uint16Array((a1 - a0) * (NV - 1) * 6), g = new T.BufferGeometry(), c = new Uint8Array(nv * 4); let k = 0;
-    for (let q = 0; q < nv; q++) c.set(relva, q * 4);
+    for (let q = 0; q < nv; q++) { c.set(relva, q * 4); c[q * 4 + 3] = 255; }
     for (let a = 0; a < a1 - a0; a++) for (let v = 0; v < NV - 1; v++) { const p = a * NV + v, r = p + 1, f = p + NV, d = f + 1; idx[k++] = p; idx[k++] = r; idx[k++] = d; idx[k++] = p; idx[k++] = d; idx[k++] = f; }
     atr(g, "position", pos.slice(a0 * NV * 3, (a1 + 1) * NV * 3), 3); atr(g, "normal", nor.slice(a0 * NV * 4, (a1 + 1) * NV * 4), 4, true); atr(g, "aPista", est.slice(a0 * NV * 4, (a1 + 1) * NV * 4), 4); atr(g, "aMais", ext.slice(a0 * NV * 2, (a1 + 1) * NV * 2), 2); atr(g, "aCor", c, 4, true);
     g.setIndex(new T.BufferAttribute(idx, 1)); const o = new T.Mesh(g, mat); o.renderOrder = 1; grupo.add(o);

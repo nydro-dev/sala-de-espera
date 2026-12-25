@@ -72,7 +72,7 @@
   /* ---------- Menu ----------
      Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
      para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
-  const ORDEM = ["bolide", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const ORDEM = ["bolide", "rali", "fuga", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
   const TEMPOS = [1, 5, 15];
   let tempo = 0;
   const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);
@@ -154,7 +154,8 @@
     const imp = location.hash.match(/^#\/importar\/(.+)$/);
     if (imp && Sala.backup) {
       history.replaceState(null, "", location.pathname + location.search);
-      Sala.backup.showImport(decodeURIComponent(imp[1]), "Trouxeste o progresso do endereço antigo da Sala de Espera. Confirma e importa.");
+      let cod = imp[1]; try { cod = decodeURIComponent(cod); } catch (e) {} /* link cortado: a janela diz que o código não serve */
+      Sala.backup.showImport(cod, "Trouxeste o progresso do endereço antigo da Sala de Espera. Confirma e importa.");
       $("v-game").hidden = true; $("v-menu").hidden = false; drawMenu(); return;
     }
     /* Duelo: #/d/<código curto> (Fase 6.1) ou #/duelo/<jogo>/<código> (links da Fase 6) */

@@ -1,7 +1,7 @@
-/* Sala de Espera — Circuito do Planalto, o que está à volta da pista (só para o desenho). O que quer dizer cada campo está em
+/* Sala de Espera — Circuito do Trópico, o que está à volta da pista (só para o desenho). O que quer dizer cada campo está em
    circuito-barlavento-mapa.js. A mais: arvores, uma a uma (x, z e altura em metros, em diferenças as duas primeiras), até à
    distância da pista que está em perto; casas: x, z, comprimento, largura e ângulo; cidade: as outras casas, mais ao longe, a seis
-   bytes cada uma (como se leem está em js/bolide/cenario-planalto.js); torres: x, z, comprimento, largura, ângulo e altura.
+   bytes cada uma (como se leem está em js/bolide/cenario-tropico.js); torres: x, z, comprimento, largura, ângulo e altura.
    Verde: © ESA WorldCover project 2021, contém dados Copernicus Sentinel modificados (2021), CC BY 4.0.
    Árvores: Meta e World Resources Institute (WRI), High Resolution Canopy Height Maps (CHM), CC BY 4.0; imagens de origem © Maxar.
    Muros, bermas e traçado: derivados do OpenStreetMap, © colaboradores do OpenStreetMap, sob a Open Database License 1.0

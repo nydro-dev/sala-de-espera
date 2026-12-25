@@ -13,8 +13,10 @@ import "../../js/logic/palavras.js";
 import "../../js/logic/concelho.js";
 import "../../js/data/circuito-barlavento.js";
 import "../../js/data/circuito-linha.js";
-import "../../js/data/circuito-planalto.js";
+import "../../js/data/circuito-tropico.js";
 import "../../js/logic/bolide.js";
+import "../../js/data/rali.js";
+import "../../js/logic/rali.js";
 import "../../js/data/validas.js";
 import "../../js/data/solucoes.js";
 import "../../js/data/validas-4.js";
@@ -38,11 +40,16 @@ export const JOGOS = {
   dobra: ["s3", "s4", "s5"],
   palavras: ["dia"],
   concelho: ["dia"],
-  bolide: ["barlavento", "linha", "planalto"]
+  bolide: ["barlavento", "linha", "tropico"],
+  rali: ["xisto", "lua", "planalto"]
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */
-JOGOS.bolide.forEach(L.bolide.usa); /* as contas dos circuitos ficam feitas quando o servidor arranca, fora dos pedidos */
+/* No Rali é igual, com o tempo de uma passagem (js/games/rali.js); o máximo de comandos está em js/logic/rali.js. */
+const RALI_LOTE = 600000;
+JOGOS.bolide.forEach(L.bolide.usa); JOGOS.rali.forEach(t => { L.rali.usa(t); L.rali.troco(); });
+/* As contas dos circuitos e dos troços ficam feitas quando o servidor arranca, fora dos pedidos. No Rali falta de propósito a linha ideal:
+   só serve aos pilotos da casa, repetir uma passagem não a usa, e levava 200 ms a cada arranque. */
 /* Impressão digital de uma volta, para a mesma não contar duas vezes. */
 function marca(txt) { let a = 0x811c9dc5, b = 0x1b873593; for (let i = 0; i < txt.length; i++) { const q = txt.charCodeAt(i); a = Math.imul(a ^ q, 16777619); b = Math.imul(b + q, 0x85ebca6b) ^ (b >>> 13); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 /* Tempos mínimos plausíveis (segundos), à volta dos recordes humanos conhecidos. */
@@ -65,7 +72,7 @@ const erro = e => ({ erro: e });
 export function validar(b, hoje) {
   if (!b || typeof b !== "object") return erro("pedido");
   const { jogo, modo } = b;
-  if (!JOGOS[jogo] || !JOGOS[jogo].includes(modo)) return erro("jogo");
+  if (typeof jogo !== "string" || !Object.hasOwn(JOGOS, jogo) || !JOGOS[jogo].includes(modo)) return erro("jogo");
   const tempo = b.tempo;
   if (!Number.isInteger(tempo) || tempo < 0 || tempo > MAX_T) return erro("tempo");
   const diario = modo === "dia";
@@ -149,6 +156,13 @@ export function validar(b, hoje) {
     if (r.erro) return erro("volta");
     if (r.ms !== b.ms) return erro("versão");
     return Object.assign(out(BOLIDE_LOTE - r.ms, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
+  }
+  if (jogo === "rali") {
+    /* Parte-se sempre parado, no mesmo sítio: bastam os comandos. */
+    L.rali.usa(modo); const r = L.rali.repetir({ log: b.log });
+    if (r.erro) return erro("passagem");
+    if (r.ms !== b.ms) return erro("versão");
+    return Object.assign(out(RALI_LOTE - r.ms, true, modo + ":" + marca(b.log)), { tempo: Math.round(r.ms / 1000) });
   }
   return erro("jogo");
 }

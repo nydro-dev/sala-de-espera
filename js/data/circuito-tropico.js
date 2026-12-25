@@ -1,4 +1,4 @@
-/* Sala de Espera — Circuito do Planalto, uma pista do Bólide (serve ao jogo e ao servidor, que confirma os tempos).
+/* Sala de Espera — Circuito do Trópico, uma pista do Bólide (serve ao jogo e ao servidor, que confirma os tempos).
    A forma e as subidas são as de um circuito a sério do planalto do Brasil; o nome é nosso. O que quer dizer cada campo está em
    circuito-barlavento.js.
    Muros, bermas e traçado: derivados do OpenStreetMap, © colaboradores do OpenStreetMap, sob a Open Database License 1.0
@@ -6,8 +6,8 @@
    Alturas: produzido com Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido
    no âmbito do COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados. As organizações responsáveis pelo
    programa Copernicus não respondem por qualquer uso destes dados. Ver licencas/circuito.txt. */
-(globalThis.SALA_CIRCUITOS = globalThis.SALA_CIRCUITOS || {}).planalto = {
-  nome: "Circuito do Planalto",
+(globalThis.SALA_CIRCUITOS = globalThis.SALA_CIRCUITOS || {}).tropico = {
+  nome: "Circuito do Trópico",
   v: 1,
   comp: 4309.0,
   meia: [75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,74,74,72,71,71,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,69,69,68,66,66,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,64,64,63,61,61,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,61,61,63,64,64,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,64,64,63,61,61,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,61,61,63,64,64,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,64,64,63,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,62,61,61,61,60,60,60,60,60,60,60,61,62,63,64,65,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,67,69,70,72,74,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,74,74,72,71,71,70,70,70,70,70,70,70,70,70,70,70,71,71,72,74,74,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75],

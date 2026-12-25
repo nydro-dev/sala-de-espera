@@ -1,7 +1,7 @@
 /* Bólide — as salas de corridas com amigos, vistas de fora: abrir uma, entrar com um convite (por link ou código) e guardar o bilhete, que é o que diz ao servidor quem se é.
    Não precisa do 3D nem do jogo aberto: o menu também usa isto, para mostrar um convite (js/app.js e js/amigos.js, através de Sala.corridas). */
 const { el, esc, store, settings, setSetting, toast, modal, copyText, sound } = Sala, OL = Sala.online, SALA = "bolide:sala", VALE = 12 * 36e5; /* uma sala nunca dura mais do que isto */
-const ONDE = { barlavento: "no Barlavento", linha: "na Linha", planalto: "no Planalto" }, rol = l => l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0] || "";
+const ONDE = { barlavento: "no Barlavento", linha: "na Linha", tropico: "no Trópico" }, rol = l => l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0] || "";
 const pede = (corpo, visita) => OL.api("POST", "corrida", corpo, visita ? "" : OL.sessao()), alcunha = () => OL.ligado() ? (store.get("online", null) || {}).alcunha || "" : "";
 
 /* ---------- O bilhete ----------

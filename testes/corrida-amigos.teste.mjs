@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
-import "../js/data/circuito-planalto.js";
+import "../js/data/circuito-tropico.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import "../js/logic/rede.js";
@@ -44,7 +44,7 @@ after(() => { for (const w of abertas) w.close(); });
 test("para abrir uma sala é preciso conta; para entrar basta o código e um nome que se possa usar", async () => {
   await cria(undefined, {}, 401); const dono = await conta("Dona Sala"), s = await cria(dono.sessao, { pista: "linha", voltas: 5, carros: 4, nivel: "xpto", outra: 1 }); assert.match(s.codigo, /^[0-9A-HJKMNP-TV-Z]{7}$/);
   for (const c of ["", "abc", "ZZZZZZZ", "<script>", "a".repeat(400)]) { assert.equal((await resumo(encodeURIComponent(c))).s, 404); await entra(c, "Ana", 404); }
-  for (const n of ["", "A", "x".repeat(17), "<b>Ana</b>", "m3rda", "Moderador", "Sala de Espera", null, 7, {}]) assert.match((await entra(s.codigo, n, 400)).erro, /nome|letras/i, String(n));
+  for (const n of ["", "A", "x".repeat(17), "<b>Ana</b>", "m3rda", "Moderador", "Sala de Espera", "\u0410na", "\u3164\u3164", "..", null, 7, {}]) assert.match((await entra(s.codigo, n, 400)).erro, /nome|letras/i, String(n));
   assert.equal((await pede("POST", "corrida", { acao: "outra" })).s, 400); assert.equal((await fetch(SITE + "/api/corrida", { method: "POST", body: "[" })).status, 400); assert.equal((await fetch(SITE + "/api/corrida", { method: "DELETE" })).status, 405);
   const a = await entra(" bólide-" + s.codigo.toLowerCase().replace(/^(...)/, "$1 "), "Ana"), b = await entra(s.codigo, "ana"); assert.deepEqual((await resumo(s.codigo)).d, { de: "Dona Sala", nomes: [], cheia: false, aCorrer: false, pista: "linha", voltas: 5 });
   const l = [await naSala(s.codigo, s), await naSala(s.codigo, a), await naSala(s.codigo, b)]; await l[0].ate(m => m.t === "sala" && m.gente.length === 3); assert.deepEqual(l[0].sala.gente.map(g => [g.n, g.c]), [["Dona Sala", "casa"], ["Ana", "maximo"], ["ana 2", "luis"]]); assert.equal(l[0].sala.opc.nivel, "medio", "o que não existe não muda nada");

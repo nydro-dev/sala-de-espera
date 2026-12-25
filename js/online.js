@@ -17,9 +17,10 @@
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"],
     concelho: ["dia"],
-    bolide: ["barlavento", "linha", "planalto"]
+    bolide: ["barlavento", "linha", "tropico"],
+    rali: ["xisto", "lua", "planalto"]
   };
-  /* No Bólide os pontos são o tempo da volta: o jogo diz como se escrevem (g.pts). */
+  /* No Bólide e no Rali os pontos são um tempo: o jogo diz como se escrevem (g.pts). */
   const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };
   const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;
@@ -63,19 +64,21 @@
     const modo = o.daily ? "dia" : o.diff;
     if (!MODOS[o.game].includes(modo)) return;
     const item = Object.assign({ jogo: o.game, modo, tempo: Math.max(0, Math.round(o.time || 0)) }, o.daily ? { dia: o.daily } : {}, o.online, { em: Date.now() });
-    /* so: só interessa o último (no Bólide só se envia a volta que bate a anterior, e cada uma ocupa uns 10 KB). */
+    /* so: só interessa o último (no Bólide e no Rali só se envia a volta que bate a anterior, e cada uma ocupa 10 a 20 KB). */
     const f = o.so ? fila().filter(x => x.jogo !== item.jogo || x.modo !== item.modo) : fila();
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);
     if (ligado()) flush(true);
     else toast("Resultado guardado para o ranking online: entra na conta nas Definições para o enviar.", 4500);
   }
+  /* Tira da fila só este resultado: enquanto ele ia a caminho, pode ter entrado outro. */
+  const mesmo = x => y => y.em === x.em && y.jogo === x.jogo && y.modo === x.modo, saiDaFila = x => store.set("online:fila", fila().filter(y => !mesmo(x)(y)));
   let busy = false;
   async function flush(show) {
     if (busy || !ligado()) return;
     busy = true;
     try {
-      let f = fila();
+      let f = fila(); store.set("online:fila", f);
       while (f.length) {
         const item = f[0], { em, ...body } = item;
         const r = await api("POST", "resultado", body, sessao());
@@ -84,7 +87,7 @@
           break; /* tenta mais tarde */
         }
         if (r.status === 401) { sessaoTerminou(); break; } /* a fila fica para quando voltar a entrar */
-        f.shift(); store.set("online:fila", f);
+        saiDaFila(item); f = fila();
         if (r.ok) {
           store.del("online:erro");
           if (show && !f.length) toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500);
@@ -94,8 +97,8 @@
           store.set("online:erro", { msg, t: Date.now(), jogo: body.jogo });
           if (show) toast("Ranking online: " + msg, 6000);
         }
+        if (f.some(mesmo(item))) break; /* o aparelho não deixa escrever: não se envia o mesmo sem parar */
       }
-      store.set("online:fila", f);
     } finally { busy = false; }
   }
   addEventListener("online", () => flush(false));

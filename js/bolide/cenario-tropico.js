@@ -1,7 +1,7 @@
-/* Bólide — o Circuito do Planalto: o que lá há e onde (as bancadas da reta, as boxes, a bancada em arco da primeira curva, os degraus da subida,
+/* Bólide — o Circuito do Trópico: o que lá há e onde (as bancadas da reta, as boxes, a bancada em arco da primeira curva, os degraus da subida,
    os depósitos da água, os lagos e a cidade a toda a volta). Corre-se ao contrário dos ponteiros do relógio: as boxes ficam à esquerda.
    Os números são metros a contar da meta; o lado é 0 à esquerda e 1 à direita. */
-import mapa from "../data/circuito-planalto-mapa.js";
+import mapa from "../data/circuito-tropico-mapa.js";
 import { solta, bytes } from "./terreno.js";
 import { Obra, onde, COR, LISO, CHAPA, VIDRO, CADEIRAS, MURO, BOXES, DEGRAU, CASA, TALUDE, tampa, trelica } from "./mundo.js";
 
@@ -14,8 +14,8 @@ export default {
   tons: [[136, 128, 118, 1], [40, 66, 28], [62, 86, 38], [84, 106, 48]], urbano: 640, /* a partir de quantos metros do meio do circuito a cidade é só pintada no chão */
   serra: h => h > 850 ? [54, 78, 40] : h > 800 ? [92, 100, 66, .5] : [136, 126, 114, 1],
   copas: [1, 1, 3, 1, 3], /* árvores redondas; pinheiros, só um ou outro na mata ao longe */
-  redes: [1], semEntrada: [3, 7, 9, 13, 14, 15], drs: [[4150, 4309 + 225], [850, 1310]], /* a reta da meta e a reta de trás */
-  letras: [["CIRCUITO DO PLANALTO", "#0E6B3F", "#F7D038", 1], ["PLANALTO", "#F7D038", "#0E4F8A", 1]],
+  redes: [1], semEntrada: [3, 7, 9, 13, 14, 15], drs: [[4150, 4309 + 300], [850, 1400]], /* a reta da meta e a reta de trás */
+  letras: [["CIRCUITO DO TRÓPICO", "#0E6B3F", "#F7D038", 1], ["TRÓPICO", "#F7D038", "#0E4F8A", 1]],
   reclames: [[-430, 262, 1], [860, 1350, 1], [1760, 1985, 0], [3480, 3860, 1]],
   travagens: [[278, 1], [1389, 1], [2011, 0], [2304, 0], [2741, 0], [3255, 1]],
   postos: [[268, 1], [419, 1], [825, 1], [962, 0], [1292, 1], [1410, 0], [1584, 0], [1640, 1], [2035, 0], [2202, 0], [2374, 0], [2520, 1], [2805, 0], [2996, 1], [3296, 1], [3733, 1], [3861, 0], [4065, 1]], /* os verdadeiros, um a um */
@@ -64,7 +64,7 @@ function obras({ P, W, alt, S, rnd, ponto, limite, poe, bancos, senta, somb, por
     const [cx, cz, L, B, ang] = mapa.predios[4], f = onde(cx, cz, (ang + 180) * G), o = new Obra(), h = L / 2, w = B / 2, q = f(0, w), y = alt(q[0], q[2]) - .4;
     o.caixa(f, -h, h, -w, w, y - 2, y + 10.4, BRANCO, VIDRO, { topo: null, lados: LISO }).caixa(f, -h - .5, h + .5, -w - .5, w + .5, y + 10.4, y + 11, BRANCO, LISO, { topo: BETAO, baixo: COR.cinza });
     for (const [a, b] of [[-h - .04, -h + 4], [h - 4, h + .04]]) o.caixa(f, a, b, w - .5, w + .5, y - 2, y + 11.4, BETAO); o.caixa(f, -8, 8, w - 13, w - 1, y + 11, y + 14.4, BETAO, LISO, { topo: null }); o.caixa(f, -10.5, 10.5, w - 15, w + 2.4, y + 14.4, y + 18, BRANCO, VIDRO, { topo: null, baixo: COR.cinza }); o.caixa(f, -11.3, 11.3, w - 15.8, w + 3.2, y + 18, y + 18.7, VERDE, LISO, { topo: BETAO, baixo: COR.cinza });
-    const t = f(6, w - 8); o.coluna(t[0], y + 18.7, y + 29, t[2], .16, BRANCO, 5, LISO, .05); o.placa(f(-7.4, w + .05, y + 7.4), f(7.4, w + .05, y + 7.4), 2.1, 12); poe(o); somb.push([[f(-h, -w), f(h, -w), f(h, w), f(-h, w)], 10.5, true], [[f(-10, w - 15), f(10, w - 15), f(10, w + 2), f(-10, w + 2)], 18, true]);
+    const t = f(6, w - 8); o.coluna(t[0], y + 18.7, y + 29, t[2], .16, BRANCO, 5, LISO, .05); o.placa(f(-7.4, w + .05, y + 7.4), f(7.4, w + .05, y + 7.4), 2.1, 12); for (const e of [-1, 1]) o.placa(f(e * (h + .06), e * 10, y + 4.6), f(e * (h + .06), -e * 10, y + 4.6), 3.4, 12); poe(o); somb.push([[f(-h, -w), f(h, -w), f(h, w), f(-h, w)], 10.5, true], [[f(-10, w - 15), f(10, w - 15), f(10, w + 2), f(-10, w + 2)], 18, true]);
   }
   /* Um lanço de bancada de um ponto ao outro da frente, com o fundo para a direita: as cadeiras, a frente, as costas, os lados e o talude em que assenta */
   function lanco(o, g, a, b, fundo, sobe, filas, cor, semente, talude) {

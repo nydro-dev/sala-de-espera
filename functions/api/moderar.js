@@ -5,18 +5,20 @@
      remover  - apaga a conta e os resultados, para sempre, e bloqueia a alcunha
      ignorar  - a alcunha está bem: apaga as denúncias
      repor    - volta a mostrar uma alcunha oculta, ou deixa usar outra vez uma bloqueada */
-import { json, falha, agora, corpo, chaveNome, resumo, apagarContaSQL, tabelasAmigos } from "../../server/lib/comum.js";
+import { json, falha, agora, corpo, chaveNome, resumo, tentativa, acertou, apagarContaSQL, tabelasAmigos } from "../../server/lib/comum.js";
 
 const CHAVE_MIN = 24;
 
-/* Devolve null se a chave está certa, ou a resposta de erro. Compara resumos, em tempo constante. */
+/* Devolve null se a chave está certa, ou a resposta de erro. Compara resumos, em tempo constante. Dez chaves erradas por hora de cada origem. */
 async function recusa(request, env) {
   const certa = String(env.MODERACAO_CHAVE || "");
   if (certa.length < CHAVE_MIN) return falha(503, "A moderação não está ligada: falta o segredo MODERACAO_CHAVE (pelo menos " + CHAVE_MIN + " caracteres).");
+  const n = await tentativa(request, env, "#moderar", 10, 1e9); if (n == null) return falha(429, "Demasiadas chaves erradas. Espera uma hora e tenta outra vez.");
   const m = /^Bearer\s+(\S+)$/.exec(request.headers.get("Authorization") || "");
   const a = await resumo("moderar", m ? m[1] : ""), b = await resumo("moderar", certa);
   let dif = 0; for (let i = 0; i < b.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return dif ? falha(401, "Chave errada.") : null;
+  if (dif) return falha(401, "Chave errada.");
+  await acertou(env, n); return null;
 }
 
 export async function onRequestGet({ request, env }) {

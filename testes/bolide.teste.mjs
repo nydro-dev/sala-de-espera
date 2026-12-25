@@ -6,14 +6,14 @@ import fs from "node:fs";
 import { bancada, guardado, cores, noEcra, TELEMOVEIS, ECRAS } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
-import "../js/data/circuito-planalto.js";
+import "../js/data/circuito-tropico.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
 import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 /* A física corre em todos os circuitos e acaba no primeiro, que é o que os outros testes usam. */
-const emTodos = f => { for (const id of ["linha", "planalto", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
+const emTodos = f => { for (const id of ["linha", "tropico", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
 const { nova, abre } = bancada();
 
 /* Uma volta lançada do piloto automático, gravada como a app a grava. */
@@ -221,7 +221,7 @@ test("as asas abrem sozinhas nas duas zonas de cada circuito, fecham mal se trav
   const { p, erros } = await abre({}), asas = () => p.evaluate(() => {
     const { s, P } = J(), B = SalaLogica.bolide, c = B.lancado(), o = []; s.r.render = () => {}; let antes = false; while (!c.ms) { B.passo(c, B.piloto(c, .93)); s.desenha(c, 1 / 60, null, null, false); if (s.asa !== antes) { antes = s.asa; o.push([antes, Math.round(c.dist + c.voltas * P.L), c.tr > .1]); } } return o; });
   /* à chegada, na reta da meta, até travar para a primeira curva; numa reta de dentro, até à travagem seguinte; e outra vez a chegar à meta */
-  for (const [id, L, ...onde] of [["linha", 4183, 453, 1735, 2057, 3860], ["planalto", 4309, 249, 850, 1335, 4150], ["barlavento", 4646, 590, 1372, 1615, 4584]]) {
+  for (const [id, L, ...onde] of [["linha", 4183, 453, 1735, 2057, 3860], ["tropico", 4309, 249, 850, 1335, 4150], ["barlavento", 4646, 590, 1372, 1615, 4584]]) {
     await escolhe(p, id); const l = await asas(); assert.deepEqual(l.map(x => x[0]), [true, false, true, false, true], id + JSON.stringify(l)); onde.forEach((q, k) => assert.ok(Math.abs(l[k + 1][1] - L - q) < 45, id + ", " + q + ": " + JSON.stringify(l))); assert.ok(l[1][2] && l[3][2], "fecham por se ter travado, " + id);
   }
   await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, .93); await p.locator(".bo.drs").waitFor(); assert.equal(await p.locator(".bo-vel strong").textContent(), "DRS"); assert.ok(await p.evaluate(() => { const r = document.querySelector(".bo-vel strong").getBoundingClientRect(); return r.left > 0 && r.right < innerWidth; }));

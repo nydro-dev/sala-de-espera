@@ -14,7 +14,7 @@ test("cada jogo tem cartaz e o tempo escolhido põe à frente os que cabem", asy
   for (const n of [1, 5, 15]) {
     await p.getByRole("button", { name: n + " min", exact: true }).click();
     const l = await p.evaluate(n => [...document.querySelectorAll(".mn-tile")].map(b => ({ cabe: Sala.cartazes[b.dataset.g].tempo.includes(n), fora: b.classList.contains("fora") })), n);
-    assert.equal(l.length, 14); assert.ok(l.every(x => x.cabe !== x.fora)); assert.ok(l.findIndex(x => x.fora) >= l.filter(x => x.cabe).length, "os que cabem vêm primeiro");
+    assert.equal(l.length, 16); assert.ok(l.every(x => x.cabe !== x.fora)); assert.ok(l.findIndex(x => x.fora) >= l.filter(x => x.cabe).length, "os que cabem vêm primeiro");
   }
   await p.getByRole("button", { name: "15 min", exact: true }).click(); assert.equal(await p.locator(".mn-tile.fora").count(), 0);
   assert.deepEqual(erros, []); await c.close();
@@ -69,7 +69,7 @@ test("sair logo de um jogo não deixa nada a correr por trás dele", async () =>
   /* O que cada jogo deixou para o quadro seguinte só corre depois de se sair, como num aparelho lento. */
   await p.evaluate(async () => {
     const muda = h => new Promise(r => { addEventListener("hashchange", () => r(), { once: true }); location.hash = h; }), quadro = window.requestAnimationFrame, tira = window.cancelAnimationFrame;
-    for (const g of Sala.games.filter(g => g.ready && g.id !== "bolide")) for (const r of g.daily ? [g.id, g.id + "/dia"] : [g.id]) {
+    for (const g of Sala.games.filter(g => g.ready && !["bolide", "rali", "fuga"].includes(g.id))) for (const r of g.daily ? [g.id, g.id + "/dia"] : [g.id]) {
       const presos = new Map(); let n = 0; window.requestAnimationFrame = f => { presos.set(++n, f); return n; }; window.cancelAnimationFrame = k => { presos.delete(k); };
       await muda("#/" + r); const jogo = [...presos]; await muda(""); window.requestAnimationFrame = quadro; window.cancelAnimationFrame = tira;
       for (const [k, f] of jogo) if (presos.has(k)) try { f(performance.now()); } catch (e) { console.error(r + ": " + e.message); }

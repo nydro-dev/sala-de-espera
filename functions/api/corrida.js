@@ -3,7 +3,7 @@
    GET ?codigo=, Upgrade - a ligação em direto (WebSocket). O bilhete vai na primeira mensagem, nunca no endereço.
    POST { acao, ... }    - criar { opc, cor } (com conta) | entrar { codigo, nome, cor, bilhete }; respondem { codigo, id, bilhete }
    Para abrir uma sala é preciso conta; para entrar basta o código e um nome. Quem tem conta entra com a alcunha. */
-import { json, falha, corpo, hoje, contaDoPedido, tabelasAmigos, normAlcunha, moderada, PROIBIDA, OCULTA, SEM_SESSAO } from "../../server/lib/comum.js";
+import { json, falha, corpo, hoje, contaDoPedido, tabelasAmigos, alcunhaNova, moderada, PROIBIDA, OCULTA, SEM_SESSAO } from "../../server/lib/comum.js";
 import { novoCodigoMesa } from "../../server/lib/mesas.js";
 
 const SALAS_DIA = 40; /* salas novas por conta e por dia */
@@ -37,7 +37,7 @@ export async function onRequestPost({ request, env }) {
     if (b.acao === "entrar") {
       const codigo = normCorrida(b.codigo); if (!codigo) return falha(404, FECHOU); let nome = alcunha; const bilhete = typeof b.bilhete === "string" ? b.bilhete.slice(0, 64) : "";
       if (!nome) {
-        const a = normAlcunha(b.nome); if (a.erro) return falha(400, a.erro === PROIBIDA ? "Esse nome não pode ser usado. Escolhe outro." : a.erro.replace("A alcunha tem", "O nome tem"));
+        const a = alcunhaNova(b.nome); if (a.erro) return falha(400, a.erro === PROIBIDA ? "Esse nome não pode ser usado. Escolhe outro." : a.erro.replace("A alcunha tem", "O nome tem"));
         if (await moderada(env, a.nome)) return falha(400, "Esse nome não pode ser usado. Escolhe outro."); nome = a.alcunha;
       }
       const r = await pede(codigo, "entrar", { nome, conta: c ? c.id : 0, cor, bilhete }); return traduz(r.status, await r.json(), codigo);

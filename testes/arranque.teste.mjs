@@ -66,3 +66,29 @@ test("cada casa do Sudoku, das Minas e da Dobra diz o que tem", async () => {
   await p.keyboard.press("ArrowUp"); await p.keyboard.press("f"); assert.match(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), /, bandeira$/); await p.keyboard.press("ArrowLeft"); await p.keyboard.press(" "); assert.match(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), /, (aberta|\d minas? à volta)$/);
   await vai(p, "#/dobra"); await p.locator("#t-board").waitFor(); assert.match(await p.locator("#t-board").getAttribute("aria-label"), /^Tabuleiro\. Linha 1: .*2/); assert.deepEqual(erros, []); await c.close();
 });
+
+test("um link cortado não deixa a página em branco", async () => {
+  for (const [h, texto] of [["#/importar/%", "Isto não parece um código de progresso"], ["#/mesa/%", null], ["#/amigo/%", null], ["#/d/%", "Duelo inválido"]]) {
+    const { p, c, erros } = await pagina(A.b, A.url, { caminho: h }); assert.equal(await p.locator("#v-menu").isVisible(), true, h);
+    if (texto) await p.getByText(texto).first().waitFor(); assert.deepEqual(erros, [], h); await c.close();
+  }
+});
+
+test("ranking: um resultado que chega enquanto outro vai a caminho não se perde", async () => {
+  const enviados = []; let solta; const preso = new Promise(r => { solta = r; });
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { online: { alcunha: "Eu", sessao: "x".repeat(43) } }, api: async r => {
+    if (!r.request().url().includes("/resultado")) return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    enviados.push(r.request().postDataJSON().seed); if (enviados.length === 1) await preso;
+    return r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ pontos: 9, ganhou: true, pos: 1, total: 1 }) });
+  } });
+  const joga = s => p.evaluate(s => Sala.online.submit({ game: "sudoku", diff: "easy", time: 90, online: { seed: s } }), s);
+  await joga("aaaa"); while (!enviados.length) await new Promise(r => setTimeout(r, 50)); await p.clock.runFor(1000); await joga("bbbb"); solta();
+  await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:online:fila") || "[]").length); assert.deepEqual(enviados, ["aaaa", "bbbb"]); assert.deepEqual(erros, []); await c.close();
+});
+
+test("o servidor arranca sem fazer a linha ideal do Rali, que só serve aos pilotos da casa", async () => {
+  await import(new URL("../js/logic/base.js", import.meta.url)); const L = globalThis.SalaLogica;
+  await import(new URL("../js/data/rali.js", import.meta.url)); await import(new URL("../js/logic/rali.js", import.meta.url));
+  let n = 0; const ideal = L.rali.ideal; L.rali.ideal = () => { n++; return ideal(); };
+  await import(new URL("../server/lib/validar.js", import.meta.url)); assert.equal(n, 0); L.rali.ideal = ideal;
+});

@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf .publicar && mkdir .publicar
-cp -r index.html privacidade.html moderar.html manifest.webmanifest sw.js css js img fonts licencas _headers 404.html robots.txt cartao.jpg ./*.png .publicar/
+cp -r index.html privacidade.html moderar.html manifest.webmanifest sw.js css js img sons fonts licencas _headers 404.html robots.txt cartao.jpg ./*.png .publicar/
 # O resumo do que se publica entra no sw.js: qualquer alteração dá uma versão nova a quem já tem a app (ver sw.js).
 resumo=$(cd .publicar && find . -type f ! -name sw.js -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-10)
 sed -i "s/CONTEUDO = \"\"/CONTEUDO = \"$resumo\"/" .publicar/sw.js
