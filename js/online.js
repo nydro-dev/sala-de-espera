@@ -17,9 +17,10 @@
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"],
     concelho: ["dia"],
-    bolide: ["barlavento", "linha"]
+    bolide: ["barlavento", "linha"],
+    rali: ["xisto", "lua", "planalto"]
   };
-  /* No Bólide os pontos são o tempo da volta: o jogo diz como se escrevem (g.pts). */
+  /* No Bólide e no Rali os pontos são um tempo: o jogo diz como se escrevem (g.pts). */
   const pts = (id, n) => { const g = Sala.gameById(id); return g && g.pts ? g.pts(n) : fmtNum(n) + " pts"; };
   const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h12l-2.5 4L17 12H5"/></svg>';
   const FILA_MAX = 30, FILA_DIAS = 3, DIAS_ATRAS = 89;
@@ -63,7 +64,7 @@
     const modo = o.daily ? "dia" : o.diff;
     if (!MODOS[o.game].includes(modo)) return;
     const item = Object.assign({ jogo: o.game, modo, tempo: Math.max(0, Math.round(o.time || 0)) }, o.daily ? { dia: o.daily } : {}, o.online, { em: Date.now() });
-    /* so: só interessa o último (no Bólide só se envia a volta que bate a anterior, e cada uma ocupa uns 10 KB). */
+    /* so: só interessa o último (no Bólide e no Rali só se envia a volta que bate a anterior, e cada uma ocupa 10 a 20 KB). */
     const f = o.so ? fila().filter(x => x.jogo !== item.jogo || x.modo !== item.modo) : fila();
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);

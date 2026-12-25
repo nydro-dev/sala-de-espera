@@ -1,0 +1,19 @@
+A voz do navegador (jogo Rali): de onde vem
+===========================================
+
+Ficheiro: sons/rali-navegador.mp3 (o índice está em js/data/rali-voz.js)
+
+É uma voz sintética. Nenhuma pessoa gravou estas frases.
+
+Feita com o Piper, um sintetizador de voz de código aberto (licença MIT):
+https://github.com/rhasspy/piper
+
+Modelo de voz: pt_PT-tugão-medium, do repositório de vozes do Piper:
+https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_PT/tug%C3%A3o/medium
+
+O modelo foi treinado com gravações em domínio público (CC0), partindo de uma voz inglesa do mesmo projeto:
+https://github.com/OHF-Voice/voice-datasets
+
+O que se fez: escolheu-se a leitura mais clara de cada frase e deu-se-lhe o som de um intercomunicador de capacete.
+
+O som do motor, da terra e do público não é gravado: a aplicação calcula-o enquanto se joga.

@@ -9,7 +9,7 @@ const ERROS = {
   semente: "Este jogo é de uma versão antiga da app.", jogo: "Este jogo não tem ranking online.",
   palavra: "Uma das palavras não está na lista do jogo.", tentativas: "As tentativas não batem certo com a palavra do dia.",
   concelhos: "As tentativas não batem certo com o concelho do dia.",
-  volta: "O servidor repetiu a volta e ela não chegou ao fim.", "versão": "O servidor repetiu a volta e deu outro tempo. Atualiza a app e tenta outra vez."
+  passagem: "O servidor repetiu a passagem e ela não chegou à meta.", volta: "O servidor repetiu a volta e ela não chegou ao fim.", "versão": "O servidor repetiu os comandos e deu outro tempo. Atualiza a app e tenta outra vez."
 };
 
 export async function onRequestPost({ request, env, waitUntil }) {
@@ -35,7 +35,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     }
   } else {
     const r = await DB.prepare("INSERT INTO tabuleiros (conta, jogo, tab, quando) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING").bind(c.id, v.jogo, v.tab, t).run();
-    if (!r.meta.changes) return falha(409, v.jogo === "bolide" ? "Esta volta já tinha sido enviada." : "Este tabuleiro já tinha sido enviado.");
+    if (!r.meta.changes) return falha(409, v.jogo === "bolide" ? "Esta volta já tinha sido enviada." : v.jogo === "rali" ? "Esta passagem já tinha sido enviada." : "Este tabuleiro já tinha sido enviado.");
     /* Fica só o melhor de cada conta: mais pontos e, em empate, menos tempo. */
     await DB.prepare("INSERT INTO melhores (conta, jogo, modo, pontos, tempo, quando) VALUES (?1, ?2, ?3, ?4, ?5, ?6) " +
       "ON CONFLICT (conta, jogo, modo) DO UPDATE SET pontos = excluded.pontos, tempo = excluded.tempo, quando = excluded.quando " +
