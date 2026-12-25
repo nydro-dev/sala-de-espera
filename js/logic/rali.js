@@ -170,7 +170,7 @@
   /* ---------- Pilotos da casa: guiam o mesmo carro, cada um com o seu à-vontade (arte) ----------
      TEMPOS traz, por troço e pela mesma ordem, a arte de cada um e o tempo que faz (ms); se a física ou o troço mudarem, testes/rali.teste.mjs avisa. */
   const PILOTOS = [{ id: "pedro", nome: "Pedro Solberga", medalha: "Bronze" }, { id: "tomas", nome: "Tomás Maquineiro", medalha: "Prata" }, { id: "ogiva", nome: "Sebastião Ogiva", medalha: "Ouro" }, { id: "lobo", nome: "Sebastião Lobo", medalha: "Azulejo" }];
-  const TEMPOS = { xisto: [[.7, 158272], [.79, 141051], [.87, 128433], [.94, 119315]], lua: [[.7, 157585], [.79, 140351], [.87, 127729], [.94, 118685]], planalto: [[.7, 171643], [.79, 153007], [.87, 139658], [.94, 130227]] };
+  const TEMPOS = { xisto: [[.7, 158272], [.79, 141051], [.87, 128433], [.94, 119315]], lua: [[.7, 157585], [.79, 140351], [.87, 127729], [.94, 118685]], planalto: [[.7, 171643], [.79, 153007], [.87, 139658], [.94, 130227]], montado: [[.7, 185922], [.79, 165958], [.87, 151500], [.94, 141238]], costa: [[.7, 176849], [.79, 157788], [.87, 143875], [.94, 134040]], vinhas: [[.7, 189814], [.79, 168848], [.87, 153352], [.94, 142294]] };
   const CMD = { vol: 0, ac: 0, tr: 0, tm: 0, repor: false };
   const frente = c => Math.min(troco().n - 1, c.i + Math.round(4.5 + c.v * .32)); /* o ponto da estrada para onde se olha */
   /* Com "lado", em vez da trajetória segue a estrada a essa distância do meio. */

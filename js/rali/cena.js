@@ -46,7 +46,7 @@ export async function cena(tela) {
   }
   function deLonge(e, dt) {
     const alto = larg < alt; segue(e, dt); const D = CAM.D[+alto], A = CAM.A[+alto], a = vis.h + vis.olha * .12, b = vis.h + vis.olha * .30, ci = Math.cos(vis.i), si = Math.sin(vis.i), M = 13;
-    cam.position.set(e.x - Math.cos(a) * D * ci, vis.y + A - D * si, e.z - Math.sin(a) * D * ci); const g = W.chao(e.i > 6 ? e.i - 5 : 0, lim(e.d, -P.esq[e.i], P.dir[e.i])) + .7; if (cam.position.y < g) cam.position.y = g;
+    cam.position.set(e.x - Math.cos(a) * D * ci, vis.y + A - D * si, e.z - Math.sin(a) * D * ci); const g = W.chao(e.i > 6 ? e.i - 5 : 0, lim(e.d, -P.esq[e.i], P.dir[e.i])) + .7; const dg = cam.position.y - g; if (dg < .6) cam.position.y = dg > -.6 ? g + (dg + .6) ** 2 / 2.4 : g; /* nunca enterrada, e sem esquina quando a lomba a empurra */
     alvo.set(e.x + Math.cos(b) * M * ci, vis.y + CAM.O[+alto] + M * si, e.z + Math.sin(b) * M * ci); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(CAM.F[+alto] + 6 * lim((e.v - 12) / 34, 0, 1), dt, 1.5);
   }
   function noCarro(e, dt, q) {
@@ -66,12 +66,20 @@ export async function cena(tela) {
   function caderno(l) { const x = papel.x; x.fillStyle = "#F4EFDF"; x.fillRect(0, 0, 192, 128); x.strokeStyle = "#b9c6dd"; x.lineWidth = 1; for (let j = 1; j < 5; j++) { x.beginPath(); x.moveTo(0, j * 26); x.lineTo(192, j * 26); x.stroke(); } x.fillStyle = "#1c2748"; x.textBaseline = "middle"; x.textAlign = "left"; l.slice(0, 4).forEach((t, j) => { x.font = (j ? "600 " : "800 ") + "23px Jost, sans-serif"; x.globalAlpha = 1 - j * .18; x.fillText(t, 10, 18 + j * 29); }); x.globalAlpha = 1; papel.t.needsUpdate = true; }
 
   const noEcra = p => { alvo.set(p.x, p.y + 1.9, p.z); const l = alvo.distanceTo(cam.position); alvo.project(cam); return alvo.z > 1 || Math.abs(alvo.x) > 1.1 ? null : [(alvo.x * .5 + .5) * larg, (.5 - alvo.y * .5) * alt, l]; };
-  let nev = 0, feixeM = 0;
+  let nev = 0, feixeM = 0, chove = 0, raio = 0, raioT = 4, quieto = false; try { quieto = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  /* quanto se está dentro de uma zona, a entrar e a sair aos poucos */
+  const naZona = (s, nome) => P.zonas.reduce((v, q) => q.q === nome ? Math.max(v, lim((s - q.a + 45) / 60, 0, 1) * lim((q.b + 30 - s) / 60, 0, 1)) : v, 0);
+  /* A chuva cai e a terra vai ficando molhada. Os relâmpagos são ao longe: um clarão manso de cada vez, nunca a piscar, e nenhum para quem pediu menos movimento. */
+  function tempestade(ch, dt) {
+    chove = mist(chove, ch, chega(dt, .9)); U.uMolha.value = mist(U.uMolha.value, ch > .4 ? 1 : 0, chega(dt, .25)); U.uEstrelas.value = AM.estrelas * (1 - .85 * chove); if (!AM.trovoada || quieto) return;
+    raioT -= dt; if (raioT <= 0) { raioT = 7 + Math.random() * 7; raio = 1.1; const a = vis.h + (Math.random() - .5) * 1.5; U.uRelamp.value.set(Math.cos(a) * .97, .24, Math.sin(a) * .97, 0); if (api.trovao) api.trovao(1.2 + Math.random() * 1.6, .4 + .6 * chove); }
+    raio = Math.max(0, raio - dt); const k = raio > .85 ? (1.1 - raio) / .25 : raio / .85; U.uRelamp.value.w = k * k * (3 - 2 * k) * (.55 + .45 * chove); U.uAmb.value.copy(AM.amb).multiplyScalar(1 + U.uRelamp.value.w * .7);
+  }
   const api = {
-    r, cam, CAM, eu, fx, vis, caderno, get W() { return W; }, get P() { return P; }, get modo() { return modo; },
+    r, cam, CAM, eu, fx, vis, caderno, get W() { return W; }, get P() { return P; }, get modo() { return modo; }, get chuva() { return chove; }, get raio() { return U.uRelamp.value.w; }, trovao: null,
     async poe(p, passo) {
       if (W) { c.remove(W.grupo, C); larga(W.grupo); larga(C); U.uLetras.value.dispose(); } P = p; sem = semente; AM = poeAmbiente(p.id); nev = AM.nev[0]; C = ceu(rnd, p.id); W = await serra(P, rnd, passo); c.add(W.grupo, C); for (const g of [W.grupo, C]) g.traverse(q => { q.updateMatrix(); if (q.rotation.order !== "YXZ") q.matrixAutoUpdate = false; });
-      TV = []; for (let i = 40, l = 0; i < P.n - 20; i += 95, l++) { let b = i; for (let j = i; j < Math.min(P.n - 20, i + 60); j += 5) if (Math.abs(P.k[j]) > Math.abs(P.k[b])) b = j; const s = P.k[b] > .004 ? -1 : P.k[b] < -.004 ? 1 : l % 2 ? 1 : -1, d = s * ((s > 0 ? P.dir : P.esq)[b] - .5), h = Math.max(P.y[b], W.chao(b, d)); TV.push({ i: b, x: P.x[b] - P.tz[b] * d, z: P.z[b] + P.tx[b] * d, y: h + 1 + (l % 3) * .7 }); } tvA = -1; vis.ok = false; fx.limpa(); eu.m = undefined;
+      TV = []; for (let i = 40, l = 0; i < P.n - 20; i += 95, l++) { let b = i; for (let j = i; j < Math.min(P.n - 20, i + 60); j += 5) if (Math.abs(P.k[j]) > Math.abs(P.k[b])) b = j; const s = P.k[b] > .004 ? -1 : P.k[b] < -.004 ? 1 : l % 2 ? 1 : -1, d = s * ((s > 0 ? P.dir : P.esq)[b] - .5), h = Math.max(P.y[b], W.chao(b, d)); TV.push({ i: b, x: P.x[b] - P.tz[b] * d, z: P.z[b] + P.tx[b] * d, y: h + 1 + (l % 3) * .7 }); } tvA = -1; vis.ok = false; fx.limpa(); eu.m = undefined; chove = raio = 0; raioT = 4;
       eu.cabina(true); await r.compileAsync(c, cam).catch(() => 0); eu.cabina(modo === "cabina");
     },
     muda(m) { modo = m; vis.ok = false; tvA = -1; const d = m !== "longe"; if (d !== dentro) { dentro = d; (d ? c2 : c).add(eu.g); } eu.cabina(m === "cabina"); },
@@ -81,14 +89,14 @@ export async function cena(tela) {
     fantasma(cor) { if (!cor) { if (fant) fant.g.visible = false; return; } if (!fant) { fant = carro({ fantasma: cor }); c.add(fant.g); } if (corF !== cor) { corF = cor; fant.uni.uCor.value.set(...cor); } fant.g.visible = true; },
     /* e: o carro já interpolado; g: o fantasma { e, forca } ou nada; p: o que mostra a cabina; tv: câmaras de televisão; lama: de 0 a 1 */
     desenha(e, dt, g, p, tv, lama = 0) {
-      tempo += dt; U.uTempo.value = tempo; const ar = assenta(eu, e, dt), hh = e.h + e.beta * .3, z = P.zonas.reduce((v, q) => q.q === "nevoa" ? Math.max(v, lim((e.s - q.a + 45) / 60, 0, 1) * lim((q.b + 30 - e.s) / 60, 0, 1)) : v, 0); nev = mist(nev, mist(AM.nev[0], AM.nev[1], z), chega(dt, 2.2)); U.uNev.value = nev;
+      tempo += dt; U.uTempo.value = tempo; const ar = assenta(eu, e, dt), hh = e.h + e.beta * .3, z = naZona(e.s, "nevoa"), ch = naZona(e.s, "chuva"); tempestade(ch, dt); nev = mist(nev, mist(AM.nev[0], AM.nev[1], Math.max(z, ch)), chega(dt, 2.2)); U.uNev.value = nev;
       if (dentro && !tv) noCarro(e, dt, NELE[modo]);
       /* os faróis apontam para onde o carro aponta, mas não abanam com as molas */
       feixeM = mist(feixeM, eu.m || 0, chega(dt, 7)); const cp = Math.cos(feixeM - .035), sp = Math.sin(feixeM - .035), y = eu.g.position.y; U.uFD.value.set(Math.cos(hh) * cp, sp, Math.sin(hh) * cp); U.uFL.value.set(-Math.sin(hh), 0, Math.cos(hh)); U.uFC.value.set(-Math.cos(hh) * sp, cp, -Math.sin(hh) * sp); U.uFP.value.set(e.x + Math.cos(hh) * 1.7, y + .95, e.z + Math.sin(hh) * 1.7); U.uRP.value.set(e.x - Math.cos(hh) * 2.35, y + .75, e.z - Math.sin(hh) * 2.35); U.uCarro.value.set(e.x, e.z, Math.cos(hh), Math.sin(hh)); U.uCarroY.value = y; U.uLama.value = lama;
       eu.trava = mist(eu.trava || 0, e.tr > .1 || e.tm > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .20 + .72 * eu.trava;
       if (fant) { fant.g.visible = !!g; if (g) { assenta(fant, g.e, dt); fant.uni.uForca.value = g.forca; } }
       if (tv) televisao(e, dt); else if (!dentro) deLonge(e, dt); if (modo === "cabina") { eu.volA = mist(eu.volA || 0, e.vol * 2.1 - e.beta * 2, chega(dt, 16)); eu.vira(eu.volA); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .08; mostrador(p); } }
-      const fr = cam.getWorldDirection(alvo), fx0 = fr.x, fz0 = fr.z, fl = Math.hypot(fx0, fz0) || 1; W.anda(cam.position.x, cam.position.z, fx0 / fl, fz0 / fl, tempo, nev > .012 ? 150 : P.id === "planalto" ? 330 : 215); fx.anda(e, eu, dt, cam, P, nev, ar, dentro && !tv);
+      const fr = cam.getWorldDirection(alvo), fx0 = fr.x, fz0 = fr.z, fl = Math.hypot(fx0, fz0) || 1; W.anda(cam.position.x, cam.position.z, fx0 / fl, fz0 / fl, tempo, nev > .012 ? 150 : AM.longe || 215); fx.anda(e, eu, dt, cam, P, nev, ar, dentro && !tv); fx.chuva(chove, e);
       r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); if (cam.view && cam.view.enabled) cam2.projectionMatrix.copy(cam2.projectionMatrix); r.clearDepth(); r.render(c2, cam2); }
     },
     sitio() { return fant && fant.g.visible ? noEcra(fant.g.position) : null; },
@@ -119,8 +127,16 @@ function efeitos(rnd) {
   const hp = new Float32Array(8 * 12), hq = new Float32Array(8 * 8), hc = new Float32Array(8 * 16), hi = new Uint16Array(8 * 6), hg = new T.BufferGeometry(); for (let i = 0; i < 8; i++) { hi.set([0, 1, 2, 0, 2, 3].map(q => q + i * 4), i * 6); hq.set([-1, -1, 1, -1, 1, 1, -1, 1], i * 8); } const hP = new T.BufferAttribute(hp, 3), hC = new T.BufferAttribute(hc, 4); hg.setAttribute("position", hP); hg.setAttribute("aQ", new T.BufferAttribute(hq, 2)); hg.setAttribute("aK", hC); hg.setIndex(new T.BufferAttribute(hi, 1));
   const hm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: `attribute vec2 aQ; attribute vec4 aK; varying vec2 vQ; varying vec3 vC; void main() { vQ = aQ; vC = aK.rgb; vec4 p = viewMatrix * vec4(position, 1.); p.xy += aQ * aK.a; p.z += .35; gl_Position = projectionMatrix * p; }`, fragmentShader: `varying vec2 vQ; varying vec3 vC; void main() { float r = length(vQ); gl_FragColor = vec4(vC * (pow(max(1. - r, 0.), 3.) * .6 + (1. - smoothstep(0., .12, r)) * .5 + max(0., 1. - abs(vQ.x)) * exp(-abs(vQ.y) * 60.) * .22), 1.); }` }), ho = new T.Mesh(hg, hm); ho.frustumCulled = false; ho.renderOrder = 95; grupo.add(ho); let nh = 0;
   const clarao = (x, y, z, r, a, b, c) => { if (nh >= 8) return; for (let j = 0; j < 4; j++) { hp.set([x, y, z], nh * 12 + j * 3); hc.set([a, b, c, r], nh * 16 + j * 4); } nh++; };
-  const PO = { xisto: [.62, .44, .30], lua: [.5, .55, .62], planalto: [.70, .62, .50] }, AGUA = [.55, .66, .78], FAISCA = [1.6, 1.0, .4]; let conta = 0, molhou = 0;
+  const PO = { xisto: [.62, .44, .30], lua: [.5, .55, .62], planalto: [.70, .62, .50], montado: [.78, .42, .24], costa: [.80, .66, .46], vinhas: [.60, .48, .36] }, AGUA = [.55, .66, .78], FAISCA = [1.6, 1.0, .4]; let conta = 0, molhou = 0;
+  /* a chuva: riscos numa caixa à volta da câmara, que dão a volta à caixa quando saem dela; veem-se onde os faróis lhes batem */
+  const NC = 1500, LADO = 26, cb = new Float32Array(NC * 12), cq = new Float32Array(NC * 8), ci = new Uint16Array(NC * 6), cg = new T.BufferGeometry(); for (let i = 0; i < NC; i++) { const a = [rnd(), rnd(), rnd()]; for (let j = 0; j < 4; j++) cb.set(a, i * 12 + j * 3); cq.set([-1, 0, 1, 0, 1, 1, -1, 1], i * 8); ci.set([0, 1, 2, 0, 2, 3].map(q => q + i * 4), i * 6); } cg.setAttribute("position", new T.BufferAttribute(cb, 3)); cg.setAttribute("aQ", new T.BufferAttribute(cq, 2)); cg.setIndex(new T.BufferAttribute(ci, 1));
+  const cm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: Object.assign({ uCai: { value: 0 }, uVento: { value: new T.Vector3() } }, U),
+    vertexShader: NOITE.replace("uniform sampler2D uRel;", "") + `attribute vec2 aQ; uniform float uCai; uniform vec3 uVento; varying vec3 vC; varying vec2 vQ; void main() { vec3 L = vec3(${LADO}., 13., ${LADO}.), cai = vec3(2.2, -13., 1.1), q = fract(position + cai * uTempo / L - cameraPosition / L) * L - L * .5 + cameraPosition; vec3 risco = normalize(cai - uVento) * .62, v = normalize(q - cameraPosition), l = normalize(cross(risco, v)); float d = distance(q, cameraPosition);
+      vC = (COR_FAROL * min(feixe(q), 2.4) * .62 + uCorLua * .5 + uAmb * 1.1) * smoothstep(1.2, 3.5, d) * (1. - smoothstep(9., 13., d)) * step(position.x * .97 + .01, uCai); for (int i = 0; i < LUZES; i++) { vec3 k = uPL[i].xyz - q; float d2 = dot(k, k), a = max(1. - d2 * uPL[i].w, 0.); vC += uPC[i] * a * a * .16; } vQ = aQ; gl_Position = projectionMatrix * viewMatrix * vec4(q + risco * aQ.y + l * aQ.x * (.0035 + d * .0011), 1.); }`,
+    fragmentShader: `varying vec3 vC; varying vec2 vQ; void main() { gl_FragColor = vec4(vC * (1. - abs(vQ.x)) * sin(vQ.y * 3.14), 1.); }` });
+  const co2 = new T.Mesh(cg, cm); co2.frustumCulled = false; co2.renderOrder = 85; co2.visible = false; grupo.add(co2);
   return {
+    chuva(q, e) { co2.visible = q > .02; cm.uniforms.uCai.value = q; cm.uniforms.uVento.value.set(e.vx * .45, 0, e.vz * .45); },
     grupo, limpa() { for (const q of v) q.t = q.d; ma.fill(0); bA.needsUpdate = true; ult.fill(null); molhou = 0; },
     anda(e, eu, dt, cam, P, nev, ar, dentro) {
       const h = e.h + e.beta * .55, co = Math.cos(h), si = Math.sin(h), y = eu.g.position.y, F = (x, z) => [e.x + co * x - si * z, e.z + si * x + co * z], des = Math.max(0, e.desliza || 0), chao = ar < .07, terra = e.piso !== 1, solo = e.piso < 2; conta += dt;

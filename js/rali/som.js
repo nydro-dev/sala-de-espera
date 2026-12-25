@@ -29,7 +29,7 @@ let banda = null; const frasesDe = ac => banda = banda || fetch("sons/rali-naveg
 
 export function som(ac) {
   const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(), carro = ac.createGain(), radio = ac.createGain(); saida.gain.value = 0; mesa.threshold.value = -10; mesa.knee.value = 9; mesa.ratio.value = 5; mesa.attack.value = .004; mesa.release.value = .2; carro.connect(saida); radio.connect(saida); saida.connect(mesa).connect(ac.destination);
-  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0, frase = null, voz = 1, buf = null, acaba = 0;
+  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0, frase = null, voz = 1, buf = null, acaba = 0, agua = null;
   const pronto = (ac.audioWorklet ? carrega(ac) : Promise.reject()).then(() => { if (fim) return; no = new AudioWorkletNode(ac, "rali-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(carro); }).catch(() => 0);
   const falas = frasesDe(ac).then(b => { buf = b; }).catch(() => 0);
   const liga = on => { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .85 : 0, on ? .1 : .06); if (no) no.port.postMessage(on); if (!on) cala(); };
@@ -56,6 +56,13 @@ export function som(ac) {
       a.type = "bandpass"; a.frequency.value = 950; a.Q.value = .8; s.buffer = b; s.loop = true; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.16 * f, t + .5); g.gain.linearRampToValueAtTime(.0001, t + 2.1); s.connect(a).connect(g).connect(p); s.start(t); s.stop(t + 2.2);
       const h = 380 + Math.random() * 90; for (const [r, q] of [[1, 0], [1.006, 0], [1.26, .02]]) { const o = ac.createOscillator(), v = ac.createGain(), l = ac.createBiquadFilter(); o.type = "sawtooth"; o.frequency.setValueAtTime(h * r * .94, t + .3 + q); o.frequency.linearRampToValueAtTime(h * r, t + .38 + q); l.type = "lowpass"; l.frequency.value = 2400; v.gain.setValueAtTime(.0001, t + .3); v.gain.linearRampToValueAtTime(.05 * f, t + .33); v.gain.setValueAtTime(.05 * f, t + 1); v.gain.linearRampToValueAtTime(.0001, t + 1.1); o.connect(l).connect(v).connect(p); o.start(t + .3); o.stop(t + 1.15); }
     },
+    /* a chuva, de 0 a 1; dentro da cabina ouve-se abafada, a bater no tejadilho */
+    chuva(q, dentro) {
+      if (!agua) { if (q < .02) return; agua = { g: ac.createGain(), a: ac.createBiquadFilter(), l: [] }; agua.g.gain.value = 0; agua.a.type = "bandpass"; agua.a.Q.value = .35; for (const r of [.83, 1.09]) { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = r; s.connect(agua.a); s.start(); agua.l.push(s); } agua.a.connect(agua.g).connect(carro); }
+      vai(agua.g.gain, q * (dentro ? .085 : .06), .2); vai(agua.a.frequency, dentro ? 900 : 3400, .1); if (q < .01 && agua.g.gain.value < .002) { agua.l.forEach(s => s.stop()); agua.g.disconnect(); agua = null; }
+    },
+    /* um trovão ao longe, uns segundos depois do clarão: ronca e vai morrendo */
+    trovao(espera, f) { if (!ligado) return; const t = ac.currentTime + espera, g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(); a.type = "lowpass"; a.frequency.setValueAtTime(210, t); a.frequency.exponentialRampToValueAtTime(70, t + 3.4); s.buffer = b; s.loop = true; s.playbackRate.value = .5; g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.setValueAtTime(.0001, t); for (const [d, v] of [[.25, .8], [.6, .35], [.95, .7], [1.5, .3], [2, .42], [3.6, .001]]) g.gain.linearRampToValueAtTime(v * f, t + d); s.connect(a).connect(g).connect(carro); s.start(t); s.stop(t + 3.7); },
     apito(f, dur = .12, vol = .16) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(mesa); o.start(t); o.stop(t + dur + .02); },
     fecha() { api.volume(false); fim = true; vai(saida.gain, 0, .03); setTimeout(() => { if (no) { no.port.postMessage("fim"); no.disconnect(); } saida.disconnect(); mesa.disconnect(); }, 160); }
   };

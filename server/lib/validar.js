@@ -40,7 +40,7 @@ export const JOGOS = {
   palavras: ["dia"],
   concelho: ["dia"],
   bolide: ["barlavento", "linha"],
-  rali: ["xisto", "lua", "planalto"]
+  rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
 };
 /* No Bólide o ranking conta ao contrário: 600 000 menos os milésimos da volta (o mesmo que js/games/bolide.js). */
 const BOLIDE_LOTE = 600000, BOLIDE_MAX = 28800; /* o máximo são quatro minutos de comandos (60 por segundo, dois caracteres cada) */
