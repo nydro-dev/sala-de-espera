@@ -577,6 +577,8 @@
       const ks = Object.keys(all.mine); if (ks.length > 200) ks.sort((a, b) => all.mine[a].at - all.mine[b].at).slice(0, ks.length - 200).forEach(x => delete all.mine[x]);
       store.set("duelos", all);
     },
+    /* Um resultado por extenso: em pontos ou, nos jogos que têm outra medida (g.pts), nela. */
+    pts(game, s) { const g = gameById(game) || {}; return g.pts ? g.pts(s) : fmtNum(s) + " pts"; },
     label(game, d) { const g = gameById(game) || {}; return g.duelLabel ? g.duelLabel(d) : ((g.diffs || []).find(x => x.id === d) || { label: d }).label; },
     line(game, r) {
       const g = gameById(game) || {};
@@ -584,7 +586,7 @@
       return r.w ? fmtTime(r.t) : (g.dailyLost || "Sem vitória") + (r.t ? " · " + fmtTime(r.t) : "");
     },
     /* Etiqueta mostrada no jogo durante o duelo. */
-    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "<b>Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "</b><span>" + (D.espera ? esc(D.n) + " ainda não jogou" : "Para bater: " + fmtNum(D.s) + " pts") + "</span>"); },
+    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "<b>Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "</b><span>" + (D.espera ? esc(D.n) + " ainda não jogou" : "Para bater: " + duel.pts(D.g, D.s)) + "</span>"); },
     /* Pede o nome (se ainda não houver) e depois partilha o link. */
     withName(then) {
       if (settings.name) return then(settings.name);
@@ -609,7 +611,7 @@
         const bid = duel.boardId(game, x.d, x.b), me = { s: x.s, t: x.t, p: x.p || 0, w: x.w ? 1 : 0 };
         duel.saveMine(bid, me);
         const c = code.encode(game, x, n), link = c ? code.url(c) : duel.url(game, Object.assign({}, x, { n }));
-        const text = "Desafio-te para um duelo de " + g.name + " (" + duel.label(game, x.d) + ") na Sala de Espera. Fiz " + fmtNum(x.s) + " pts (" + duel.line(game, me) + "). Consegues melhor?";
+        const text = "Desafio-te para um duelo de " + g.name + " (" + duel.label(game, x.d) + ") na Sala de Espera. Fiz " + duel.pts(game, x.s) + (duel.line(game, me) ? " (" + duel.line(game, me) + ")" : "") + ". Consegues melhor?";
         sendLink("Desafiar", text, link, c, "Manda isto a quem quiseres desafiar. Quem abrir o link, ou escrever o código na app, joga o mesmo tabuleiro.");
       });
     },
@@ -620,7 +622,7 @@
         const r = duel.cmp(D.g, me, D);
         const x = { d: D.d, b: D.b, s: me.s, t: me.t, p: me.p, w: me.w };
         const c = code.encode(D.g, x, n), link = c ? code.url(c) : duel.url(D.g, Object.assign({ n }, x));
-        const text = "Joguei o teu duelo de " + g.name + " (" + duel.label(D.g, D.d) + "): fiz " + fmtNum(me.s) + " pts e tu " + fmtNum(D.s) + ". " + (r > 0 ? "Ganhei eu." : r < 0 ? "Ganhaste tu." : "Empate.") + " Vê o resultado aqui:";
+        const text = "Joguei o teu duelo de " + g.name + " (" + duel.label(D.g, D.d) + "): fiz " + duel.pts(D.g, me.s) + " e tu " + (g.pts ? g.pts(D.s) : fmtNum(D.s)) + ". " + (r > 0 ? "Ganhei eu." : r < 0 ? "Ganhaste tu." : "Empate.") + " Vê o resultado aqui:";
         sendLink("Devolver desafio", text, link, c, "Quem te desafiou vê a comparação ao abrir o link (ou ao escrever o código na app), sem ter de jogar outra vez.");
       });
     }
@@ -654,7 +656,7 @@
   }
   /* Bloco "Tu vs Nome" */
   function duelVs(D, me, r) {
-    const side = (who, x, cls) => '<div class="dv ' + cls + '"><small>' + esc(who) + '</small><b>' + fmtNum(x.s) + '<i>pts</i></b><span>' + esc(duel.line(D.g, x)) + "</span></div>";
+    const g = gameById(D.g) || {}, side = (who, x, cls) => '<div class="dv ' + cls + '"><small>' + esc(who) + '</small>' + (g.pts ? '<b class="t">' + esc(g.pts(x.s)) : '<b>' + fmtNum(x.s) + '<i>pts</i>') + '</b><span>' + esc(duel.line(D.g, x)) + "</span></div>";
     return '<div class="duel-vs">' + side("Tu", me, "me" + (r > 0 ? " win" : "")) + '<div class="dv-x" aria-hidden="true">vs</div>' + side(D.n, D, "opp" + (r < 0 ? " win" : "")) + "</div>" +
       '<div class="badge' + (r < 0 ? " muted" : "") + '">' + (r > 0 ? "Ganhaste o duelo" : r < 0 ? "Ganhou " + esc(D.n) : "Empate") + "</div>";
   }
@@ -783,6 +785,7 @@
     html += '<div class="breakdown">' + (o.breakdown || []).map(r => '<div><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join("") +
       '<div class="total"><span>Total</span><span>' + fmtNum(o.score) + ' ' + esc(unit) + '</span></div></div>';
     box.innerHTML = html;
+    const vitrina = counts && Sala.trofeus && Sala.trofeus.noFim(); if (vitrina) box.appendChild(vitrina); /* peça nova na vitrina (js/trofeus.js) */
     let nameInput = null;
     if (res.pos && !settings.name) {
       const f = el("div", { class: "field col" }, '<label for="res-name">O teu nome no ranking</label>');
@@ -890,7 +893,7 @@
         list.slice(0, 20).map(x => "<tr><td>" + esc(x.name) + '</td><td class="pts">' + esc(x.w) + '</td><td class="pts">' + esc(x.l) + '</td><td class="pts">' + esc(x.e) + "</td></tr>").join("") + "</tbody></table>" +
         '<h4 class="duel-recent-h">Últimos duelos</h4><ul class="duel-recent">' + all.recent.slice(0, 10).map(x => {
           const gg = gameById(x.g);
-          return "<li><span><b>" + esc(gg ? gg.name : x.g) + "</b> com " + esc(x.n) + "<small>" + fmtNum(x.me) + " vs " + fmtNum(x.opp) + " pts · " + esc(daily.label(ymd(new Date(x.at)))) + "</small></span>" + res(x.r) + "</li>";
+          return "<li><span><b>" + esc(gg ? gg.name : x.g) + "</b> com " + esc(x.n) + "<small>" + (gg && gg.pts ? esc(gg.pts(+x.me || 0) + " vs " + gg.pts(+x.opp || 0)) : fmtNum(x.me) + " vs " + fmtNum(x.opp) + " pts") + " · " + esc(daily.label(ymd(new Date(x.at)))) + "</small></span>" + res(x.r) + "</li>";
         }).join("") + "</ul>" + '<p class="hint st-note">Os duelos por link não contam para o ranking nem para as estatísticas. Os duelos com amigos da app ficam em Amigos, no menu.</p>';
     };
     const drawRank = () => {

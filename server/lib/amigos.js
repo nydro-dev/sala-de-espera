@@ -4,6 +4,8 @@
    amigos que vierem a seguir (Sueca, Bisca) assentam em saoAmigos(). */
 import "../../js/logic/base.js";
 import "../../js/logic/fantasma.js";
+import "../../js/data/rali.js";
+import "../../js/logic/rali.js";
 import { diasAtras, OCULTA } from "./comum.js";
 
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
@@ -19,7 +21,8 @@ export const DUELOS = {
   soli: { modos: ["d3"], tab: SEMENTE, tempo: true },
   dobra: { modos: ["s3", "s4", "s5"], tab: SEMENTE, tempo: false },
   cobra: { modos: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"], tab: SEMENTE, tempo: false },
-  palavras: { modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true }
+  palavras: { modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true },
+  rali: { modos: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], tab: SEMENTE, tempo: false }
 };
 
 /* Resultado de um duelo: { s: pontos, t: segundos, p: progresso, w: ganhou }. É o aparelho que o diz, como nos
@@ -29,6 +32,17 @@ export function lerResultado(r) {
   const n = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
   return n(r.s, 1e7) && n(r.t, 86400) && n(r.p, 1e6) ? { s: r.s, t: r.t, p: r.p, w: r.w ? 1 : 0 } : null;
 }
+
+/* No Rali não se acredita no aparelho: o registo tem os comandos da passagem, e o servidor repete-a. Tem de chegar à meta
+   no tempo que o resultado diz (600 000 menos os milésimos, como no ranking). Nos outros jogos não há o que confirmar. */
+export function confirma(jogo, modo, res, f) {
+  if (jogo !== "rali") return true;
+  if (!lerFantasma(jogo, f)) return false;
+  const R = globalThis.SalaLogica.rali; R.usa(modo); const r = R.repetir({ log: f });
+  if (r.erro || res.s !== 600000 - r.ms) return false;
+  res.t = Math.round(r.ms / 1000); res.p = 0; res.w = 1; return true;
+}
+export const NAO_CONFIRMA = "A passagem não bate certo com o tempo. Atualiza a app e tenta outra vez.";
 
 /* O registo de um jogo (js/logic/fantasma.js), ou null. Um registo que não presta não estraga o resultado: fica de fora. */
 export const lerFantasma = (jogo, f) => globalThis.SalaLogica.fantasma.valido(jogo, f) ? f : null;
@@ -75,12 +89,14 @@ function doMeuLado(r, id) {
 }
 
 /* Guarda o resultado de uma das partes (só o primeiro conta) e, com os dois lados jogados, fecha o duelo e soma-o
-   às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez). */
+   às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez).
+   Devolve true, false (o duelo já não existe) ou uma frase com o que está mal. */
 export async function jogar(env, id, conta, res, f) {
   const DB = env.DB;
-  const d = await DB.prepare("SELECT de, para FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
+  const d = await DB.prepare("SELECT de, para, jogo, modo, de_s, para_s FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
   if (!d) return false;
   const l = d.de === conta ? "de" : "para";
+  if (d[l + "_s"] == null && !confirma(d.jogo, d.modo, res, f)) return NAO_CONFIRMA;
   const u = await DB.prepare("UPDATE duelos SET " + l + "_s = ?1, " + l + "_t = ?2, " + l + "_p = ?3, " + l + "_w = ?4 WHERE id = ?5 AND " + l + "_s IS NULL").bind(res.s, res.t, res.p, res.w, id).run();
   const r = await DB.prepare("SELECT * FROM duelos WHERE id = ?1").bind(id).first();
   if (!r || r.venceu != null) return !!r;

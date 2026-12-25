@@ -103,6 +103,6 @@ export function carro(o = {}) {
   let gira = 0;
   return { g, caixa, rodas, mat, uni, cabina(on) { if (cab) { cab.visible = on; } },
     /* rolar: metros andados; vira: ângulo das rodas; sobe: quanto cada roda se estende; rola e merg: a carroçaria em cima das molas */
-    move(rolar, vira, rola, merg, sobe, afunda) { gira = (gira + rolar / RODA) % 6.2832; rodas.forEach((r, j) => { r.q.rotation.y = j < 2 ? -vira : 0; r.r.rotation.z = -gira; r.q.position.y = RODA - sobe; }); caixa.rotation.set(rola, 0, merg); caixa.position.y = afunda; }, vira(a) { if (vol) vol.v.rotation.x = a; } };
+    move(rolar, vira, rola, merg, frente, tras, afunda) { gira = (gira + rolar / RODA) % 6.2832; rodas.forEach((r, j) => { r.q.rotation.y = j < 2 ? -vira : 0; r.r.rotation.z = -gira; r.q.position.y = RODA - (j < 2 ? frente : tras); }); caixa.rotation.set(rola, 0, merg); caixa.position.y = afunda; }, vira(a) { if (vol) vol.v.rotation.x = a; } };
 }
 export function larga() { if (geos) { for (const k in geos) geos[k].dispose(); geos = null; } }

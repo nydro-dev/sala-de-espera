@@ -2,7 +2,7 @@
    Cada jogo com duelo tem fantasma(), que diz como vai: { o: onde se guarda o registo, b: tabuleiro, t: segundos, v: valor,
    total, un: unidade }. Uma vez por segundo de jogo, o que mudou vai para o registo; no fim segue com o resultado
    (js/amigos.js) e quem jogar depois vê-o numa faixa por baixo do tabuleiro. O Elétrico guarda o caminho e desenha o do outro
-   na cidade (js/games/cobra.js). A forma do registo está em js/logic/fantasma.js. Nos duelos por link não há fantasma: não cabe. */
+   na cidade (js/games/cobra.js), e o Rali guarda os comandos e põe na estrada o carro do outro (js/rali/jogo.js). A forma do registo está em js/logic/fantasma.js. Nos duelos por link não há fantasma: não cabe. */
 (function () {
   "use strict";
   const { el, esc, store, toast, fmtNum, fmtTime, duel, gameById } = Sala, LF = SalaLogica.fantasma;
