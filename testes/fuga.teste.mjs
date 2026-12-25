@@ -4,16 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { arranca, pagina } from "./ajuda.mjs";
 import { semPintar, TELEMOVEIS } from "./ajuda-bolide.mjs";
-import { F, joga } from "./ajuda-fuga.mjs";
+import { F, joga, aDireito, serve, gravaDia } from "./ajuda-fuga.mjs";
 let A; before(async () => { A = await arranca(); }); after(() => A.fim());
 const { NIVEIS } = F, furtivos = NIVEIS.filter(n => !n.foge), guardado = p => p.evaluate(() => JSON.parse(localStorage.getItem("sde:fuga")));
-
-/* Sempre a correr pelo caminho mais curto, sem olhar a nada. */
-function aDireito(N) {
-  const S = F.nova(N), M = S.M, corre = (a, r) => { for (let n = 0; n < 3000 && !S.fim && Math.hypot(S.eu.x - a.x, S.eu.z - a.z) > r; n++) { const c = F.caminho(M, S.eu, a); if (!c) { F.passo(S, { x: 0, z: 0 }); continue; } const p = c[Math.min(c.length - 1, Math.hypot(c[0].x - S.eu.x, c[0].z - S.eu.z) < .3 ? 1 : 0)], d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z) || 1; F.passo(S, { x: (p.x - S.eu.x) / d, z: (p.z - S.eu.z) / d }); } };
-  const sobe = M.elevadores.find(u => F.caminho(M, S.eu, u)); if (sobe) { corre(sobe, .5); F.passo(S, { x: 0, z: 0, acao: true }); for (let k = 0; k < 130 && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); }
-  for (const a of [M.cartao, M.saida].filter(Boolean)) corre(a, .5); for (let k = 0; k < 900 && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); return S;
-}
 
 test("dezoito fugas, com mapas direitos, e o que o menu diz bate certo", () => {
   assert.equal(NIVEIS.length, 18); assert.equal(new Set(NIVEIS.map(n => n.id)).size, 18); assert.match(readFileSync("js/games/fuga.js", "utf8"), /TOTAL = 18;/);
@@ -43,6 +36,32 @@ test("a segunda noite: brinquedos, sestas, elevador e bata fazem o que prometem"
   espera(S, 3, { acao: true }); assert.ok(S.eu.bata); assert.equal(S.vistos, 0, "de bata, não desconfiam"); espera(S, 1, { x: -1 }); assert.ok(S.gente[0].susto > .3 || S.vistos, "a correr, desconfiam");
   S = prova([{ tipo: "medico", rota: "A", olha: 180, muda: { ve: 9 } }], "#@....j...A.#"); S.eu.x = 6.3; espera(S, 3, { acao: true }); assert.ok(S.vistos, "os médicos não se enganam");
   S = prova([], "#u.@......#u#"); S.eu.x = 1.5; S.eu.z = 3.4; ev = espera(S, 2.2, { acao: true }); assert.ok(ev.includes("plim")); assert.ok(Math.abs(S.eu.x - 11.5) < .1 && !S.eu.esc);
+});
+
+/* ---------- A Fuga do dia ---------- */
+const FD = globalThis.SalaLogica.fugaDia, data = n => new Date(Date.UTC(2026, 11, 21) + n * 864e5).toISOString().slice(0, 10);
+
+test("a Fuga do dia: há uma para cada noite, e todas as que se experimentam têm saída e o tempo prometido", () => {
+  assert.equal(globalThis.SALA_FUGA_DIAS.length, FD.CICLO * 3, "correr scripts/fuga-dias.mjs"); for (const l of [FD.PARTIDA, FD.SALAS, FD.SAIDA]) for (const p of l) assert.ok(p.m.every(x => x.length === 15), p.nome);
+  /* hoje, a próxima semana e mais trinta e tal espalhadas pelo ciclo */
+  const hoje = Math.round((Date.now() - Date.UTC(2026, 11, 21)) / 864e5), ns = new Set([...Array(8).keys()].map(k => hoje + k)); for (let n = hoje % 41; n < FD.CICLO; n += 41) ns.add(n);
+  for (const n of ns) { const N = FD.doDia(data(n)), r = serve(N); assert.equal(r.nao, undefined, data(n)); assert.equal(Math.ceil(r.casa / 100) * 100, N.casa, data(n) + ": as regras mudaram; correr scripts/fuga-dias.mjs"); }
+  assert.notDeepEqual(FD.doDia(data(5)).mapa, FD.doDia(data(6)).mapa); assert.deepEqual(FD.doDia(data(5)).mapa, FD.doDia(data(5 + FD.CICLO)).mapa); assert.ok(FD.doDia("2020-02-29").casa > 0);
+});
+
+test("a Fuga do dia repete-se igual a partir dos comandos, e arredondá-los não faz correr quem ia devagar", () => {
+  for (const n of [4, 6, 9]) { const r = gravaDia(data(n)); assert.equal(r.S.fim, "fugiu", data(n)); assert.deepEqual(FD.repetir({ dia: data(n), log: r.log }), { ms: r.ms, e: r.e, total: r.total }); assert.equal(FD.repetir({ dia: data(n), log: r.log.slice(0, -2) }).erro, "por acabar"); }
+  for (let a = 0; a < 360; a += 3) for (const f of [.2, .5, .6, .61]) { const k = FD.comando(FD.escreve({ x: Math.cos(a / 57.3) * f, z: Math.sin(a / 57.3) * f }), 0), d = Math.hypot(k.x, k.z); assert.ok(d <= F.LIMIAR && Math.abs(d - f) < .07, a + " " + f); }
+  for (const c of ["", "0", "__", "a!", null]) assert.ok(FD.repetir({ dia: data(1), log: c }).erro);
+});
+
+test("no ecrã, a Fuga do dia: abre pelo endereço, guarda a melhor e o que se enviou bate certo com as regras", async () => {
+  const { p, c, erros } = await abre({ parado: true, guardado: { online: { alcunha: "Eu", sessao: null }, fuga: { dia: { d: "<b>", total: 5 }, serie: { n: "x" } } } }); assert.equal(await p.locator(".fu-dodia em").textContent(), "Nova");
+  await p.evaluate(() => { location.hash = "#/fuga/dia"; }); await p.getByText("Tempo da casa").waitFor(); await p.getByRole("button", { name: "Fugir", exact: true }).click(); await modo(p, "corre"); assert.equal(await p.locator(".fu-topo b").textContent(), "Fuga do dia");
+  await p.keyboard.down("ArrowLeft"); await p.waitForTimeout(400); await p.keyboard.up("ArrowLeft"); await p.evaluate(() => { const S = J().estado(); S.gente.length = 0; S.camaras.length = 0; S.eu.x = S.M.saida.x; S.eu.z = S.M.saida.z + .5; }); await modo(p, "resultado");
+  const g = await guardado(p), t = await p.evaluate(() => Math.round(J().estado().t * 1000)); assert.deepEqual(g.dia.e, [1, 0, 1]); assert.equal(g.dia.total, t + 15000); assert.equal(g.serie.n, 1); assert.equal(Object.keys(g.n).length, 0, "não conta para as dezoito");
+  const f = await p.evaluate(() => JSON.parse(localStorage.getItem("sde:online:fila"))); assert.deepEqual(f.map(x => [x.jogo, x.modo, x.ms, x.dia === g.dia.d]), [["fuga", "dia", t + 15000, true]]); assert.equal(f[0].log.length, Math.round(t * .06) * 2, "dois caracteres por passo");
+  await p.getByRole("button", { name: "Outra fuga" }).click(); await p.getByText("O teu melhor").waitFor(); await p.getByRole("button", { name: "As dezoito fugas" }).click(); assert.match(await p.locator(".fu-dodia").textContent(), /Hoje: 0:1/); assert.deepEqual(erros, []); await c.close();
 });
 
 test("quem já tinha feito a décima segunda fuga encontra a seguinte aberta", async () => {
@@ -84,6 +103,9 @@ test("um progresso estragado ou inventado não impede o jogo de abrir", async ()
   assert.equal(await p.locator(".fu-niveis button:not(:disabled)").count(), 18); assert.equal(await p.locator(".fu-niveis i.on").count(), 0); assert.equal(await p.locator(".fu img").count(), 0); assert.deepEqual(erros, []); await c.close();
 });
 
+/* Cinco amigos inventados no quadro, um deles de nome comprido. */
+const quadro = p => p.evaluate(() => { const a = document.querySelector(".fu-amigos"), d = a || document.querySelector(".fu-quadro").appendChild(Object.assign(document.createElement("div"), { className: "fu-amigos" })); d.innerHTML = "<ol>" + [1, 2, 3, 4, 12].map(n => "<li><b>" + n + ".º</b><span>" + (n === 3 ? "Alcunha Comprida" : "Rita") + "</span><em>★★★</em><time>0:23,4</time></li>").join("") + "</ol><button class=\"fu-liga\" type=\"button\">Ver toda a gente</button>"; });
+
 test("cabe tudo, com o entalhe e a barra do sistema: menu, jogo, pausa e resultado", async () => {
   const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { aberto: 18, ult: 6, n: { lavandaria: { ms: 61200, e: [1, 1, 0] } } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async fase => { for (const [width, height, top, right, bottom, left] of TELEMOVEIS) {
@@ -100,5 +122,6 @@ test("cabe tudo, com o entalhe e a barra do sistema: menu, jogo, pausa e resulta
   await p.evaluate(() => { const S = J().estado(); S.semCamaras = 14; S.gente.length = 0; const q = S.M.quadros[0], a = SalaLogica.fuga; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { S.eu.x = q.x + x * .9; S.eu.z = q.z + z * .9; if (!S.M.solido[a.casa(S.M, S.eu.x, S.eu.z)] && a.perto(S)) break; } });
   await p.waitForFunction(() => /desligadas/.test(document.querySelector(".fu-cam").textContent)); await percorre("jogo"); await p.keyboard.press("Escape"); await modo(p, "pausa"); await percorre("pausa");
   await p.keyboard.press("Escape"); await modo(p, "corre"); await aPorta(p); await p.keyboard.down("ArrowUp"); await modo(p, "resultado"); await p.keyboard.up("ArrowUp"); await percorre("resultado");
+  await p.getByRole("button", { name: "Outra fuga" }).click(); await p.locator(".fu-dodia").click(); await p.getByText("Tempo da casa").waitFor(); await quadro(p); await percorre("menu do dia"); await p.getByRole("button", { name: "Fugir", exact: true }).click(); await modo(p, "corre"); await p.evaluate(() => { const S = J().estado(); S.gente.length = 0; S.eu.x = S.M.saida.x; S.eu.z = S.M.saida.z + .5; }); await modo(p, "resultado"); await quadro(p); await percorre("resultado do dia");
   assert.deepEqual(faltas, []); assert.deepEqual(erros, []); await c.close();
 });

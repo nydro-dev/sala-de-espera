@@ -78,6 +78,15 @@ test("Rali: o servidor repete a passagem, cada troço tem o seu ranking e a mesm
   assert.deepEqual((await pede("GET", "ranking?jogo=rali&modo=xisto", null, um)).d.lista.map(x => [x.pos, x.alcunha, x.eu]), [[1, "Navegador 2", false], [2, "Navegador Um", true]]);
 });
 
+test("Fuga do dia: o servidor repete a fuga, tenta-se as vezes que se quiser e fica a melhor", async () => {
+  await import(new URL("../server/lib/validar.js", import.meta.url)); const { gravaDia } = await import("./ajuda-fuga.mjs"), dia = HOJE(), conta = async n => (await pede("POST", "conta", { alcunha: n, senha: crypto.randomUUID(), idade: true })).d.sessao, um = await conta("Fugitivo Um"), dois = await conta("Fugitivo Dois");
+  const faz = o => { const r = gravaDia(dia, o); assert.equal(r.S.fim, "fugiu"); return { jogo: "fuga", modo: "dia", dia, tempo: Math.round(r.ms / 1000), ms: r.total, log: r.log }; }, boa = faz(), fraca = faz({ semPastel: true }), manda = (v, s) => pede("POST", "resultado", v, s); assert.ok(fraca.ms > boa.ms, "sem o pastel, mais 15 s");
+  assert.equal((await manda({ ...boa, ms: boa.ms - 2000 }, um)).s, 422); assert.equal((await manda({ ...boa, log: boa.log.slice(0, 200) }, um)).s, 422); assert.equal((await manda({ ...boa, log: "zz" }, um)).s, 422); assert.equal((await manda({ ...boa, dia: "2026-01-01" }, um)).s, 422); assert.equal((await manda({ ...boa, log: boa.log + "WW" }, um)).s, 422);
+  let r = await manda(fraca, um); assert.deepEqual([r.s, r.d.pontos, r.d.pos, r.d.total], [201, 600000 - fraca.ms, 1, 1], JSON.stringify(r.d)); r = await manda(fraca, um); assert.equal(r.s, 409); assert.match(r.d.erro, /Esta fuga/);
+  r = await manda(fraca, dois); assert.equal(r.s, 201, "a mesma fuga, noutra conta, vale"); r = await manda(boa, um); assert.deepEqual([r.s, r.d.pos, r.d.total], [201, 1, 2]);
+  const lista = async q => (await pede("GET", "ranking?jogo=fuga&modo=dia&dia=" + dia + (q || ""), null, um)).d.lista.map(x => [x.pos, x.alcunha, x.pontos]); assert.deepEqual(await lista(), [[1, "Fugitivo Um", 600000 - boa.ms], [2, "Fugitivo Dois", 600000 - fraca.ms]]); assert.deepEqual(await lista("&amigos=1"), [[1, "Fugitivo Um", 600000 - boa.ms]], "só entre amigos");
+});
+
 test("concelho do dia: só aceita tentativas possíveis e calcula os pontos", async () => {
   const L = (await logica()).concelho, dia = HOJE(), certo = L.dailyIndex(dia), maus = [...Array(6)].map((_, k) => (certo + k + 1) % L.N), s = await entra("Teste Mapa"), s2 = await entra("Teste Mapa Dois");
   const b = { jogo: "concelho", modo: "dia", dia, tempo: 40 }, MAL = /não batem certo com o concelho do dia/;
