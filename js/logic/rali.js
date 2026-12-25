@@ -94,11 +94,13 @@
      Dois eixos, como nas contas com que se estudam os carros de rali. As rodas da frente apontam sozinhas para onde o carro vai, e o volante pede-lhes força
      para um dos lados. As de trás só a fazem quando escorregam, e na terra quanto mais escorregam mais cavam: por isso o carro curva atravessado, tanto mais
      quanto mais se vira, sem nunca se soltar de repente.
-     Largar o acelerador ou travar passa o peso para a frente (c.peso, de 0 a 1): a frente morde, a traseira fica leve e foge, e continua solta enquanto se
-     segura a curva (c.solto, de 0 a 1). O acelerador devolve-lhe o peso, e as quatro rodas puxam o carro para onde o nariz aponta.
+     Largar o acelerador ou travar passa o peso para a frente (c.peso, de 0 a 1): a frente morde, a traseira fica leve e foge (c.solto, de 0 a 1).
+     Já atravessado, o carro vai à deriva, como no gelo: as rodas de trás patinam e quase não o endireitam, as da frente continuam a mandar no caminho, e o
+     volante diz também a que ângulo ele se segura. Com o volante ao meio, a deriva acaba devagar; contra ela, acaba depressa.
      Por chão (terra, asfalto, berma, mato, água): aderência de lado, a travar e a puxar (m/s²); quanto a traseira tem de escorregar para agarrar (tangente do
-     ângulo); quanto agarra ela, contra 1 da frente, e quanto perde quando vai solta; e o que o próprio chão trava (fixo e por velocidade). */
-  const LADO = [24, 26.5, 20, 14, 16], TRAVA = [25, 28, 21, 15, 17], PUXA = [18, 21, 14, 9, 10], MOLE = [.45, .28, .5, .5, .45], TRAS = [1.55, 1.55, 1.55, 1.5, 1.6], SOLTA = [.8, .6, .8, .6, .6], CHAO = [[0, 0], [0, 0], [.4, .02], [1.6, .12], [1.5, .22]];
+     ângulo); quanto agarra ela, contra 1 da frente, e quanto perde quando vai solta; a que ângulo vai à deriva com o volante a fundo (tangente); e o que o
+     próprio chão trava (fixo e por velocidade). */
+  const LADO = [24, 26.5, 20, 14, 16], TRAVA = [25, 28, 21, 15, 17], PUXA = [18, 21, 14, 9, 10], MOLE = [.45, .28, .5, .5, .45], TRAS = [1.55, 1.55, 1.55, 1.5, 1.6], SOLTA = [.8, .6, .8, .6, .6], ATRAV = [.84, .64, .84, .84, .7], CHAO = [[0, 0], [0, 0], [.4, .02], [1.6, .12], [1.5, .22]];
   const POT = 640, ARRASTO = .0018, RAIO = 4.6, VOL = 26, VOLV = 90, VMAX = 72, CAIR = 20, EIXO = 1.26, INERCIA = .6, CALMA = 10; /* CAIR: o que puxa o carro para baixo no ar, mais do que a gravidade, para os saltos serem curtos e secos. EIXO: do meio do carro a cada eixo. INERCIA: o que custa rodar o nariz. CALMA: o que segura o balanço da traseira */
   const peso = (lomba, v) => lim(1 + lomba * v * v / G * .5, .6, 1.25); /* nas lombas o carro fica leve, nas covas pesado */
   const puxa = (q, v) => Math.min(PUXA[q], POT / Math.max(v, 5));
@@ -120,17 +122,18 @@
     if (c.ar) { vl -= ARRASTO * vl * vl * DT; r *= 1 - 1.6 * DT; r += (vol * .5 - r) * 1.5 * DT; c.desliza = Math.max(0, c.desliza - 3 * DT); } /* no ar não há travões, e o volante só dá um jeito ao nariz */
     else {
       let g = 1 + P.lomba[i] * v2 / G * .5; g = g < .6 ? .6 : g > 1.25 ? 1.25 : g; const gl = LADO[p] * g / 2, gt = TRAVA[p] * g, vm = vl > 4 ? vl : 4, v1 = Math.sqrt(v2), vd = v1 > 4 ? v1 : 4, pl = v1 > .5 ? vl / v1 : 1, pt = v1 > .5 ? vt / v1 : 0, av = vol < 0 ? -vol : vol, foge = (vol > 0 ? -vt : vt) / vm; /* pl e pt: para onde o carro vai, visto do nariz; foge: quanto o nariz já vai para dentro da curva que se pede */
-      /* O peso vai para a frente num instante; a traseira solta-se com o volante virado, segura-se enquanto se vira, e agarra quando se endireita. */
-      const pe = c.peso + ((tr > .1 ? .75 + .25 * tr : (1 - ac) * .6) - c.peso) * 12 * DT; let so = c.solto; if (av > .25 && vl > 9 && pe > .3) so += 6 * DT; else so -= (av > .25 && foge > -.05 ? .5 : 3) * DT; c.peso = pe; c.solto = so = so > 1 ? 1 : so > 0 ? so : 0;
+      /* O peso vai para a frente num instante, e a traseira solta-se com o volante virado. Já atravessado, agarra devagar, e mais depressa se se virar para o outro lado. */
+      const pe = c.peso + ((tr > .1 ? .75 + .25 * tr : (1 - ac) * .6) - c.peso) * 12 * DT, para = vt > 0 ? -1 : 1, w = vol * para, at = (vt < 0 ? -vt : vt) / vm; let so = c.solto; /* para: o lado para onde o nariz foge; w: o volante, a favor (+) ou contra (-) esse lado; at: o ângulo (tangente) */
+      if (av > .25 && vl > 9 && pe > .3) so += 6 * DT; else so -= (at > .2 && vl > 9 ? w > .25 ? .3 : w > -.2 ? .7 : -.1 - 4 * w : av > .25 && foge > -.05 ? .5 : 3) * DT; c.peso = pe; c.solto = so = so > 1 ? 1 : so > 0 ? so : 0; const deriva = so * (at < .25 ? at * 4 : 1);
       /* Ao comprido: motor, ar, inclinação, motor a travar e chão. O que os pneus gastam a virar falta para acelerar e para travar. */
-      const pega = PUXA[p] * g * Math.sqrt(1 - .35 * vol * vol), pot = POT / vm, motor = tr > .1 ? 0 : ac * (pega < pot ? pega : pot), trava = tr * gt * (1 - .45 * av), a = motor - ARRASTO * vl * vl - G * P.sobe[i] * sentido - (1 - ac) * (2 + .07 * vl) - CHAO[p][0] * (vl > .5 ? 1 : 0) - CHAO[p][1] * vl;
-      /* De lado. A frente: o que o volante pede, até ao que as rodas conseguem virar a baixa velocidade. Atrás: conforme escorrega. Atravessado, o carro cava e curva mais. */
-      const geo = v2 / (2 * RAIO * gl), ff = vol * gl * (1 + .25 * pe) * (geo < 1 ? geo : 1), t = (vt - EIXO * r) / vm, t0 = MOLE[p] * (vl < 30 ? 1 : vl < 67 ? 30 / vl : .45), ft = -gl * (TRAS[p] - SOLTA[p] * so) * (1 - .25 * pe) * t / Math.sqrt(t * t + t0 * t0);
+      const pega = PUXA[p] * g * Math.sqrt(1 - .35 * vol * vol), pot = POT / vm, motor = tr > .1 ? 0 : ac * (pega < pot ? pega : pot) * (1 - .1 * deriva), trava = tr * gt * (1 - .45 * av), a = motor - ARRASTO * vl * vl - G * P.sobe[i] * sentido - (1 - ac) * (2 + .07 * vl) - CHAO[p][0] * (vl > .5 ? 1 : 0) - CHAO[p][1] * vl;
+      /* De lado. A frente: o que o volante pede, até ao que as rodas conseguem virar a baixa velocidade; à deriva, elas já viram um pouco para fora sozinhas. Atrás: conforme escorrega. Atravessado, o carro cava e curva mais. */
+      const geo = v2 / (2 * RAIO * gl), ff = (vol - .2 * para * deriva) * gl * (1 + .25 * pe) * (1 + .7 * deriva) * (geo < 1 ? geo : 1), t = (vt - EIXO * r) / vm, t0 = MOLE[p] * (vl < 30 ? 1 : vl < 67 ? 30 / vl : .45), ft = -gl * (TRAS[p] - SOLTA[p] * so - .6 * deriva) * (1 - .25 * pe) * t / Math.sqrt(t * t + t0 * t0);
       const ab = pt < 0 ? -pt : pt, cava = ab < .45 ? ab / 3 : .15, fp = ff + (ff + ft * pl) * cava, lado = fp + ft * pl - a * pt;
       vl += (a - pt * fp) * DT; vt += (pl * fp + ft) * DT; if (vl < 0) vl = 0; if (trava > 0) { let q = 1 - trava * DT / (v1 > .5 ? v1 : .5); q = q > 0 ? q : 0; vl *= q; vt *= q; }
-      /* O nariz roda com a diferença entre os dois eixos. Muito atravessado, as rodas da frente já viram para fora, como faria quem sabe: nunca faz pião. */
+      /* O nariz roda com a diferença entre os dois eixos. Muito atravessado, as rodas da frente já viram para fora, como faria quem sabe: nunca faz pião. À deriva, vai para o ângulo que o volante pede, um pouco menor com o acelerador a fundo. */
       let segura = 1; if (foge > .3) { const q = (foge - .3) / .9 * (vl < 25 ? 1 : vl < 40 ? vl / 25 : 1.6); segura = q < 1.26 ? 1 - q * q : -.6; }
-      r = (r + DT * ((ff * segura - ft) * EIXO / INERCIA + CALMA * lado / vd)) / (1 + CALMA * DT); r = r > 3.6 ? 3.6 : r < -3.6 ? -3.6 : r; f = lado;
+      r = (r + DT * ((ff * segura - ft) * EIXO / INERCIA * (1 - deriva) + 25 * para * deriva * (ATRAV[p] * (.4 + .6 * w) * (1 - .12 * ac) - at) + CALMA * lado / vd)) / (1 + CALMA * DT); r = r > 3.6 ? 3.6 : r < -3.6 ? -3.6 : r; f = lado;
       const b = t < 0 ? -t : t; let q0 = (b - .07) * 2.2 + so * .15 + (trava > gt * .85 && vl > 7 ? .35 : 0) + (motor > pega * .95 && vl < 14 && ac > .8 ? .4 : 0); if (vl < 2) q0 = 0; if (q0 > 1) q0 = 1; const q1 = c.desliza - 4 * DT; c.desliza = q0 > q1 ? (q0 > 0 ? q0 : 0) : q1 > 0 ? q1 : 0;
     }
     vx = vl * fx - vt * fz; vz = vl * fz + vt * fx; h += r * DT; c.r = r; c.beta = vl > 2 ? vt / vl : 0; let x = c.x + vx * DT, z = c.z + vz * DT;
@@ -182,9 +185,9 @@
   /* ---------- Pilotos da casa: guiam o mesmo carro, cada um com o seu à-vontade (arte) ----------
      TEMPOS traz, por troço e pela mesma ordem, a arte de cada um e o tempo que faz (ms); se a física ou o troço mudarem, testes/rali.teste.mjs avisa. */
   const PILOTOS = [{ id: "pedro", nome: "Pedro Solberga", medalha: "Bronze" }, { id: "tomas", nome: "Tomás Maquineiro", medalha: "Prata" }, { id: "ogiva", nome: "Sebastião Ogiva", medalha: "Ouro" }, { id: "lobo", nome: "Sebastião Lobo", medalha: "Azulejo" }];
-  const TEMPOS = { xisto: [[.7, 117444], [.79, 104763], [.87, 95831], [.94, 89292]], lua: [[.7, 119331], [.79, 106320], [.87, 96911], [.94, 90093]], planalto: [[.7, 126767], [.79, 113027], [.87, 103477], [.94, 96249]], montado: [[.7, 138062], [.79, 123152], [.87, 112696], [.94, 105029]], costa: [[.7, 131360], [.79, 116975], [.87, 106948], [.94, 99729]], vinhas: [[.7, 141120], [.79, 125846], [.87, 114979], [.94, 107096]] };
+  const TEMPOS = { xisto: [[.7, 118802], [.79, 106110], [.87, 96899], [.94, 90223]], lua: [[.7, 120669], [.79, 107652], [.87, 98186], [.94, 91235]], planalto: [[.7, 127909], [.79, 113936], [.87, 104104], [.94, 97108]], montado: [[.7, 139018], [.79, 123889], [.87, 113180], [.94, 105469]], costa: [[.7, 132510], [.79, 117958], [.87, 107748], [.94, 100461]], vinhas: [[.7, 143409], [.79, 128162], [.87, 117000], [.94, 108909]] };
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
-  const frente = c => Math.min(troco().n - 1, c.i + Math.round(5 + c.v * .38)); /* o ponto da estrada para onde se olha */
+  const frente = c => Math.min(troco().n - 1, c.i + Math.round(5 + c.v * .3)); /* o ponto da estrada para onde se olha */
   /* Com "lado", em vez da trajetória segue a estrada a essa distância do meio. */
   function piloto(c, arte, lado) {
     const P = ideal(), a = frente(c), livre = lado === undefined, ax = (livre ? P.lx[a] : P.x[a] - P.tz[a] * lado) - c.x, az = (livre ? P.lz[a] : P.z[a] + P.tx[a] * lado) - c.z, m = Math.max(1, ax * ax + az * az), v = Math.max(4, c.v);
