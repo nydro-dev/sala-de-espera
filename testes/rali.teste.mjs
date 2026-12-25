@@ -65,10 +65,30 @@ const atravessado = c => { const a = c.h - Math.atan2(c.vz, c.vx); return Math.a
 test("a derrapagem começa ao largar ou travar a virar, segura-se com o volante e o acelerador, acaba a direito e nunca é um pião", () => planicie(P => {
   for (const [piso, de] of [[B.TERRA, 30], [B.ASFALTO, 24]]) { P.chao.fill(piso); for (const lado of [-1, 1]) for (const v of [17, 24, 32, 38]) for (const trava of [0, 1]) {
     const c = B.novo(1500, 0, v), l = [], onde = `piso ${piso}, ${v} m/s, ${trava ? "a travar" : "a largar"}, lado ${lado}: `; for (let k = 0; k < 150; k++) { B.passo(c, B.comando(k < 96 ? lado : 0, k < 21 ? 0 : 1, k < 21 ? trava : 0)); l.push(lado * atravessado(c)); }
-    const mais = Math.max(...l), menos = Math.min(...l.slice(33, 96)), fim = Math.max(...l.slice(126).map(Math.abs)); assert.ok(mais > de && mais < 50, onde + "chegou a " + mais); assert.ok(menos > de * .6, onde + "não se segurou, " + menos); assert.ok(fim < 5, onde + "não acabou direita, " + fim); assert.ok(c.v > v * .95, onde + "saiu a " + c.v);
+    const mais = Math.max(...l), menos = Math.min(...l.slice(33, 96)), fim = Math.max(...l.slice(144).map(Math.abs)); assert.ok(mais > de && mais < 50, onde + "chegou a " + mais); assert.ok(menos > de * .85, onde + "não se segurou, " + menos); assert.ok(l[107] > l[95] * .7, onde + `acabou de repente, ${l[95]} e ${l[107]}`); assert.ok(fim < 5 && Math.min(...l) > -3, onde + "não acabou direita, " + fim); assert.ok(c.v > v * .95, onde + "saiu a " + c.v);
   }
   let sem = 7; const rnd = () => (sem = sem * 16807 % 2147483647) / 2147483647; for (const v of [8, 25, 45, 65]) for (let r = 0; r < 60; r++) { const c = B.novo(1500, 0, v); let m = null, falta = 0; for (let k = 0; k < 400; k++) { if (falta-- <= 0) { falta = 6 + rnd() * 50; const q = rnd(); m = [[-1, 1, 0, -.6, .6][Math.floor(rnd() * 5)], q < .5 ? 1 : 0, q > .75 ? 1 : 0]; } B.passo(c, B.comando(...m)); if (c.v > 7) assert.ok(Math.abs(atravessado(c)) < 55, `piso ${piso}, ${v} m/s: ${atravessado(c)}° com ${m}`); } } }
 }));
+
+/* Quem joga não é um piloto: trava e vira às cegas um instante, depois vira para onde a estrada vai, com 0,17 s de atraso, e levanta o pé quando vai depressa demais.
+   Antes, o carro endireitava-se de repente e cada curva saía em três ou quatro derrapagens pequenas. */
+test("uma pessoa com o polegar faz as curvas apertadas numa derrapagem comprida, sem ir ao muro", () => {
+  const lim = (v, a, b) => Math.min(b, Math.max(a, v)), volta = a => Math.atan2(Math.sin(a), Math.cos(a)), dura = []; let curvas = 0, muro = 0, torto = 0;
+  emTodos(P => {
+    const c = B.partida(), ns = P.notas.filter(n => n.tipo === "curva" && n.n <= 4 && n.ang >= 60); let j = 0;
+    for (let q = 0; !c.ms && q < 14000 && j < ns.length; q++) {
+      B.passo(c, B.piloto(c, .86)); const n = ns[j]; if (c.s <= n.s - 2) continue; j++; if (c.ar || c.s > n.s + 6) continue;
+      const g = { ...c }, olha = [], pressa = []; let gas = false, trava = false, desde = -1, bate = 0; curvas++;
+      for (let k = 0; k < 330 && g.s < n.s + n.ang * 1.1 + 25; k++) {
+        const i = Math.min(P.n - 1, g.i + Math.round(6 + g.v * .5)); olha.push(3.2 * volta(Math.atan2(P.z[i] - g.z, P.x[i] - g.x) - Math.atan2(g.vz, g.vx))); pressa.push(P.vi[Math.min(P.n - 1, g.i + Math.round(g.v * .3))] * .86 - g.v);
+        let vol = n.lado * .8, ac = 0, tr = 1; if (k >= 18) { const a = olha[k - 10], s = pressa[k - 13]; if (gas) gas = s >= -1 && Math.abs(a) <= 1.4; else gas = s > 1 && Math.abs(a) < 1.1; trava = trava ? s <= -1.5 : s < -5; vol = lim(a, -1, 1); ac = gas && !trava ? 1 : 0; tr = trava ? 1 : 0; }
+        B.passo(g, B.comando(vol, ac, tr)); const b = Math.abs(atravessado(g)); bate = Math.max(bate, g.bate); if (b > 15) { torto++; if (desde < 0) desde = k; } else if (b < 8 && desde >= 0) { dura.push((k - desde) / 60); desde = -1; }
+      } if (desde >= 0) dura.push(1); if (bate > 6) muro++;
+    }
+  });
+  dura.sort((a, b) => a - b); const r = `${curvas} curvas, ${dura.length} derrapagens de ${dura[dura.length >> 1]} s a meio, ${(torto / 60 / curvas).toFixed(2)} s atravessado por curva, ${muro} no muro`;
+  assert.ok(curvas > 60 && dura.length < curvas * 2 && dura[dura.length >> 1] > 1 && torto / 60 / curvas > 1.6 && muro < curvas * .08, r);
+});
 
 test("pôr o carro na estrada nunca compensa", () => {
   emTodos((P, id) => { const c = B.partida(); let k = 0, ganha = 0; while (!c.ms && k++ < 18000) { const s = c.s; B.passo(c, k % 240 ? B.piloto(c, .8) : B.comando(0, 1, 0, true)); if (k % 240 === 0) ganha = Math.max(ganha, c.s - s); } assert.ok(ganha < 3, `ganhou ${ganha} m, ${id}`); assert.ok(!c.ms || c.ms > P.pilotos[0].ms, id); });
