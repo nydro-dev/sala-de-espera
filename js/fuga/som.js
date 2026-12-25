@@ -7,17 +7,19 @@ const PICADO = [[0, 0, 62, 0, 0, 65, 0, 0, 0, 0, 64, 0, 61, 0, 0, 0], [0, 0, 62,
 const CORRIDA = [[38, 38, 50, 38, 38, 49, 38, 38, 48, 38, 38, 47, 38, 45, 46, 49], [34, 34, 46, 34, 34, 45, 34, 34, 43, 34, 34, 41, 33, 40, 43, 45]];
 
 export function som(a) {
-  const sai = a.createGain(), mus = a.createGain(), sala = a.createDelay(.5), eco = a.createGain(), fil = a.createBiquadFilter(); sai.gain.value = .85; mus.gain.value = 0; sala.delayTime.value = .19; eco.gain.value = .24; fil.type = "lowpass"; fil.frequency.value = 1900; /* um corredor vazio devolve o som */
-  sai.connect(a.destination); mus.connect(sai); sai.connect(fil).connect(sala).connect(eco).connect(a.destination);
+  const sai = a.createGain(), mus = a.createGain(), sala = a.createDelay(.5), eco = a.createGain(), fil = a.createBiquadFilter(); sai.gain.value = 1.9; mus.gain.value = 0; sala.delayTime.value = .19; eco.gain.value = .24; fil.type = "lowpass"; fil.frequency.value = 1900; /* um corredor vazio devolve o som */
+  /* o travão final deixa a música ouvir-se bem num telemóvel sem que os sustos rebentem o som */
+  const trava = a.createDynamicsCompressor(); trava.threshold.value = -12; trava.knee.value = 8; trava.ratio.value = 12; trava.attack.value = .002; trava.release.value = .18; trava.connect(a.destination);
+  sai.connect(trava); mus.connect(sai); sai.connect(fil).connect(sala).connect(eco).connect(trava);
   const nb = a.createBuffer(1, a.sampleRate, a.sampleRate), d = nb.getChannelData(0); let s = 7; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s / 1073741823.5 - 1; }
-  const nota = (f, t, dur, v, tipo = "triangle", para = sai, fim) => { const o = a.createOscillator(), g = a.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (fim) o.frequency.exponentialRampToValueAtTime(fim, t + dur); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(para); o.start(t); o.stop(t + dur + .03); };
-  const sopro = (t, dur, v, f, tipo = "lowpass", para = sai, fim) => { const b = a.createBufferSource(), q = a.createBiquadFilter(), g = a.createGain(); b.buffer = nb; q.type = tipo; q.frequency.setValueAtTime(f, t); if (fim) q.frequency.exponentialRampToValueAtTime(fim, t + dur); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); b.connect(q).connect(g).connect(para); b.start(t, (t * 7.3) % .5, dur + .05); };
+  const nota = (f, t, dur, v, tipo = "triangle", para = sai, fim) => { const o = a.createOscillator(), g = a.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (fim) o.frequency.exponentialRampToValueAtTime(fim, t + dur); g.gain.value = 0; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(para); o.start(t); o.stop(t + dur + .03); };
+  const sopro = (t, dur, v, f, tipo = "lowpass", para = sai, fim) => { const b = a.createBufferSource(), q = a.createBiquadFilter(), g = a.createGain(); b.buffer = nb; q.type = tipo; q.frequency.setValueAtTime(f, t); if (fim) q.frequency.exponentialRampToValueAtTime(fim, t + dur); g.gain.value = 0; g.gain.setValueAtTime(v, t); /* sem o 0, a primeira amostra saía no máximo: um estalo */ g.gain.exponentialRampToValueAtTime(.0001, t + dur); b.connect(q).connect(g).connect(para); b.start(t, (t * 7.3) % .5, dur + .05); };
   let passo = 0, prox = 0, ligada = false, caca = false, lado = 0, coracao = 0;
   /* Um tempo da música. perigo vai de 0 a 1. */
   function toca(t, i, perigo) {
     const c = Math.floor(i / 16), k = i % 16;
     if (caca) { const n = CORRIDA[c % 2][k]; nota(NOTA(n), t, .13, .13, "sawtooth", mus); nota(NOTA(n + 12), t, .09, .045, "square", mus); if (k % 4 === 0) { nota(120, t, .16, .34, "sine", mus, 42); } if (k % 8 === 4) sopro(t, .13, .17, 1800, "highpass", mus); if (k % 2) sopro(t, .035, .07, 6500, "highpass", mus); if (c % 2 && k % 6 === 0) nota(NOTA(74 + (k ? 1 : 0)), t, .2, .035, "sawtooth", mus); return; }
-    const b = BAIXO[c % 4][k], p = PICADO[c % 4][k]; if (b) { nota(NOTA(b), t, .26, .2, "triangle", mus); nota(NOTA(b + 12), t, .1, .04, "sine", mus); } if (p && (c % 8 > 1 || perigo > .3)) nota(NOTA(p), t, .15, .055, "triangle", mus); if (k % 8 === 4) sopro(t, .03, .035, 5200, "highpass", mus);
+    const b = BAIXO[c % 4][k], p = PICADO[c % 4][k]; if (b) { nota(NOTA(b), t, .26, .2, "triangle", mus); nota(NOTA(b + 12), t, .2, .09, "triangle", mus); nota(NOTA(b + 24), t, .07, .035, "triangle", mus); } if (p && (c % 8 > 1 || perigo > .3)) nota(NOTA(p), t, .17, .085, "triangle", mus); if (k % 8 === 4) sopro(t, .03, .035, 5200, "highpass", mus);
     if (perigo > .28 && k % 2 === 0) nota(NOTA(k % 4 ? 57 : 58), t, .1, .05 * perigo, "sawtooth", mus);
   }
   return {
@@ -49,6 +51,6 @@ export function som(a) {
         case "fugiu": [587, 740, 880, 1175, 880, 1175, 1480].forEach((f, k) => { nota(f, t + k * .1, .32, .11, "triangle"); nota(f / 2, t + k * .1, .3, .06, "sine"); }); break;
       }
     },
-    fecha() { mus.gain.setTargetAtTime(0, a.currentTime, .05); setTimeout(() => { sai.disconnect(); mus.disconnect(); eco.disconnect(); }, 900); }
+    fecha() { mus.gain.setTargetAtTime(0, a.currentTime, .05); setTimeout(() => { sai.disconnect(); mus.disconnect(); eco.disconnect(); trava.disconnect(); }, 900); }
   };
 }
