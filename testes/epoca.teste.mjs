@@ -95,8 +95,8 @@ for (const [largura, tema] of [[320, "light"], [375, "dark"], [1280, "light"]]) 
 });
 
 test("ao fechar o mês, quem ganhou sabe-o uma vez e a peça chega à vitrina", async () => {
-  const fim = mes("2026-12", true, [p(1, "Ana", 250, 1), p(2, "Bento", 214, 2)]), jan = mes("2027-01", false, [p(1, "Ana", 0, 1), p(2, "Bento", 0, 1)], true), o = { hora: "2027-01-02T10:30:00" };
-  const { p: q, c, erros } = await abre({ "2026-12": fim, "2027-01": jan }, o); await q.locator("#modal[open]").getByText("Ganhaste a época").waitFor(); await foto(q, "ep-ganhou");
+  const fim = mes("2026-12", true, [p(1, "Ana", 250, 1), p(2, "Bento", 214, 2)]), jan = mes("2027-01", false, [p(1, "Ana", 0, 1), p(2, "Bento", 0, 1)], true), o = { hora: "2027-01-02T10:30:00", antes: q => q.addInitScript(() => { window.vibrou = 0; navigator.vibrate = () => { window.vibrou++; return true; }; }) };
+  const { p: q, c, erros } = await abre({ "2026-12": fim, "2027-01": jan }, o); await q.locator("#modal[open]").getByText("Ganhaste a época").waitFor(); assert.equal(await q.evaluate(() => window.vibrou), 0, "o aviso abre sozinho: sem um toque antes, o browser recusa a vibração e queixa-se"); await foto(q, "ep-ganhou");
   assert.deepEqual(await q.evaluate(() => { const T = Sala.trofeus.guardado(); return [Sala.trofeus.nivel(T, "epoca"), T.ep]; }), [2, { "2026-12": 1 }]); assert.ok(!servidor.pedidos.includes("2026-11"), "antes da primeira época não há nada");
   await q.getByRole("button", { name: "Ver a tabela", exact: true }).click(); await q.getByText("Ganhaste tu.").waitFor(); assert.equal(await q.locator(".ep-hoje").count(), 0);
   await q.getByRole("button", { name: "Mês seguinte" }).click(); await q.getByText("Ainda ninguém tem pontos.").first().waitFor(); await q.evaluate(() => Sala.modal.close()); assert.match(await q.locator("#m-epoca").textContent(), /O quadro está limpo/);
