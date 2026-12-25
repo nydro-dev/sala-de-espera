@@ -965,6 +965,8 @@
     if (Sala.backup) box.appendChild(Sala.backup.settingsField());
     /* Ranking online (js/online.js, Fase 8) */
     if (Sala.online) box.appendChild(Sala.online.settingsField());
+    /* Progresso na conta (js/progresso.js): só com a sessão aberta */
+    const naConta = Sala.progresso && Sala.progresso.settingsField(); if (naConta) box.appendChild(naConta);
     /* Versão e atualizações (preenchido pelo app.js) */
     const U = Sala.updates;
     if (U && U.supported) {

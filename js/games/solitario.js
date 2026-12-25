@@ -418,6 +418,6 @@
       const b = ranking.best("soli", "d3"); if (b) out.push({ text: "Recorde " + fmtNum(b.score) + " pts" });
       return out;
     },
-    help, mount, unmount, tick, onKey, save
+    help, mount, unmount, tick, onKey, save, esquece() { S = null; }
   });
 })();

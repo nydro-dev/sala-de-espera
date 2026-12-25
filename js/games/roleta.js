@@ -268,7 +268,7 @@
       if (S.history.length) out.push({ text: "Último: " + S.history[0] });
       return out;
     },
-    help, mount, unmount, onKey, save,
+    help, mount, unmount, onKey, save, esquece() { S = null; },
     tick() { C.tick(); }
   });
 })();

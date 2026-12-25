@@ -19,6 +19,6 @@
     desc: "Pedras de osso em mesa de mármore, a pares ou a dois.",
     art: '<svg viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#101B36"/><g transform="translate(9 0) scale(.36)">' + Sala.mesaDomino.face("36") + "</g></svg>",
     meta: () => mesas.meta(["quatro", "dois", "amigos"]),
-    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save
+    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save, esquece: mesas.esquece
   });
 })();

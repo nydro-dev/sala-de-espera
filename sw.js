@@ -1,12 +1,12 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v59 → sala-v60).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v60 → sala-v61).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v59", CONTEUDO = "";
+const VERSION = "sala-v60", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
-  "css/base.css", "css/sala.css", "css/concelho.css", "css/trofeus.css", "css/deitado.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/domino.js", "js/logic/mesa.js", "js/logic/fantasma.js",
-  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/mesa.js", "js/mesa-domino.js", "js/mesas.js", "js/app.js", "js/natal.js", "js/painel.js", "js/pecas.js", "js/trofeus.js", "js/sala.js", "js/data/concelhos.js", "js/passaporte.js", "js/games/concelho.js", "js/games/sudoku.js", "js/games/minas.js",
+  "css/base.css", "css/sala.css", "css/concelho.css", "css/trofeus.css", "css/deitado.css", "js/logic/base.js", "js/logic/sudoku.js", "js/logic/minas.js", "js/logic/dobra.js", "js/logic/solitario.js", "js/logic/palavras.js", "js/logic/concelho.js", "js/logic/nata.js", "js/logic/sueca.js", "js/logic/bisca.js", "js/logic/domino.js", "js/logic/mesa.js", "js/logic/fantasma.js", "js/logic/progresso.js",
+  "js/core.js", "js/backup.js", "js/online.js", "js/mudanca.js", "js/cartazes.js", "js/mesa.js", "js/mesa-domino.js", "js/mesas.js", "js/app.js", "js/natal.js", "js/painel.js", "js/pecas.js", "js/trofeus.js", "js/progresso.js", "js/sala.js", "js/data/concelhos.js", "js/passaporte.js", "js/games/concelho.js", "js/games/sudoku.js", "js/games/minas.js",
   "js/games/dobra.js", "js/games/palavras.js", "js/data/validas.js", "js/data/solucoes.js",
   "js/data/validas-4.js", "js/data/solucoes-4.js", "js/data/validas-6.js", "js/data/solucoes-6.js", "js/data/validas-7.js", "js/data/solucoes-7.js",
   "js/games/casino.js", "js/games/blackjack.js", "js/games/roleta.js",

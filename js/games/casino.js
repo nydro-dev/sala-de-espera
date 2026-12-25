@@ -7,8 +7,9 @@
 
   const START = 1000, MIN_BET = 10;
   const DEFAULT = () => ({ balance: START, peak: START, time: 0, rounds: 0, started: new Date().toISOString() });
-  let B = Object.assign(DEFAULT(), store.get("casino", {}));
-  B.balance = Math.ceil(B.balance); B.peak = Math.ceil(B.peak); /* até à sala-v56, o 3 para 2 deixava meias fichas */
+  let B;
+  function load() { B = Object.assign(DEFAULT(), store.get("casino", {})); B.balance = Math.ceil(B.balance); B.peak = Math.ceil(B.peak); } /* até à sala-v56, o 3 para 2 deixava meias fichas */
+  load();
   const save = () => store.set("casino", B);
 
   /* Número aleatório imparcial (crypto quando existe). */
@@ -36,7 +37,7 @@
     give(n) { B.balance += n; if (B.balance > B.peak) B.peak = B.balance; changed(); },
     round() { B.rounds++; changed(); },
     tick() { B.time++; if (B.time % 10 === 0) save(); },
-    save,
+    save, rele: load,
     /* Depois de cada ronda: se não dá para a aposta mínima, a banca fecha. */
     checkBust(inPlay) {
       if (!inPlay && B.balance < MIN_BET) { close("bust"); return true; }

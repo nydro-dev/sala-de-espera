@@ -373,7 +373,7 @@
       const b = ranking.best("palavras", P.freeMode); if (b) out.push({ text: "Recorde " + fmtNum(b.score) + " pts" });
       return out;
     },
-    help, mount, unmount, tick, onKey, save
+    help, mount, unmount, tick, onKey, save, esquece() { P = null; }
   });
   /* Para os testes: tamanho e palavra do dia de uma data. */
   Sala.palavrasDia = ds => ({ len: dailyLen(ds), word: dailyWord(ds), n: dayNumber(ds) });

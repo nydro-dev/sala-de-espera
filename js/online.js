@@ -49,7 +49,7 @@
     if (body) headers["Content-Type"] = "application/json";
     if (auth) headers.Authorization = "Bearer " + auth;
     try {
-      const r = await fetch("/api/" + path, { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store" });
+      const r = await fetch("/api/" + path, { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: "omit", cache: "no-store", keepalive: !!body && document.hidden && JSON.stringify(body).length < 60000 }); /* keepalive: acaba o envio mesmo que se feche a app */
       let data = null; try { data = await r.json(); } catch (e) {}
       return { ok: r.ok, status: r.status, data: data || {} };
     } catch (e) { return { ok: false, status: 0, data: {} }; } /* sem rede */
@@ -140,8 +140,8 @@
 
   /* Criar conta */
   function showJoin() {
-    const f = form("<p>Compara os teus resultados com os de toda a gente: desafio do dia e melhores pontuações de cada jogo.</p>" +
-      '<p class="bk-note">Escolhe uma alcunha (só tua) e uma palavra-passe. Sem email: o servidor guarda a alcunha, um resumo da palavra-passe e os resultados, e mais nada (ver a ' + PRIV + ").</p>");
+    const f = form("<p>Compara os teus resultados com os de toda a gente e leva os recordes, as medalhas e a vitrina para qualquer aparelho.</p>" +
+      '<p class="bk-note">Escolhe uma alcunha (só tua) e uma palavra-passe. Sem email: o servidor guarda a alcunha, um resumo da palavra-passe, os resultados e o teu progresso nos jogos (ver a ' + PRIV + ").</p>");
     const c = conta();
     const nick = campo(f, { id: "ol-nick", label: "Alcunha", ac: "username", value: (c && c.alcunha) || settings.name || "", hint: "Aparece no ranking. Não pode ser igual à de outra pessoa." });
     const pw = campo(f, { id: "ol-pw", label: "Palavra-passe", type: "password", ac: "new-password", hint: "Pelo menos 8 caracteres. Deixa o telemóvel ou o browser sugerir uma forte e guardá-la." });
@@ -169,7 +169,7 @@
     const c = conta();
     const f = form(c && c.antiga
       ? '<p>O ranking online mudou: agora entra-se com <b>alcunha e palavra-passe</b>. As contas antigas, com código de recuperação, deixaram de existir. Cria uma conta nova (podes usar a mesma alcunha, se estiver livre).</p>'
-      : "<p>Entra com a tua alcunha e a palavra-passe. Se o aparelho a guardou, preenche-se sozinha.</p>");
+      : "<p>Entra com a tua alcunha e a palavra-passe, e o progresso da conta vem para este aparelho. Se ele guardou a palavra-passe, preenche-se sozinha.</p>");
     const nick = campo(f, { id: "ol-user", label: "Alcunha", ac: "username", value: c && !c.antiga ? c.alcunha : "" });
     const pw = campo(f, { id: "ol-pass", label: "Palavra-passe", type: "password", ac: "current-password" });
     verSenha(f, [pw]);
@@ -215,7 +215,7 @@
   }
 
   /* Mostra o código de reserva (só aparece esta vez) */
-  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); };
+  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); if (Sala.progresso) Sala.progresso.entrou(); };
   function showReserva(codigo, porque) {
     const c = conta();
     const box = el("div", { class: "duel-in-box ol-box" });
@@ -296,12 +296,12 @@
     });
   }
   /* Esquecer a conta neste aparelho (sessão já terminada ou conta antiga) */
-  function forget() { store.del("online"); store.del("online:fila"); store.del("online:erro"); if (Sala.amigos) Sala.amigos.limpar(); toast("Ranking online desligado neste aparelho."); }
+  function forget() { if (Sala.progresso) Sala.progresso.esquece(); store.del("online"); store.del("online:fila"); store.del("online:erro"); if (Sala.amigos) Sala.amigos.limpar(); toast("Ranking online desligado neste aparelho."); }
 
   /* Apagar a conta (pede a palavra-passe) */
   function askDelete() {
     const c = conta(); if (!c || !c.sessao) return;
-    const f = form("<p>A alcunha <b>" + esc(c.alcunha) + "</b> e todos os resultados online são apagados do servidor, para sempre, e a sessão termina em todos os aparelhos. Os recordes e as estatísticas deste aparelho ficam.</p>");
+    const f = form("<p>A alcunha <b>" + esc(c.alcunha) + "</b>, todos os resultados online e o progresso guardado na conta são apagados do servidor, para sempre, e a sessão termina em todos os aparelhos. Os recordes e as estatísticas deste aparelho ficam.</p>");
     f.appendChild(el("input", { type: "text", name: "username", autocomplete: "username", value: c.alcunha, hidden: true }));
     const pw = campo(f, { id: "ol-dpw", label: "Palavra-passe, para confirmar", type: "password", ac: "current-password" });
     const err = erroBox(f);
@@ -318,7 +318,7 @@
   /* ---------- Estado em texto (Definições e separador Online) ---------- */
   function estado() {
     const c = conta(), f = fila().length, e = store.get("online:erro", null);
-    if (!c) return { tipo: "fora", html: "Desligado. Liga para comparar resultados com toda a gente (alcunha e palavra-passe, sem email)." };
+    if (!c) return { tipo: "fora", html: "Desligado. Liga para comparar resultados com toda a gente e não perder o progresso ao mudar de telemóvel (alcunha e palavra-passe, sem email)." };
     if (c.antiga) return { tipo: "antiga", html: "O ranking online mudou: agora entra-se com alcunha e palavra-passe. A conta antiga (<b>" + esc(c.alcunha || "") + "</b>) deixou de existir; cria uma nova." };
     const espera = f ? " " + (f === 1 ? "1 resultado à espera" : f + " resultados à espera") + " de envio." : "";
     if (!c.sessao) return { tipo: "fora-sessao", html: "A sessão de <b>" + esc(c.alcunha) + "</b> terminou. Entra outra vez para continuar a enviar resultados." + espera };
