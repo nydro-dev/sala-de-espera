@@ -108,10 +108,10 @@ export function validaSenha(senha, alcunha) {
   return null;
 }
 
-/* ---------- Limite de tentativas (palavra-passe e código de reserva) ----------
+/* ---------- Limite de tentativas (palavra-passe, código de reserva, chave de moderação e contas novas) ----------
    Por alcunha e origem, para os erros de uma pessoa não fecharem a conta a outra, com um teto por alcunha para o total.
    A origem não é o endereço IP: é só um de 4096 grupos, tirado do resumo do endereço, e não dá para voltar atrás.
-   A tentativa fica registada antes de se conferir seja o que for, num só comando, e sai se estiver certa. */
+   A tentativa fica registada antes de se conferir seja o que for, num só comando, e sai se estiver certa. As que já têm uma hora saem aqui. */
 const POR_ORIGEM = 10, POR_ALCUNHA = 50;
 const umaHoraAtras = () => new Date(Date.now() - 36e5).toISOString().slice(0, 19).replace("T", " ");
 async function origem(request) {
@@ -121,12 +121,18 @@ async function origem(request) {
   if (ip.includes(":")) { const [a, b = ""] = ip.split("::"), x = a.split(":").filter(Boolean), y = b.split(":").filter(Boolean); rede = (ip.includes("::") ? [...x, ...Array(Math.max(0, 8 - x.length - y.length)).fill("0"), ...y] : x).slice(0, 4).map(h => parseInt(h, 16).toString(16)).join(":"); }
   return (await resumo("origem", rede)).slice(0, 3);
 }
-/* Devolve o número da tentativa, para a apagar se estiver certa, ou null se já houve demasiadas. */
-export async function tentativa(request, env, nome) {
-  const r = await env.DB.prepare("INSERT INTO tentativas (nome, quando) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM tentativas WHERE nome = ?1 AND quando > ?3) < " + POR_ORIGEM +
-    " AND (SELECT COUNT(*) FROM tentativas WHERE nome >= ?4 AND nome < ?5 AND quando > ?3) < " + POR_ALCUNHA)
-    .bind(nome + "|" + await origem(request), agora(), umaHoraAtras(), nome + "|", nome + "}").run();
+/* Devolve o número da tentativa, para a apagar se estiver certa, ou null se já houve demasiadas. "nome" é uma alcunha (contas.nome) ou, com #, outra coisa a limitar. */
+export async function tentativa(request, env, nome, porOrigem = POR_ORIGEM, total = POR_ALCUNHA) {
+  const [, r] = await env.DB.batch([env.DB.prepare("DELETE FROM tentativas WHERE quando < ?1").bind(umaHoraAtras()), env.DB.prepare("INSERT INTO tentativas (nome, quando) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM tentativas WHERE nome = ?1 AND quando > ?3) < ?6" +
+    " AND (SELECT COUNT(*) FROM tentativas WHERE nome >= ?4 AND nome < ?5 AND quando > ?3) < ?7")
+    .bind(nome + "|" + await origem(request), agora(), umaHoraAtras(), nome + "|", nome + "}", porOrigem, total)]);
   return r.meta.changes ? r.meta.last_row_id : null;
+}
+/* Contas novas: até 20 por hora de cada origem, para ninguém gastar sozinho as contas do dia. No próprio computador (testes) não há limite;
+   no ar, este cabeçalho é a Cloudflare que o escreve, e quem pede não o consegue mudar. */
+export async function podeCriarConta(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "";
+  return !ip || ip === "127.0.0.1" || ip === "::1" || await tentativa(request, env, "#conta", 20, 1e9) != null;
 }
 export const acertou = (env, n) => env.DB.prepare("DELETE FROM tentativas WHERE rowid = ?1").bind(n).run();
 export const BLOQUEADO = "Demasiadas tentativas falhadas para esta alcunha. Espera uma hora e tenta outra vez.";
@@ -183,6 +189,13 @@ export function normAlcunha(a) {
   const pal = k.split(" ").filter(Boolean), junto = pal.join("");
   if (pal.some(w => EXATAS.includes(w) || COMECOS.some(r => w.startsWith(r))) || JUNTAS.some(r => junto.includes(r))) return { erro: PROIBIDA };
   return { alcunha: s, nome: chaveNome(s) };
+}
+/* Ao escolher uma alcunha (não ao entrar, para as que já existem continuarem a servir): só letras latinas, sem as invisíveis nem as
+   de outros alfabetos que se confundem com estas, e com pelo menos duas letras ou números, senão ninguém a consegue denunciar. */
+export function alcunhaNova(a) {
+  const r = normAlcunha(a); if (r.erro) return r;
+  if (!/^[A-Za-z0-9À-ÖØ-öø-ſ ._'-]+$/.test(r.alcunha)) return { erro: "Usa só letras do nosso alfabeto, números, espaços, pontos e hífenes." };
+  return r.nome.length < 2 ? { erro: "A alcunha tem de ter pelo menos duas letras ou números." } : r;
 }
 
 /* ---------- Limpeza (prazos de apagamento, ver privacidade.html) ----------

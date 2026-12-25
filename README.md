@@ -111,6 +111,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
 - `js/fantasma.js` e `js/logic/fantasma.js`: o fantasma dos duelos com amigos (registar um jogo e voltar a mostrá-lo).
 - `js/amigos.js`, `functions/api/amigos.js`, `convite.js`, `duelos.js` e `server/lib/amigos.js`: amigos e duelos na lista.
+- `functions/api/_middleware.js`: se uma função falhar, a app recebe na mesma uma resposta em JSON.
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
 - `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
 - `scripts/publicar.sh` e `wrangler.toml`: publicação na Cloudflare. `_headers`: regras de segurança das páginas; ao mudar um `<script>` escrito numa página, atualizar o resumo dele (`testes/seguranca.teste.mjs` diz qual falta).

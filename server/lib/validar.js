@@ -69,7 +69,7 @@ const erro = e => ({ erro: e });
 export function validar(b, hoje) {
   if (!b || typeof b !== "object") return erro("pedido");
   const { jogo, modo } = b;
-  if (!JOGOS[jogo] || !JOGOS[jogo].includes(modo)) return erro("jogo");
+  if (typeof jogo !== "string" || !Object.hasOwn(JOGOS, jogo) || !JOGOS[jogo].includes(modo)) return erro("jogo");
   const tempo = b.tempo;
   if (!Number.isInteger(tempo) || tempo < 0 || tempo > MAX_T) return erro("tempo");
   const diario = modo === "dia";
