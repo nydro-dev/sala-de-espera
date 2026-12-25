@@ -1,7 +1,7 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v56 → sala-v57).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v57 → sala-v58).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v56", CONTEUDO = "";
+const VERSION = "sala-v57", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",

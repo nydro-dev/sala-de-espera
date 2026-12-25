@@ -8,6 +8,7 @@
   const START = 1000, MIN_BET = 10;
   const DEFAULT = () => ({ balance: START, peak: START, time: 0, rounds: 0, started: new Date().toISOString() });
   let B = Object.assign(DEFAULT(), store.get("casino", {}));
+  B.balance = Math.ceil(B.balance); B.peak = Math.ceil(B.peak); /* até à sala-v56, o 3 para 2 deixava meias fichas */
   const save = () => store.set("casino", B);
 
   /* Número aleatório imparcial (crypto quando existe). */
@@ -19,7 +20,7 @@
     } catch (e) { return Math.floor(Math.random() * n); }
   }
 
-  const listeners = new Set();
+  const listeners = new Set(), aoFechar = [];
   function changed() { save(); listeners.forEach(f => f()); }
 
   const casino = {
@@ -28,6 +29,7 @@
     get peak() { return B.peak; },
     get rounds() { return B.rounds; },
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
+    onClose(f) { aoFechar.push(f); },
     /* Tira fichas da banca (aposta). Devolve false se não houver saldo. */
     take(n) { if (n > B.balance) return false; B.balance -= n; changed(); return true; },
     /* Devolve fichas à banca (prémios e apostas devolvidas). */
@@ -70,9 +72,9 @@
 
   function close(why) {
     const peak = B.peak, rounds = B.rounds, time = B.time;
-    B = DEFAULT(); save();
+    B = DEFAULT(); save(); aoFechar.forEach(f => f());
     finish({
-      game: "casino", diff: "banca", diffLabel: "Casino", unit: "fichas",
+      game: "casino", diff: "banca", diffLabel: "Casino", unit: "fichas de pico", /* o maior saldo, e não o que se perdeu */
       title: why === "bust" ? "Banca falida" : "Banca fechada",
       score: peak, time,
       breakdown: [["Rondas jogadas", fmtNum(rounds)], ["Tempo de jogo", fmtTime(time)], ["Nova banca", fmtNum(START) + " fichas"]],

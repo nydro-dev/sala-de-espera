@@ -37,7 +37,7 @@
 
   .table{gap:6px;padding:8px 10px;border-width:7px}
   .bj-zone,.bj-cards,.table>.bj-shoe{--cw:clamp(44px,15svh,62px)}
-  .bj-zone{gap:4px;min-height:calc(var(--cw) * 1.4 + 24px)}
+  .bj-zone{gap:4px;min-height:calc(var(--cw) * 1.4 + 24px)}.bj-hands{min-height:0}
 
   .nt-pastel{width:min(100%,calc((var(--alto) - 60px) * 1.25),340px)}
   .game .stats.nt-stats{display:grid}
