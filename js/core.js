@@ -584,7 +584,7 @@
       return r.w ? fmtTime(r.t) : (g.dailyLost || "Sem vitória") + (r.t ? " · " + fmtTime(r.t) : "");
     },
     /* Etiqueta mostrada no jogo durante o duelo. */
-    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "<span>" + (D.espera ? esc(D.n) + " ainda não jogou" : "Para bater: " + fmtNum(D.s) + " pts") + "</span>"); },
+    tag(D) { return el("div", { class: "mode-tag duel-tag" }, SWORDS + "<b>Duelo com " + esc(D.n) + " · " + esc(duel.label(D.g, D.d)) + "</b><span>" + (D.espera ? esc(D.n) + " ainda não jogou" : "Para bater: " + fmtNum(D.s) + " pts") + "</span>"); },
     /* Pede o nome (se ainda não houver) e depois partilha o link. */
     withName(then) {
       if (settings.name) return then(settings.name);
@@ -599,6 +599,7 @@
     },
     /* Desafiar a partir de um jogo acabado: x = { d, b, s, t, p, w } */
     challenge(game, x) {
+      x.f = Sala.fantasma.de(game, { b: x.b }); /* o registo do jogo, se for para um amigo da lista */
       /* Com amigos na conta, escolhe-se primeiro a quem (js/amigos.js); o link fica para os outros. */
       if (!(Sala.amigos && Sala.amigos.escolher(game, x, () => duel.challengeLink(game, x)))) duel.challengeLink(game, x);
     },

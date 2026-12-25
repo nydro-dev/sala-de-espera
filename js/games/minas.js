@@ -451,6 +451,8 @@
     lastDiff,
     daily: true, dailyLost: "Rebentou",
     duel: true, duelTime: true,
+    /* Só quantas casas, nunca quais: diriam onde não há minas. */
+    fantasma: () => M && M.num ? { o: M, b: M.seed + "." + M.first, t: M.time, v: openedCount(), total: M.w * M.h - M.m, un: "casas" } : null,
     /* Código curto: dificuldade, semente, primeira casa, ganhou, pontos (ou casas abertas, se rebentou) e tempo. */
     code: {
       pre: "MIN", bits: [3, 16, 10, 1, 15, 14],

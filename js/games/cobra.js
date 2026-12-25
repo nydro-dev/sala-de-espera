@@ -23,7 +23,7 @@
      o mesmo jogo dá para mandar num duelo. */
   function fresh(speed, mode, seed) {
     const m = N / 2 | 0;
-    return { speed, mode, seed: seed || Sala.duel.newSeed(), appleN: 0, snake: [[m, 6], [m, 5], [m, 4]], dir: [0, 1], apple: null, gold: null, score: 0, apples: 0, golds: 0, time: 0, state: "ready", grow: 0 };
+    return { speed, mode, seed: seed || Sala.duel.newSeed(), appleN: 0, snake: [[m, 6], [m, 5], [m, 4]], dir: [0, 1], apple: null, gold: null, score: 0, apples: 0, golds: 0, time: 0, state: "ready", grow: 0, rota: "2:", troco: null, corrido: 0 };
   }
   function load() {
     const d = store.get(KEY(), null);
@@ -35,6 +35,28 @@
     return false;
   }
   const save = () => { if (S) store.set(KEY(), S); };
+
+  /* ---------- Fantasma (js/fantasma.js) ----------
+     O caminho fica escrito casa a casa ("rota", com o troço por fechar em "troco"); "corrido" são os milésimos de jogo.
+     O elétrico do outro faz o caminho dele ao mesmo tempo, sem tocar em nada. */
+  let fan = null;
+  const LETRA = d => d[0] < 0 ? "U" : d[0] ? "D" : d[1] < 0 ? "L" : "R";
+  function regista(come) {
+    if (S.rota == null) return;
+    const l = LETRA(S.dir);
+    if (S.troco && (S.troco[0] !== l || S.troco[1] > 40000)) fecha("");
+    if (S.troco) S.troco[1]++; else S.troco = [l, 1];
+    if (come) fecha(come);
+  }
+  function fecha(c) { S.rota += S.troco[0] + S.troco[1].toString(36) + c; S.troco = null; if (S.rota.length > 8000) S.rota = null; }
+  const rota = () => S.rota ? S.rota + (S.troco ? S.troco[0] + S.troco[1].toString(36) : "") : null;
+  function rival() {
+    if (fan || !duelD || !S || S.corrido == null) return;
+    const t = Sala.fantasma.registo(); if (!t) return;
+    const f = fresh(S.speed, S.mode, S.seed);
+    fan = SalaLogica.fantasma.eletrico(t, { n: N, corpo: f.snake, mult: speedOf(S.speed).mult, ritmo: a => ritmo(a) });
+    fan.anda(S.corrido);
+  }
   const prefs = () => store.get("cobraPrefs", { speed: "normal", mode: "paredes" });
   const lastDiff = () => S ? keyOf(S.speed, S.mode) : keyOf(prefs().speed, prefs().mode);
 
@@ -46,7 +68,7 @@
       store.set("cobraPrefs", { speed, mode });
       S = fresh(speed, mode);
     }
-    queue = []; acc = 0; frac = 1; brilhos = []; rasto = [3, 2, 1].map(k => [N / 2 | 0, k]);
+    fan = null; queue = []; acc = 0; frac = 1; brilhos = []; rasto = [3, 2, 1].map(k => [N / 2 | 0, k]);
     S.apple = nextApple(); born = performance.now();
     save(); if (els) { els.wrap.classList.remove("shake"); syncSegs(); msg(""); draw(); stats(); }
   }
@@ -73,7 +95,7 @@
     return [i / N | 0, i % N];
   }
   const nextApple = () => freeCell("a:" + (S.appleN++));
-  const interval = () => speedOf(S.speed).ms * Math.max(.55, 1 - S.apples * .012);
+  const ritmo = passageiros => speedOf(S.speed).ms * Math.max(.55, 1 - passageiros * .012), interval = () => ritmo(S.apples);
 
   /* ---------- Jogo ---------- */
   function start() { if (S.state === "ready" || S.state === "pause") { acc = frac < 1 ? frac * interval() : interval(); /* continua a meio da casa, ou parte logo */ S.state = "run"; last = performance.now(); sound.tap(); syncPause(); lock(true); } }
@@ -103,17 +125,18 @@
     if (body.some(p => p[0] === r && p[1] === c)) return die();
     S.snake.unshift([r, c]);
     const mult = speedOf(S.speed).mult;
-    let ate = false;
+    let ate = false, come = "";
     if (S.apple && S.apple[0] === r && S.apple[1] === c) {
-      S.score += APPLE * mult; S.apples++; S.grow += 1; ate = true;
+      S.score += APPLE * mult; S.apples++; S.grow += 1; ate = true; come = "+";
       brilhos.push({ p: [r, c], s: "+" + APPLE * mult, t0: performance.now() }); sound.sino(); vibrate(10);
       S.apple = null; S.apple = nextApple(); born = performance.now();
       if (!S.gold && Sala.rng("cobra:" + S.seed + ":gc:" + S.apples)() < GOLD_CHANCE) { const p = freeCell("g:" + S.apples); if (p) S.gold = { p, life: GOLD_STEPS, born: performance.now() }; }
     }
     if (S.gold && S.gold.p[0] === r && S.gold.p[1] === c) {
-      S.score += GOLD * mult; S.golds++; S.grow += 2; S.gold = null; ate = true;
+      S.score += GOLD * mult; S.golds++; S.grow += 2; S.gold = null; ate = true; come = "*";
       brilhos.push({ p: [r, c], s: "+" + GOLD * mult, o: true, t0: performance.now() }); sound.sino(); sound.line(); vibrate(25);
     }
+    regista(come);
     if (S.gold && --S.gold.life <= 0) S.gold = null;
     if (S.grow > 0) S.grow--; else { rasto.unshift(S.snake.pop()); rasto.length = Math.min(rasto.length, 8); } /* rasto: só para os carris */
     if (ate) stats();
@@ -150,7 +173,7 @@
     const dt = Math.min(250, now - (last || now)); last = now;
     if (S.state === "run") {
       if (modal.isOpen || document.hidden) { pause(); return; }
-      acc += dt;
+      acc += dt; if (S.corrido != null) S.corrido += dt; if (fan) fan.anda(dt);
       let guard = 0;
       while (acc >= interval() && S.state === "run" && guard++ < 5) { acc -= interval(); step(); }
       frac = S.state === "run" ? Math.min(1, acc / interval()) : 1;
@@ -245,6 +268,7 @@
     gente.forEach(([x, y, o]) => poca(cx, x, y, cs * 2.4, [o ? "rgba(255,190,60,.42)" : "rgba(255,170,80,.24)", "rgba(0,0,0,0)"]));
     candeeiros.forEach(([x, y]) => { poca(cx, x, y, cs * 3.4, ["rgba(255,150,50,.32)", "rgba(0,0,0,0)"]); poca(cx, x, y, cs * .7, ["rgba(255,240,200,.95)", "rgba(0,0,0,0)"]); });
     cx.globalCompositeOperation = "source-over";
+    if (fan && Sala.fantasma.ver()) espectro(cs, M, now);
     if (livre) { cx.strokeStyle = "rgba(233,174,43,.7)"; cx.lineWidth = 2; cx.setLineDash([7, 7]); cx.strokeRect(M - 1, M - 1, G + 2, G + 2); cx.setLineDash([]); }
     /* Pontos a subir de onde entrou o passageiro */
     cx.textAlign = "center"; cx.textBaseline = "middle"; cx.lineJoin = "round";
@@ -257,6 +281,30 @@
       cx.fillStyle = "#F6F4EC"; cx.font = "700 " + 28 * k + "px Jost,sans-serif"; cx.fillText(pausa ? "Em pausa" : toque ? "Desliza para partir" : "Carrega numa seta", size / 2, y - 13 * k);
       cx.font = "450 " + 16.5 * k + "px Jost,sans-serif"; cx.fillText(pausa ? (toque ? "Desliza para continuar." : "Carrega numa seta para continuar.") : "Apanha quem espera. Não batas em ti.", size / 2, y + 19 * k);
     }
+  }
+  /* O elétrico do outro: uma fita de luz pálida, por cima da noite. Acabada a viagem dele, desvanece. */
+  let fanFim = 0;
+  function espectro(cs, M, now) {
+    if (!fan.fim) fanFim = 0; else if (!fanFim) fanFim = now;
+    const alfa = fan.fim ? Math.max(0, 1 - (now - fanFim) / 1800) : 1; if (!alfa) return;
+    const f = motion() ? fan.parte() : 1, c = fan.antes ? fan.corpo.concat([fan.antes]) : fan.corpo, X = v => M + (v + .5) * cs, g = cx;
+    g.save(); g.beginPath(); g.rect(M, M, N * cs, N * cs); g.clip(); g.lineCap = g.lineJoin = "round"; g.beginPath();
+    let cab = null;
+    for (let k = 0; k < c.length - 1; k++) { /* da cabeça para a cauda; quem sai por um lado entra pelo outro */
+      const [r1, c1] = c[k]; let [r0, c0] = c[k + 1];
+      if (Math.abs(r1 - r0) > 1) r0 = r1 + Math.sign(r0 - r1) * -1; if (Math.abs(c1 - c0) > 1) c0 = c1 + Math.sign(c0 - c1) * -1;
+      const a = [X(c0), X(r0)], b = [X(c1), X(r1)], meio = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], ult = k === c.length - 2 && fan.antes;
+      if (!k) { cab = meio; g.moveTo(...meio); g.lineTo(...a); } else { g.moveTo(...b); g.lineTo(...(ult ? meio : a)); }
+    }
+    g.globalAlpha = alfa * .28; g.strokeStyle = "#9fd0ff"; g.lineWidth = cs * .95; g.stroke();
+    g.globalAlpha = alfa * .62; g.strokeStyle = "#e4f2ff"; g.lineWidth = cs * .34; g.stroke();
+    if (cab) {
+      g.globalAlpha = alfa * .9; g.fillStyle = "#fff"; g.beginPath(); g.arc(cab[0], cab[1], cs * .3, 0, 7); g.fill();
+      g.font = "650 " + Math.max(11, cs * .62) + "px Jost,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 4; g.strokeStyle = "#101B36";
+      const w = g.measureText(duelD.n).width / 2 + 4, x = Math.max(M + w, Math.min(M + N * cs - w, cab[0])), y = cab[1] < M + cs * 1.6 ? cab[1] + cs * 1.15 : cab[1] - cs * 1.05;
+      g.strokeText(duelD.n, x, y); g.fillText(duelD.n, x, y);
+    }
+    g.restore();
   }
   function carro(x, y, a, C, tipo) {
     const D = C * 1.5, m = molde(tipo, D, g => { g.translate(D / 2, D / 2); carruagem(g, C, tipo === "frente", tipo === "cauda"); });
@@ -293,7 +341,7 @@
   function mount(c, opts) {
     const wantDuel = (opts && opts.duel) || null;
     if (!!wantDuel !== !!duelD || (wantDuel && duelD && wantDuel.bid !== duelD.bid)) { save(); S = null; }
-    duelD = wantDuel;
+    duelD = wantDuel; fan = null;
     if (!S && !load()) newGame();
     if (!S.apple && S.state !== "over") S.apple = nextApple();
     els = c;
@@ -332,7 +380,7 @@
     document.removeEventListener("pointerdown", docDown); document.removeEventListener("pointermove", docMove);
     document.removeEventListener("pointerup", docUp); document.removeEventListener("touchmove", noScroll);
     els = null; cv = cx = null; docSwipe = null;
-    if (duelD) { S = null; duelD = null; }
+    fan = null; if (duelD) { S = null; duelD = null; }
   }
   /* Com o jogo a correr, deslizar em qualquer sítio do ecrã (fora dos botões) também vira o elétrico. */
   let docSwipe = null;
@@ -408,6 +456,7 @@
     art: '<svg viewBox="0 0 36 36"><path d="M6 28h12V18h12V8" fill="none" stroke="var(--blue)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="8" r="3.5" fill="var(--ink)"/><circle cx="9" cy="10" r="3" fill="var(--yellow)"/></svg>',
     lastDiff,
     duel: true,
+    fantasma() { if (!S) return null; rival(); return { o: S, b: S.legacy ? null : S.seed, rota: rota(), t: S.time, v: S.score, un: "pts", rival: fan && { v: fan.pontos, fim: fan.fim } }; },
     /* Código curto: velocidade e paredes, semente, pontos e tamanho. O tempo não conta no Elétrico. */
     code: {
       pre: "COB", bits: [3, 16, 16, 10],
