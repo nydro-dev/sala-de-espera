@@ -15,11 +15,12 @@ const ERROS = {
 export async function onRequestPost({ request, env, waitUntil }) {
   const c = await contaDoPedido(request, env); if (!c) return falha(401, SEM_SESSAO);
   const b = await corpo(request); if (!b) return falha(400, "Pedido inválido.");
-  const v = validar(b, hoje());
-  if (v.erro) return falha(422, ERROS[v.erro] || "O servidor não conseguiu confirmar este jogo (" + v.erro + ").");
+  /* Primeiro o limite, que custa pouco; só depois se repetem as jogadas. */
   const DB = env.DB, t = agora();
   const n = await DB.prepare("SELECT COUNT(*) AS n FROM tabuleiros WHERE conta = ?1 AND quando > ?2").bind(c.id, new Date(Date.now() - 36e5).toISOString().slice(0, 19).replace("T", " ")).first("n");
   if (n >= POR_HORA) return falha(429, "Demasiados resultados numa hora.");
+  const v = validar(b, hoje());
+  if (v.erro) return falha(422, ERROS[v.erro] || "O servidor não conseguiu confirmar este jogo (" + v.erro + ").");
 
   let pos = null, total = null;
   if (v.dia) {

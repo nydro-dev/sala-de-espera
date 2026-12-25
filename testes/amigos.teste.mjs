@@ -187,7 +187,9 @@ test("na app: o fantasma no Elétrico e na Dobra, do primeiro jogo ao segundo", 
   /* O primeiro vai direito ao primeiro passageiro e depois contra a parede. */
   const r = globalThis.SalaLogica.rng("cobra:" + tab + ":a:0"), i = r() * 400 | 0, [l, c] = [i / 20 | 0, i % 20]; assert.ok(c > 7 && l !== 10, "a semente do teste tem de dar um passageiro à frente: " + l + "," + c);
   let { p, c: ctx, erros } = await abre(a, ids[0]); assert.equal(await p.locator(".fan").count(), 0, "quem joga primeiro não tem fantasma");
-  const casa = 85, espera = n => p.clock.runFor(Math.round(n * casa)); await p.keyboard.press("ArrowRight"); await espera(c - 6 - .5); await p.keyboard.press(l < 10 ? "ArrowUp" : "ArrowDown"); await espera(25); await p.clock.runFor(2500);
+  const casa = 85, espera = n => p.clock.runFor(Math.round(n * casa));
+  /* Com o relógio parado entre os passos: num computador ocupado, o elétrico andava mais do que o teste mandava. */
+  await p.clock.pauseAt(await p.evaluate(() => Date.now() + 300)); await p.keyboard.press("ArrowRight"); await espera(c - 6 - .5); await p.keyboard.press(l < 10 ? "ArrowUp" : "ArrowDown"); await espera(25); await p.clock.runFor(2500); await p.clock.resume();
   await p.getByText("Falta Bento Vulto jogar").waitFor(); const g = await p.evaluate(() => JSON.parse(localStorage.getItem("sde:cobra:duelo"))); assert.ok(g.score >= 30, "não apanhou o passageiro"); await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:amigos:fila") || "[]").length); assert.deepEqual(erros, []); await ctx.close();
   /* O segundo vê-o andar, mesmo sem rede; no fim os pontos são os dele. */
   ({ p, c: ctx, erros } = await abre(b, ids[0])); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("sde:fantasmas") || "{}")).length === 1); await ctx.setOffline(true);

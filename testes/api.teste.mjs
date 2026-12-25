@@ -203,6 +203,28 @@ test("dobra: aceita o jogo até ao fim e recusa o que foi mexido", async () => {
 test("visitas e pedidos errados", async () => {
   assert.equal((await pede("POST", "visita", { r: "novo", o: "direto" })).s, 204); assert.equal((await pede("POST", "visita", { r: "x" })).s, 400);
   assert.equal((await pede("GET", "ranking?jogo=x&modo=y")).s, 400); assert.equal((await pede("GET", "resultado")).s, 405);
+  for (const j of ["constructor", "__proto__", "toString"]) assert.equal((await pede("GET", "ranking?modo=x&jogo=" + j)).s, 400, j);
+  assert.equal((await pede("POST", "visita", { r: "novo", lixo: "x".repeat(300) })).s, 400);
+  const r = await pede("POST", "sessao", { alcunha: { toString: 1, valueOf: 1 }, senha: "x" }); assert.equal(r.s, 500); assert.match(r.d.erro, /Tenta outra vez/, "um erro inesperado também chega em JSON");
+});
+
+test("alcunhas novas: letras latinas, à vista e que se possam denunciar", async () => {
+  const cria = alcunha => pede("POST", "conta", { alcunha, senha: crypto.randomUUID(), idade: true });
+  for (const a of ["\u3164\u3164", "\uffa0\uffa0", "Р\u0443и", "\uff21dmin", "..", "-_-", "a.", "Zé ²"]) assert.equal((await cria(a)).s, 400, JSON.stringify(a));
+  const c = await cria("D'Árç Ñö-9"); assert.equal(c.s, 201); assert.equal((await pede("PATCH", "conta", { alcunha: "..." }, c.d.sessao)).s, 400);
+});
+
+test("contas novas: vinte por hora de cada origem, e as outras não dão por isso", async () => {
+  const cria = (i, ip) => pede("POST", "conta", { alcunha: "Muitas " + i, senha: crypto.randomUUID(), idade: true }, null, ip).then(r => r.s);
+  const l = []; for (let k = 0; k < 24; k += 6) l.push(...await Promise.all(Array.from({ length: 6 }, (_, i) => cria(k + i, "192.0.2.77"))));
+  assert.equal(l.filter(s => s === 201).length, 20); assert.equal(l.filter(s => s === 429).length, 4); assert.equal(await cria("outra", "198.51.100.78"), 201);
+});
+
+test("moderação: dez chaves erradas por hora de cada origem; entrar bem não gasta", async () => {
+  const tenta = (k, ip) => pede("GET", "moderar", null, k, ip).then(r => r.s);
+  for (let i = 0; i < 12; i++) assert.equal(await tenta(CHAVE, "192.0.2.90"), 200);
+  const l = await Promise.all(Array.from({ length: 15 }, (_, i) => tenta("errada-" + i, "192.0.2.90"))); assert.equal(l.filter(s => s === 401).length, 10); assert.equal(l.filter(s => s === 429).length, 5);
+  assert.equal(await tenta(CHAVE, "192.0.2.90"), 429); assert.equal(await tenta(CHAVE, "198.51.100.91"), 200, "noutra ligação continua a abrir");
 });
 
 /* Conta nova com um resultado na palavra do dia (o ranking que os testes da moderação leem). */

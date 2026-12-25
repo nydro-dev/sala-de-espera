@@ -9,7 +9,7 @@ const TOP = 20;
 
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url), jogo = u.searchParams.get("jogo"), modo = u.searchParams.get("modo");
-  if (!JOGOS[jogo] || !JOGOS[jogo].includes(modo)) return falha(400, "Jogo ou modo desconhecido.");
+  if (!Object.hasOwn(JOGOS, jogo) || !JOGOS[jogo].includes(modo)) return falha(400, "Jogo ou modo desconhecido.");
   const dia = modo === "dia" ? (u.searchParams.get("dia") || hoje()) : null;
   if (dia && !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return falha(400, "Dia inválido.");
   const c = request.headers.get("Authorization") ? await contaDoPedido(request, env) : null;

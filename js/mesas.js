@@ -52,7 +52,7 @@
 
   /* ---------- Convite por link ou código ---------- */
   async function convite(t) {
-    const c = codigoEm(decodeURIComponent(t)); if (!OL.ATIVO) return Sala.amigos.mostrar();
+    let c; try { c = codigoEm(decodeURIComponent(t)); } catch (e) {} /* link cortado: não abre nenhuma mesa */ if (!OL.ATIVO) return Sala.amigos.mostrar();
     const r = c ? await OL.api("GET", "mesas?codigo=" + c) : { ok: false, status: 404, data: {} };
     if (!r.ok) { modal.open({ title: "Mesa", body: "<p>" + esc(OL.erroDe(r, "Esta mesa já fechou.")) + "</p>", actions: [{ label: "Fechar", primary: true }] }); return; }
     const d = r.data, dentro = OL.ligado(), fora = Sala.needPass(), nome = nomeJogo(d.jogo);
