@@ -172,9 +172,11 @@ export async function abre(sitio, G) {
   function comandoDeJogo() {
     if (!comandoJogo || !navigator.getGamepads) return null; let g = null; for (const x of navigator.getGamepads()) if (x && x.connected && x.axes.length) { g = x; break; } if (!g) return null;
     const b = j => g.buttons[j] ? g.buttons[j].value || +g.buttons[j].pressed : 0, novoB = j => { const a = b(j) > .5, r = a && !gA[j]; gA[j] = a; return r; }, x = g.axes[0] || 0, d = b(15) - b(14), v = Math.abs(x) > .09 ? (x - Math.sign(x) * .09) / .91 : 0;
-    const parado = modo === "menu" || modo === "fim" && !emFesta(); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(2)) aCorrer() ? outraVez() : modo === "pausa" && parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
+    const parado = modo === "menu" || modo === "fim" && !emFesta(); if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && avanca(); if (novoB(3)) trocaCamara(); if (novoB(2)) aCorrer() ? outraVez() : modo === "pausa" && parte(); if (novoB(0) && parado && !modal.isOpen) avanca(); if (novoB(1) && aCorrer()) pedeRepor = true;
     return { v: d ? d : curva(v), tr: Math.max(b(6), b(4)), ac: Math.max(b(7), b(5), modo === "corre" ? b(0) : 0) };
   }
+  /* Com o jogo parado, o A e o Start fazem o do botão grande. No campeonato nem sempre é arrancar: acabado um, é começar outro. */
+  const avanca = () => { const b = modo === "menu" && contra() && K.camp && D.acoes.querySelector(".primary"); if (b) b.click(); else parte(); };
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
   function comandos(c) {
     const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(8.2 - c.v * .055, 3.6, 8.2) : 10) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
@@ -308,7 +310,7 @@ export async function abre(sitio, G) {
   /* ---------- Menu e pausa: o mesmo painel ---------- */
   const bt = (t, f, c, i) => { const b = el("button", { type: "button", class: "btn " + (c || "") }, (i || "") + "<span>" + t + "</span>"); b.onclick = f; D.acoes.appendChild(b); };
   function painel() {
-    const p = modo === "pausa", m = N.melhor, K1 = contra() || p && !!viva(), camp = K1 && !p && K.camp; for (const b of R.querySelectorAll(".bo-modos [aria-pressed]")) b.setAttribute("aria-pressed", String(b.dataset.a === R.dataset.tipo));
+    const p = modo === "pausa", m = N.melhor, K1 = contra() || p && !!viva(), camp = K1 && !p && K.camp; R.classList.toggle("camp", camp && modo === "menu"); for (const b of R.querySelectorAll(".bo-modos [aria-pressed]")) b.setAttribute("aria-pressed", String(b.dataset.a === R.dataset.tipo));
     if (modo === "fim") { D.acoes.innerHTML = ""; pistas(false); K.painel("fim"); return; }
     poe(D.capa, p ? "Em pausa" : "Bólide"); poe(D.sub, p ? (log ? "Volta " + (sessao.length + 1) + ", " + relogio() : "A chegar à meta") : PISTAS.length > 1 ? "" : P.nome); pistas(!p && PISTAS.length > 1 && !camp); D.dados.textContent = p ? (sessao.length ? "Voltas de agora: " + sessao.slice(-4).map(tempo).join(", ") : "") : (P.L / 1000).toFixed(3).replace(".", ",") + " km, " + P.curvas.length + " curvas e " + Math.round(Math.max(...P.y) - Math.min(...P.y)) + " m de desnível";
     if (!p && comAmigos()) { D.acoes.innerHTML = ""; Z.painel(); enquadra(); return; } if (!K1) poe(D.perg, "Quem queres perseguir?"); const l = K1 ? [] : P.pilotos.map(x => ({ id: x.id, nome: x.nome, ms: x.ms })).concat({ id: "eu", nome: settings.name || "Tu", ms: m ? m.ms : 0 }).sort((a, b) => (a.ms || 1e9) - (b.ms || 1e9)), r = rival(); D.tabela.innerHTML = "";

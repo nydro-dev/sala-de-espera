@@ -172,7 +172,7 @@ export function corridas(J) {
     const n = el("div", { class: "bo-qual", role: "group", "aria-label": "O que queres correr" }); for (const [v, t] of [[false, "Uma corrida"], [true, "Campeonato"]]) { const b = el("button", { type: "button", "aria-pressed": String(G.camp === v) }, t); b.onclick = () => { if (G.camp === v) return; G.camp = v; guarda(); sound.tap(); J.painel(); const f = quadro.querySelector('.bo-qual [aria-pressed="true"]'); if (raiz.dataset.via === "teclas") f.focus(); }; n.appendChild(b); } return n;
   }
   function escolhas() {
-    const muda = (k, v, outra) => { if (G[k] === v) return; G[k] = v; guarda(); sound.tap(); if (outra) V = null; G.camp ? J.painel() : marca(); }, grupos = [];
+    const muda = (k, v, outra) => { if (G[k] === v) return; G[k] = v; guarda(); sound.tap(); if (outra) V = null; if (G.camp) C.capa(); marca(); }, grupos = [];
     const marca = () => { for (const [k, l] of grupos) for (const [n, v] of l) n.setAttribute("aria-checked", String(G[k] === v)); };
     const niveis = el("div", { class: "bo-niveis", role: "radiogroup", "aria-label": "Dificuldade" }), l = LC.NIVEIS.map((n, j) => { const r = melhorEm(n.id), [t, sim] = G.camp ? C.taca(n.id) : !r ? ["Por correr", false] : r.pos === 1 ? ["Ganhaste", true] : [ord(r.pos) + " lugar", false], b = el("button", { type: "button", role: "radio" }, '<i class="n' + (j + 1) + '"></i><b>' + n.nome + "</b><small>" + t + "</small>"); if (sim) b.classList.add("ganhou"); b.onclick = () => muda("nivel", n.id, true); niveis.appendChild(b); return [b, n.id]; }); grupos.push(["nivel", l]); quadro.appendChild(niveis);
     for (const [k, nome, op] of [["voltas", "Voltas", VOLTAS.map(v => [v, v])], ["carros", "Carros", CARROS.map(v => [v, v])], ["partida", "Partida", PARTIDAS]].slice(0, G.camp ? 1 : 3)) { const d = el("div", { class: "bo-escolha", role: "radiogroup", "aria-label": nome }, "<span>" + nome + "</span><div></div>"), z = d.querySelector("div"); grupos.push([k, op.map(([v, t]) => { const b = el("button", { type: "button", role: "radio" }, String(t)); b.onclick = () => muda(k, v, k !== "voltas"); z.appendChild(b); return [b, v]; })]); quadro.appendChild(d); }
@@ -180,7 +180,7 @@ export function corridas(J) {
   }
   /* No menu, devolve o botão grande, se não for o de sempre: [o que diz, o que faz, o desenho]. */
   function painel(modo) {
-    if (modo === "menu") { lista = null; quadro.innerHTML = ""; quadro.appendChild(qual()); raiz.classList.toggle("camp", G.camp); if (G.camp) return C.painel(quadro, escolhas); escolhas(); return null; }
+    if (modo === "menu") { lista = null; quadro.innerHTML = ""; quadro.appendChild(qual()); if (G.camp) return C.painel(quadro, escolhas); escolhas(); return null; }
     const eu = X.eu, sobe = LC.NIVEIS[LC.NIVEIS.indexOf(X.N) + 1]; poe(D.perg, "Classificação"); classe(); poe(D.sub, X.rede && modo === "pausa" ? "A corrida não para: o computador conduz por ti." : (X.rede ? X.P.nome.replace(/^Circuito d[ao] /, "") : X.N.nome) + ", " + voltas(X.voltas) + (modo === "fim" ? ", " + X.carros.length + " carros" : ""));
     if (modo === "pausa") { D.dados.textContent = X.t ? "Vais em " + ord(eu.pos) + (X.voltas > 1 ? ", na volta " + Math.min(X.voltas, eu.feitas + 1) : "") : ""; return; }
     poe(D.capa, lugar()); D.dados.textContent = !eu.melhor ? "" : "Melhor volta: " + tempo(eu.melhor * 1000) + (X.melhor.quem === eu ? ", a mais rápida" : "") + (novo && eu.pos > 1 && melhorEm(X.N.id).vezes > 1 ? ". Nunca tinhas ficado tão à frente." : "");
@@ -198,8 +198,8 @@ export function corridas(J) {
     guia: () => LC.guia(X), /* os pedais de quem escolheu não os ter: guarda distância a quem vai à frente */
     /* o que mostra o volante, na cabina */
     painelDoVolante() { const eu = X.eu, o = X.ordem[eu.pos === 1 ? 1 : eu.pos - 2]; return { nome: ord(eu.pos), cone: eu.ar > .4 && eu.c.v > 40, dif: eu.pos === 1 ? -1 : 1, difT: X.t < 1.5 || !o ? "--" : eu.pos === 1 ? fosso(eu, o) : fosso(o, eu), tempo: relogio() }; },
-    /* o campeonato: se está escolhido, em que circuito é a próxima corrida, com que luz se corre (a da corrida em que se está ou a da próxima), e os botões que junta ao menu */
-    get camp() { return G.camp; }, circuito: () => G.camp ? C.circuito() : "", onde: () => C.onde(C.proxima().n), luz: () => X ? X.camp >= 0 ? C.luz(X.camp) : "" : G.camp ? C.luz() : "", mais() { if (G.camp) C.mais(); },
+    /* o campeonato: se está escolhido, em que circuito é a próxima corrida e qual é, com que luz se corre (a da corrida em que se está ou a da próxima), e os botões que junta ao menu */
+    get camp() { return G.camp; }, circuito: () => G.camp ? C.circuito() : "", onde: () => "Corrida " + (C.proxima().n + 1), luz: () => X ? X.camp >= 0 ? C.luz(X.camp) : "" : G.camp ? C.luz() : "", mais() { if (G.camp) C.mais(); },
     larga() { const sm = J.som(); if (sm && X) sm.pelotao([]); if (X && X.camp >= 0) C.deixa(X); X = null; veste(null); tMeta = -1; festa = 0; vozes = []; faixa.className = "bo-faixa"; chega.className = "bo-chegada"; for (const n of nomes) n.style.opacity = "0"; raiz.classList.remove("cone", "festa"); },
     outraPista() { V = null; X = null; F = null; }
   };

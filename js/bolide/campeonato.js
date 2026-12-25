@@ -44,11 +44,11 @@ export function campeonato(J, G) {
       const p = l[j] ? l[j].indexOf("0") + 1 : 0, li = el("li", { class: e.luz + (p ? " feita" + (p === 1 ? " ganha" : "") : l.length ? j === a ? " agora" : " falta" : ""), "aria-label": "Corrida " + (j + 1) + ", " + circuito(e.pista) + ", " + (e.luz === "fim" ? "ao fim da tarde" : "de dia") + (p ? ": " + ord(p) + " lugar" : l.length && j === a ? ": a seguir" : "") }, contorno(CIRCUITOS[e.pista], 40, 27) + "<b>" + (p ? ord(p) : j + 1) + "</b>"); senhas.appendChild(li);
     });
   }
-  /* Quantas linhas cabem num ecrã pequeno: o primeiro, quem joga e quem anda à volta dele. As outras (longe) só aparecem onde há sítio. */
+  /* Num ecrã pequeno cabem seis linhas, ou cinco: o primeiro, quem joga e quem anda à volta dele. As outras (longe, e a sexta, quase) só aparecem onde há sítio. */
   function perto(pos) { const l = []; for (const p of [1, pos, pos - 1, pos + 1, 2, pos - 2, pos + 2, 3, 4, 5, 6]) if (p >= 1 && p <= CARROS && !l.includes(p) && l.length < 6) l.push(p); return l; }
   function classificacao(quadro) {
     const t = CP.tabela(r()), ol = el("ol", { class: "bo-classe bo-pontos", "aria-label": "Classificação do campeonato" }), v = perto(t.find(q => q.id === "eu").pos);
-    for (const q of t) { const eu = q.id === "eu", li = el("li", { class: (eu ? "eu" : "") + (v.includes(q.pos) ? "" : " longe") }, "<b>" + q.pos + "</b><i></i><span></span><em>" + q.p + "</em>"); li.children[1].style.background = cor(q.id); li.children[2].textContent = eu ? settings.name || "Tu" : LC.RIVAIS.find(x => x.id === q.id).nome; ol.appendChild(li); } quadro.appendChild(ol); return [ol, t];
+    for (const q of t) { const eu = q.id === "eu", li = el("li", { class: (eu ? "eu" : "") + (["", "", "", "", "", " quase"][v.indexOf(q.pos)] ?? " longe") }, "<b>" + q.pos + "</b><i></i><span></span><em>" + q.p + "</em>"); li.children[1].style.background = cor(q.id); li.children[2].textContent = eu ? settings.name || "Tu" : LC.RIVAIS.find(x => x.id === q.id).nome; ol.appendChild(li); } quadro.appendChild(ol); return [ol, t];
   }
   /* Depois de uma corrida, a classificação aparece como estava e as linhas mudam para o lugar novo, com os pontos a subir. */
   function troca(ol, t) {
@@ -57,17 +57,17 @@ export function campeonato(J, G) {
     setTimeout(() => { if (!ol.isConnected) return; const t1 = performance.now(); l.forEach((li, j) => { li.style.transition = "transform " + MUDA + "ms cubic-bezier(.3,.7,.2,1)"; li.style.transform = ""; li.children[0].textContent = t[j].pos; }); sound.place(); (function sobe() { const k = Math.min(1, (performance.now() - t1) / MUDA); l.forEach((li, j) => { li.children[3].textContent = Math.round(era[j].p + (t[j].p - era[j].p) * k); }); if (k < 1 && ol.isConnected) requestAnimationFrame(sobe); })(); }, ESPERA);
   }
   function capa() {
-    const l = r(), c = M.camp, eu = l.length && CP.tabela(l).find(q => q.id === "eu"), v = eu && eu.l.filter(p => p === 1).length; copo.innerHTML = acabou() && eu.pos <= 3 ? taca(eu.pos) : ""; copo.className = "bo-taca" + (copo.innerHTML ? " p" + eu.pos : ""); raiz.classList.toggle("final", acabou());
+    const l = r(), c = M.camp, eu = l.length && CP.tabela(l).find(q => q.id === "eu"), v = eu && eu.l.filter(p => p === 1).length; copo.innerHTML = acabou() && eu.pos <= 3 ? taca(eu.pos) : ""; copo.className = "bo-taca p" + (eu && eu.pos); raiz.classList.toggle("com-taca", !!copo.innerHTML);
     if (!l.length) { const min = Math.round((G.voltas * 85 + 25) * FIM / 300) * 5; poe(D.capa, "Campeonato"); poe(D.sub, "Seis corridas, dez carros, uma taça"); D.dados.textContent = "Ao todo, cerca de " + (min < 60 ? min + " minutos" : Math.floor(min / 60) + " h" + (min % 60 ? " " + min % 60 : "")) + ". Podes parar entre corridas e continuar noutro dia."; }
     else if (!acabou()) { poe(D.capa, "Campeonato"); poe(D.sub, CP.situacao(l)); D.dados.textContent = nivel(c.nivel).nome + ", " + voltas(c.voltas) + ". Na próxima corrida partes em " + ord(CP.lugar(l)) + "."; }
-    else { poe(D.capa, eu.pos === 1 ? "O título é teu!" : ord(eu.pos) + " lugar"); poe(D.sub, eu.p + " pontos" + (v ? ", com " + (v === 1 ? "uma vitória" : v + " vitórias") : "")); D.dados.textContent = "Campeonato em " + nivel(c.nivel).nome + ", " + voltas(c.voltas) + " por corrida." + (eu.pos > 3 ? " Há taça para os três primeiros." : ""); }
+    else { poe(D.capa, eu.pos === 1 ? "O título\né teu!" : ord(eu.pos) + " lugar"); poe(D.sub, nivel(c.nivel).nome + ": " + eu.p + " pontos" + (v ? ", " + (v === 1 ? "uma vitória" : v + " vitórias") : "")); D.dados.textContent = eu.pos > 3 ? "Há taça para os três primeiros." : ""; }
   }
   /* Devolve o botão grande. escolhas: desenha os níveis e as voltas, quando ainda não se começou. */
   function painel(quadro, escolhas) {
     const l = r(), sobe = acabou() && CP.tabela(l)[0].id === "eu" ? LC.NIVEIS[LC.NIVEIS.indexOf(nivel(M.camp.nivel)) + 1] : null; capa(); calendario(); if (deixada) toast("Essa corrida não contou. Podes corrê-la outra vez.", 3500); deixada = false;
     if (!l.length) { escolhas(); return ["Começar", J.parte]; }
     const [ol, t] = classificacao(quadro); if (novidade) { troca(ol, t); if (t[0].id === "eu" && (acabou() || CP.falta(l).dono && !CP.falta(l.slice(0, -1)).dono)) { fx.confetti(); sound.win(); vibrate([30, 50, 30, 50, 70]); } else if (acabou() && t.find(q => q.id === "eu").pos <= 3) sound.win(); } novidade = false;
-    return !acabou() ? ["Corrida " + (l.length + 1) + ": " + circuito(ETAPAS[l.length].pista), J.parte] : sobe ? ["Subir a " + sobe.nome, () => outro(sobe.id), J.ICO.sobe] : ["Outro campeonato", () => outro(), J.ICO.outra];
+    return !acabou() ? ["Corrida " + (l.length + 1) + "<i>: " + circuito(ETAPAS[l.length].pista) + "</i>", J.parte] : sobe ? ["Subir a " + sobe.nome, () => outro(sobe.id), J.ICO.sobe] : ["Outro campeonato", () => outro(), J.ICO.outra];
   }
   function outro(id) { if (id) G.nivel = id; M.camp = null; guarda(); sound.tap(); J.painel(); }
   /* Os botões que se juntam aos de sempre. */
@@ -80,8 +80,8 @@ export function campeonato(J, G) {
 
   premeia();
   return {
-    proxima, comeca, chegou, adianta, fecha, deixa, vivo, painel, mais, naGrelha: () => CP.naGrelha(r()), pontos: p => "+" + CP.PONTOS[p - 1], onde: k => "Corrida " + (k + 1) + " de " + FIM,
+    proxima, comeca, chegou, adianta, fecha, deixa, vivo, painel, capa, mais, naGrelha: () => CP.naGrelha(r()), pontos: p => "+" + CP.PONTOS[p - 1], onde: k => "Corrida " + (k + 1) + " de " + FIM,
     circuito: () => ETAPAS[n()].pista, luz: k => ETAPAS[k === undefined ? n() : k].luz,
-    taca(id) { const p = M.tacas[id]; return !p ? ["Por correr", false] : p <= 3 ? ["Taça de " + METAL[p], p === 1] : [ord(p) + " lugar", false]; }
+    taca(id) { const p = M.tacas[id]; return !p ? ["Por correr", false] : p <= 3 ? [METAL[p][0].toUpperCase() + METAL[p].slice(1), p === 1] : [ord(p) + " lugar", false]; }
   };
 }

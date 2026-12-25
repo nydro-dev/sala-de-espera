@@ -1,12 +1,13 @@
 /* Bólide, o campeonato contra o computador: as regras (sem ecrã) e os ecrãs, da escolha à taça. As corridas em si estão em corrida.teste.mjs. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { bancada, guardado, ecras, cabeNoPainel } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import "../js/logic/campeonato.js";
-const B = globalThis.SalaLogica.bolide, LC = globalThis.SalaLogica.corrida, CP = globalThis.SalaLogica.campeonato, N = CP.QUEM.length;
+const B = globalThis.SalaLogica.bolide, LC = globalThis.SalaLogica.corrida, CP = globalThis.SalaLogica.campeonato, N = CP.QUEM.length, { abre } = bancada();
 
 /* ---------- Sem ecrã ---------- */
 /* A sorte dos testes, sempre a mesma; e ordens de chegada tiradas dela. */
@@ -76,4 +77,17 @@ test("diz por palavras o que falta, sem nunca errar nas contas", () => {
 test("um campeonato guardado que não faça sentido não se abre", () => {
   const bom = { nivel: "medio", voltas: 3, r: ["1023456789", "0213456789"] }; assert.deepEqual(CP.le({ ...bom, mais: 1 }), bom); assert.deepEqual(CP.le(JSON.parse(JSON.stringify(bom))), bom); assert.notEqual(CP.le(bom).r, bom.r); assert.equal(CP.escreve(CP.ordem("4017235896")), "4017235896");
   for (const mau of [null, undefined, "", 3, [], {}, { ...bom, nivel: "impossivel" }, { ...bom, nivel: "constructor" }, { ...bom, voltas: "3" }, { ...bom, voltas: 0 }, { ...bom, voltas: 1.5 }, { ...bom, voltas: 1e9 }, { ...bom, r: [] }, { ...bom, r: "1023456789" }, { ...bom, r: Array(7).fill("1023456789") }, { ...bom, r: ["1023456788"] }, { ...bom, r: ["102345678"] }, { ...bom, r: ["1023456789", 1023456789] }, { ...bom, r: ["1023456789", null] }, { ...bom, r: [["1", "0"]] }, { ...bom, r: { length: 1, 0: "1023456789" } }]) assert.equal(CP.le(mau), null, JSON.stringify(mau));
+});
+
+/* ---------- No ecrã ---------- */
+const MEU = { pedais: 2, vezes: 9, tipo: "corrida", opc: { luz: "auto" } }, CAMP = { nivel: "medio", voltas: 3 }, ate = (p, f, v) => p.waitForFunction(f, v, { timeout: 60000 }), texto = (p, s) => p.locator(s).textContent();
+/* cada altura do campeonato, com as frases mais compridas que lá cabem */
+const ALTURAS = {
+  "por começar": [], "a meio": ["1302456789", "9012345678"], "à frente": ["0912345678", "0912345678"], "a última": ["1023456789", "0213456789", "1023456789", "0213456789", "1023456789"], "o título": ["1302456789", "3012456789", "0132456789", "1230456789", "0312465789", "0132456789"], "segundo": Array(6).fill("1023456789"), "terceiro": Array(6).fill("1203456789"), "último": Array(6).fill("1234567890")
+};
+const poe = (p, r) => p.evaluate(([c, r]) => { const { M, K, menu } = J(); K.G.camp = true; M.camp = r.length ? { ...c, r } : null; Object.assign(M.tacas, { facil: 1, medio: 2, dificil: 3, extremo: 10 }); menu(); }, [CAMP, r]);
+
+test("cabe tudo no campeonato: por começar, a meio, na última corrida e acabado, em todos os ecrãs, sem nada cortado nem por cima de nada", async () => {
+  const { p, c, erros } = await abre({ parado: true, guardado: { settings: { sala3d: "nao", theme: "light", anim: "reduced", name: "Bartolomeu Dias" }, bolide: MEU } }), faltas = [], percorre = await ecras(p, c, faltas); await p.evaluate(() => { J().s.desenha = () => {}; });
+  for (const [fase, r] of Object.entries(ALTURAS)) { await poe(p, r); await percorre(fase, cabeNoPainel); } assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
 });
