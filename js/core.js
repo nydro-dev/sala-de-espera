@@ -783,6 +783,7 @@
     html += '<div class="breakdown">' + (o.breakdown || []).map(r => '<div><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join("") +
       '<div class="total"><span>Total</span><span>' + fmtNum(o.score) + ' ' + esc(unit) + '</span></div></div>';
     box.innerHTML = html;
+    const vitrina = counts && Sala.trofeus && Sala.trofeus.noFim(); if (vitrina) box.appendChild(vitrina); /* peça nova na vitrina (js/trofeus.js) */
     let nameInput = null;
     if (res.pos && !settings.name) {
       const f = el("div", { class: "field col" }, '<label for="res-name">O teu nome no ranking</label>');
