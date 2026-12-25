@@ -127,6 +127,7 @@
   }
   function vibrate(p) {
     if (!settings.vibrate) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; /* antes do primeiro toque o browser recusa */
     if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} return; }
     if (!IOS) return;
     /* Um padrão vira um toque por cada vibração (máximo três), espaçados como no padrão. */
