@@ -19,7 +19,7 @@ const APANHADO = {
 };
 
 export function abre(sitio, G) {
-  const M = G.guardado(), raiz = document.documentElement, RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const M = G.guardado(); NIVEIS.forEach((n, i) => { const q = M.n[n.id]; if (q && q.e[0]) M.aberto = Math.max(M.aberto, Math.min(NIVEIS.length, i + 2)); }); /* quem já tinha feito a última fuga de antes tem a seguinte aberta */ const raiz = document.documentElement, RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
   const R = el("div", { class: "fu" }, `
     <canvas class="fu-tela" role="img" aria-label="O hospital, visto de cima"></canvas><div class="fu-aperto" aria-hidden="true"></div>
     <div class="fu-toque" aria-hidden="true"><div class="fu-anel"><i></i></div></div><div class="fu-sinais" aria-hidden="true"></div>
@@ -41,12 +41,12 @@ export function abre(sitio, G) {
     poe(D.sobre, sobre); poe(D.tit, tit); poe(D.txt, txt); D.est.innerHTML = est || ""; D.niveis.textContent = ""; D.botoes.textContent = ""; D.botoes.append(...bs.filter(Boolean)); D.painel.scrollTop = 0; const p = D.botoes.querySelector(".primary"); if (p && RATO) p.focus({ preventScroll: true });
   }
   function menu() {
-    poeModo("menu"); const r = feito(nivel); painel("Fuga " + (nivel + 1) + " de " + NIVEIS.length, N().nome, r && r.ms ? "O teu melhor tempo: " + tempo(r.ms) : N().foge ? "Aqui não há segredos: é correr." : "Já passa da meia-noite. Sai de fininho.", [botao("Fugir", parte, true)]);
+    poeModo("menu"); const r = feito(nivel); painel("Fuga " + (nivel + 1) + " de " + NIVEIS.length, N().nome, r && r.ms ? "O teu melhor tempo: " + tempo(r.ms) : N().foge ? "Aqui não há segredos: é correr." : nivel >= 12 ? "Segunda noite. Voltaste por causa das chaves." : "Já passa da meia-noite. Sai de fininho.", [botao("Fugir", parte, true)]);
     NIVEIS.forEach((n, i) => { const f = feito(i), ab = i < M.aberto, b = el("button", { type: "button", class: i === nivel ? "on" : "", "aria-pressed": String(i === nivel), "aria-label": "Fuga " + (i + 1) + ", " + n.nome + (ab ? f ? ", " + (f.e[0] + f.e[1] + f.e[2]) + " de 3 estrelas" : ", por fazer" : ", fechada") }, ab ? "<b>" + (i + 1) + "</b><span>" + [0, 1, 2].map(k => '<i class="' + (f && f.e[k] ? "on" : "") + '"></i>').join("") + "</span>" : ICO.fechado); b.disabled = !ab; b.onclick = () => { if (i === nivel) return parte(); sound.loica(); carrega(i); guarda(); menu(); const a = D.niveis.children[i]; if (a) a.focus({ preventScroll: true }); }; D.niveis.appendChild(b); });
   }
   function parte() {
     const a = Sala.audio && Sala.audio(); if (a && !sm) try { sm = som(a); } catch (e) { sm = null; }
-    carrega(nivel); guarda(); C.salta(); poe(D.nome, (nivel + 1) + ". " + N().nome); D.p.classList.remove("on"); D.k.classList.remove("on"); D.k.hidden = !S.M.cartao; if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
+    carrega(nivel); guarda(); ronco = 0; C.salta(); poe(D.nome, (nivel + 1) + ". " + N().nome); D.p.classList.remove("on"); D.k.classList.remove("on"); D.k.hidden = !S.M.cartao; if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
     const d = RATO && N().tecla || N().dica; tDica = (falhas[nivel] || 0) < 3 ? 6.5 : 0; poe(D.dica, tDica ? d : ""); diz(N().nome + ". " + d); poeModo("corre"); ult = 0;
   }
   function pausa() { if (modo !== "corre") return; poeModo("pausa"); painel("Em pausa", N().nome, N().dica, [botao("Continuar", continua, true), botao("Recomeçar", parte), botao("Outra fuga", menu), botao(M.musica ? "Música: ligada" : "Música: desligada", () => { M.musica = !M.musica; guarda(); poeModo("corre"); pausa(); })]); }
@@ -58,7 +58,7 @@ export function abre(sitio, G) {
     }
     const e = F.estrelas(S).map(Number), ms = Math.round(S.t * 1000), a = M.n[N().id] || { ms: 0, e: [0, 0, 0] }, rec = a.ms && ms < a.ms, ultima = nivel + 1 === NIVEIS.length; M.n[N().id] = { ms: a.ms ? Math.min(a.ms, ms) : ms, e: a.e.map((x, i) => +(x || e[i])) }; M.aberto = Math.max(M.aberto, Math.min(NIVEIS.length, nivel + 2)); falhas[nivel] = 0; guarda(); Sala.stats.record(G.ID, "fugas", { time: Math.round(S.t), score: e[0] + e[1] + e[2] });
     poeModo("resultado"); const nomes = ["Saíste", "Levaste o pastel", N().foge ? "Em menos de " + N().foge + " s" : "Ninguém deu por ti"];
-    painel("Fuga " + (nivel + 1) + (rec ? " · novo recorde" : ""), ultima ? "Cá fora, finalmente!" : "Fugiste!", ultima ? "Sais para o ar da madrugada em " + tempo(ms) + ". Lá dentro, uma voz chama a tua senha." : "Em " + tempo(ms) + (a.ms && !rec ? " (o melhor: " + tempo(a.ms) + ")" : "") + ".", [ultima ? botao("Escolher outra", menu, true) : botao("Próxima fuga", () => { nivel++; parte(); }, true), botao("Repetir", parte), botao("Outra fuga", menu), botao("Partilhar", () => partilha(ms, e))],
+    painel("Fuga " + (nivel + 1) + (rec ? " · novo recorde" : ""), N().fim ? N().fim[0] : "Fugiste!", N().fim ? "Em " + tempo(ms) + ". " + N().fim[1] : "Em " + tempo(ms) + (a.ms && !rec ? " (o melhor: " + tempo(a.ms) + ")" : "") + ".", [ultima ? botao("Escolher outra", menu, true) : botao("Próxima fuga", () => { nivel++; parte(); }, true), botao("Repetir", parte), botao("Outra fuga", menu), botao("Partilhar", () => partilha(ms, e))],
       '<ul>' + e.map((x, i) => '<li class="' + (x ? "on" : "") + '" style="--i:' + i + '">' + ICO.estrela + "<span>" + esc(nomes[i]) + (x ? "" : '<em class="sr"> (falhou)</em>') + "</span></li>").join("") + "</ul>"); diz(D.tit.textContent + " " + (e[0] + e[1] + e[2]) + " de 3 estrelas."); if (e[1] && e[2]) fx.confetti();
   }
   function partilha(ms, e) { const n = e[0] + e[1] + e[2], l = [N().nome, "★".repeat(n) + "☆".repeat(3 - n)]; share({ title: "Fuga do hospital", sub: "Fuga " + (nivel + 1), big: tempo(ms), unit: "min", lines: l, text: "Fugi do hospital em " + tempo(ms) + " (" + l.join(", ") + ").\n" + SITE + "#/fuga" }); }
@@ -91,18 +91,20 @@ export function abre(sitio, G) {
   const sinais = new Map();
   function sinal(chave, x, y, z, texto, cls, beira) { let n = sinais.get(chave); if (!n) { n = el("b"); D.sinais.appendChild(n); sinais.set(chave, n); } const p = C.projeta(x, y, z), m = 30, X = beira ? lim(p.x, m, larg - m) : p.x, Y = beira ? lim(p.y, m + 74, alt - m) : p.y; poe(n, texto); const c = cls + (X !== p.x || Y !== p.y ? " fora" : ""); if (n.className !== c) n.className = c; n.style.transform = "translate(" + X.toFixed(1) + "px," + Y.toFixed(1) + "px)"; n._v = T; }
   function avisos(f) {
-    for (let i = 0; i < S.gente.length; i++) { const g = S.gente[i], X = g.px == null ? g.x : g.px + (g.x - g.px) * f, Z = g.pz == null ? g.z : g.pz + (g.z - g.pz) * f; if (g.cai > 0) sinal("g" + i, X, 1, Z, "✶", "tonto", true); else if (g.modo === "caca") sinal("g" + i, X, 1.75, Z, "!", "caca", true); else if (g.modo !== "ronda" || g.susto > .12) sinal("g" + i, X, 1.75, Z, "?", g.modo === "ronda" ? "leve" : "curioso", g.modo === "curioso"); }
+    for (let i = 0; i < S.gente.length; i++) { const g = S.gente[i]; if (g.dorme) { sinal("g" + i, g.x, 1.55, g.z, "Zzz", "sono"); continue; } const X = g.px == null ? g.x : g.px + (g.x - g.px) * f, Z = g.pz == null ? g.z : g.pz + (g.z - g.pz) * f; if (g.cai > 0) sinal("g" + i, X, 1, Z, "✶", "tonto", true); else if (g.modo === "caca") sinal("g" + i, X, 1.75, Z, "!", "caca", true); else if (g.modo !== "ronda" || g.susto > .12) sinal("g" + i, X, 1.75, Z, "?", g.modo === "ronda" ? "leve" : "curioso", g.modo === "curioso"); }
     S.camaras.forEach((c, i) => { if (S.semCamaras > 0) return; if (S.alarme > 0) sinal("c" + i, c.x, 2, c.z, "!", "caca", true); else if (c.susto > .1) sinal("c" + i, c.x, 2, c.z, "?", "leve"); });
-    if (S.eu.esc) sinal("eu", S.eu.x, S.eu.esc.tipo === "armario" ? 2.1 : 1.5, S.eu.z, S.eu.esc.visto ? "Viram-te!" : "Aqui estás tu", "eu" + (S.eu.esc.visto ? " mau" : ""));
+    if (S.eu.esc && S.eu.esc.tipo !== "elevador") sinal("eu", S.eu.x, S.eu.esc.tipo === "armario" ? 2.1 : 1.5, S.eu.z, S.eu.esc.visto ? "Viram-te!" : "Aqui estás tu", "eu" + (S.eu.esc.visto ? " mau" : ""));
     for (const [k, n] of sinais) if (n._v !== T) { n.remove(); sinais.delete(k); }
     const a = modo === "corre" && F.perto(S); if (D.acao.hidden !== !a) D.acao.hidden = !a; if (a) poe(D.acao, a.nome); poe(D.cam, S.semCamaras > 0 && S.camaras.length ? "Câmaras desligadas: " + Math.ceil(S.semCamaras) + " s" : ""); poe(D.tempo, tempo(S.t * 1000));
     const caca = S.gente.some(g => g.modo === "caca" && !g.cai); D.aperto.style.opacity = (caca ? .85 : lim((S.perigo - .3) * .8, 0, .5)).toFixed(2); D.aperto.classList.toggle("caca", caca);
   }
   function conta(e) {
     if (sm) sm.faz(e, e.x == null ? 1 : lim(1.25 - Math.hypot(e.x - S.eu.x, e.z - S.eu.z) / 14, .12, 1));
-    if (e.e === "barulho") C.anuncia(e.x, e.z, e.tipo === "cafe" ? Math.min(6, e.r) : 1.5, e.tipo === "cafe"); else if (e.e === "luz") C.luzes(); else if (e.e === "visto") { if (motion()) lento = .5; vibrate([25, 40, 45]); dica("Deram por ti! Corre e despista-os.", 2.4); } else if (e.e === "alarme") { vibrate([20, 40, 20]); dica("A câmara apanhou-te. Vem aí alguém!", 2.6); } else if (e.e === "perdeu") dica("Perderam-te o rasto.", 1.8); else if (e.e === "tombo") { vibrate(35); dica("Catrapum!", 1.3); }
+    if (e.e === "barulho") C.anuncia(e.x, e.z, e.tipo === "passos" ? 1.5 : Math.min(6, e.r), e.tipo !== "passos"); else if (e.e === "luz") C.luzes(); else if (e.e === "visto") { if (motion()) lento = .5; vibrate([25, 40, 45]); dica("Deram por ti! Corre e despista-os.", 2.4); } else if (e.e === "alarme") { vibrate([20, 40, 20]); dica("A câmara apanhou-te. Vem aí alguém!", 2.6); } else if (e.e === "apita") { vibrate(20); dica("Fiu-fiu! Alguém ouviu isso de certeza.", 1.8); } else if (e.e === "acorda") { vibrate([15, 30, 15]); dica("Acordou!", 1.4); } else if (e.e === "bata") { vibrate(12); dica("De bata, ninguém desconfia. Devagar…", 2.4); } else if (e.e === "perdeu") dica("Perderam-te o rasto.", 1.8); else if (e.e === "tombo") { vibrate(35); dica("Catrapum!", 1.3); }
     else if (e.e === "pastel") { D.p.classList.add("on"); vibrate(12); dica("Um pastel de nata para o caminho.", 1.8); } else if (e.e === "cartao") { D.k.classList.add("on"); vibrate(12); dica("Tens o cartão da porta vermelha.", 2.2); } else if (e.e === "trancada") dica("Com alguém atrás de ti, a porta não abre.", 2.4); else if (e.e === "apanhado") vibrate([60, 50, 90]); else if (e.e === "fugiu") vibrate([20, 40, 20, 40, 60]);
   }
+  /* quem dorme ali perto ressona */
+  let ronco = 0; function ressona() { if (!sm || T < ronco) return; const d = Math.min(...S.gente.filter(g => g.dorme).map(g => Math.hypot(g.x - S.eu.x, g.z - S.eu.z))); if (d < 8) { ronco = T + 2.6; sm.faz({ e: "ronco" }, lim(1.2 - d / 8, .15, 1)); } }
   function dica(t, s) { poe(D.dica, t); tDica = s; }
 
   /* ---------- Cada imagem ---------- */
@@ -117,7 +119,7 @@ export function abre(sitio, G) {
     if (modo === "corre") {
       if (modal.isOpen || document.hidden) { pausa(); return; } ult = agora; T += dt; adapta(dt); let v = 1; if (lento > 0) { lento -= dt; v = .35; } sobra += dt * v; let n = 0;
       while (sobra >= DT && n++ < 8 && !S.fim) { sobra -= DT; const k = pega(); antes(S.eu); S.gente.forEach(antes); S.limpeza.forEach(antes); F.passo(S, k); for (const e of S.ev.slice()) conta(e); } if (n > 8) sobra = 0;
-      if (tDica > 0 && (tDica -= dt) <= 0) poe(D.dica, ""); if (S.fim) { fim = 0; poeModo("cai"); poe(D.dica, ""); D.acao.hidden = true; } desenha(dt, S.fim ? 1 : lim(sobra / DT, 0, 1)); avisos(lim(sobra / DT, 0, 1)); return;
+      ressona(); if (tDica > 0 && (tDica -= dt) <= 0) poe(D.dica, ""); if (S.fim) { fim = 0; poeModo("cai"); poe(D.dica, ""); D.acao.hidden = true; } desenha(dt, S.fim ? 1 : lim(sobra / DT, 0, 1)); avisos(lim(sobra / DT, 0, 1)); return;
     }
     if (modo === "cai") { ult = agora; T += dt; fim += dt; if (S.fim === "fugiu" && fim > .9) festa = true; desenha(dt, 1); if (S.fim !== "fugiu") avisos(1); if (fim > (S.fim === "fugiu" ? 1.5 : 1.05)) acaba(); return; }
     if (agora - ult < (modo === "menu" ? 32 : 90)) return; if (modo !== "menu" || !motion()) { if (semMenu > 6) return; semMenu++; } ult = agora; T += dt; desenha(dt, 1); /* no menu, um passeio devagar; parado, não se gasta bateria */

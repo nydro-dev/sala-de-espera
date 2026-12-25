@@ -1,8 +1,8 @@
-/* Sala de Espera — Fuga do hospital: sair de fininho, a meio da noite, sem ninguém dar por isso. Doze fugas em 3D, vistas de cima.
+/* Sala de Espera — Fuga do hospital: sair de fininho, a meio da noite, sem ninguém dar por isso. Dezoito fugas em 3D, em duas noites, vistas de cima.
    Isto é só o que o menu precisa de saber. As regras estão em js/logic/fuga.js, os mapas em js/data/fuga-niveis.js e o resto em js/fuga/, e só se carregam ao abrir. */
 (function () {
   "use strict";
-  const { el, store } = Sala, ID = "fuga", TOTAL = 12;
+  const { el, store } = Sala, ID = "fuga", TOTAL = 18;
   /* O que está guardado pode vir de uma importação: só se aproveita o que faz sentido. n: por nível, { ms, e: [saiu, pastel, invisível] }. */
   function guardado() {
     const g = store.get(ID, null) || {}, n = {}; if (g.n && typeof g.n === "object") for (const k in g.n) { const q = g.n[k]; if (/^[a-z]{1,12}$/.test(k) && q && typeof q === "object") n[k] = { ms: q.ms > 0 ? Math.round(+q.ms) : 0, e: [0, 1, 2].map(i => +!!(Array.isArray(q.e) && q.e[i])) }; }
@@ -31,6 +31,7 @@
       "<h4>Se correrem atrás de ti</h4><p>És um pouco mais rápido. Dobra esquinas até te perderem de vista, e depois esconde-te. Enquanto te perseguem, a saída não abre, exceto nas fugas em que a corrida começa logo.</p>" +
       "<h4>O botão</h4><p>Aparece quando há alguma coisa para fazer (um toque rápido no ecrã, ou a barra de espaços, faz o mesmo): esconder num <b>armário</b> ou no <b>carro da roupa</b>, tirar um <b>café</b> para chamar atenções, desligar as <b>câmaras</b> no quadro, apagar a <b>luz</b>.</p>" +
       "<h4>Chão molhado</h4><p>A Dona Amélia da limpeza não faz queixa de ninguém e o carro dela tapa-te. No chão que deixa molhado tu escorregas, mas quem vier a correr atrás de ti cai.</p>" +
+      "<h4>A segunda noite</h4><p>Os <b>brinquedos</b> apitam se os pisares. Quem <b>dorme</b> não vê, mas acorda com barulho ou se passares mesmo encostado. O <b>elevador</b> despista quem te segue, só que faz «plim» ao chegar. De <b>bata branca</b> passas por médico, desde que andes devagar e não te chegues muito; os médicos a sério é que não se deixam enganar.</p>" +
       "<h4>Estrelas</h4><p>Uma por saíres, outra por levares o <b>pastel de nata</b> e outra se ninguém der por ti (nas perseguições, se saíres a tempo). Se um nível não estiver a sair, ao fim de quatro tentativas podes passar à frente.</p>",
     mount, unmount, save() { if (jogo) jogo.pausa(); }, jogo: () => jogo
   });

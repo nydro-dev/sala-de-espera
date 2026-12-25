@@ -10,13 +10,13 @@ const { NIVEIS } = F, furtivos = NIVEIS.filter(n => !n.foge), guardado = p => p.
 
 /* Sempre a correr pelo caminho mais curto, sem olhar a nada. */
 function aDireito(N) {
-  const S = F.nova(N), alvos = [S.M.cartao, S.M.saida].filter(Boolean);
-  for (const a of alvos) for (let n = 0; n < 3000 && !S.fim && Math.hypot(S.eu.x - a.x, S.eu.z - a.z) > .5; n++) { const c = F.caminho(S.M, S.eu, a); if (!c) { F.passo(S, { x: 0, z: 0 }); continue; } const p = c[Math.min(c.length - 1, Math.hypot(c[0].x - S.eu.x, c[0].z - S.eu.z) < .3 ? 1 : 0)], d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z) || 1; F.passo(S, { x: (p.x - S.eu.x) / d, z: (p.z - S.eu.z) / d }); }
-  for (let k = 0; k < 900 && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); return S;
+  const S = F.nova(N), M = S.M, corre = (a, r) => { for (let n = 0; n < 3000 && !S.fim && Math.hypot(S.eu.x - a.x, S.eu.z - a.z) > r; n++) { const c = F.caminho(M, S.eu, a); if (!c) { F.passo(S, { x: 0, z: 0 }); continue; } const p = c[Math.min(c.length - 1, Math.hypot(c[0].x - S.eu.x, c[0].z - S.eu.z) < .3 ? 1 : 0)], d = Math.hypot(p.x - S.eu.x, p.z - S.eu.z) || 1; F.passo(S, { x: (p.x - S.eu.x) / d, z: (p.z - S.eu.z) / d }); } };
+  const sobe = M.elevadores.find(u => F.caminho(M, S.eu, u)); if (sobe) { corre(sobe, .5); F.passo(S, { x: 0, z: 0, acao: true }); for (let k = 0; k < 130 && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); }
+  for (const a of [M.cartao, M.saida].filter(Boolean)) corre(a, .5); for (let k = 0; k < 900 && !S.fim; k++) F.passo(S, { x: 0, z: 0 }); return S;
 }
 
-test("doze fugas, com mapas direitos, e o que o menu diz bate certo", () => {
-  assert.equal(NIVEIS.length, 12); assert.equal(new Set(NIVEIS.map(n => n.id)).size, 12); assert.match(readFileSync("js/games/fuga.js", "utf8"), /TOTAL = 12;/);
+test("dezoito fugas, com mapas direitos, e o que o menu diz bate certo", () => {
+  assert.equal(NIVEIS.length, 18); assert.equal(new Set(NIVEIS.map(n => n.id)).size, 18); assert.match(readFileSync("js/games/fuga.js", "utf8"), /TOTAL = 18;/);
   for (const n of NIVEIS) { assert.equal(new Set(n.mapa.map(l => l.length)).size, 1, n.id + ": linhas com larguras diferentes"); assert.match(n.id, /^[a-z]{1,12}$/); const t = n.mapa.join(""); for (const c of ["@", "E", "*"]) assert.equal(t.split(c).length, 2, n.id + ": tem de haver um " + c); assert.ok(n.nome && n.dica); }
 });
 
@@ -31,6 +31,22 @@ test("correr a direito para a saída não chega: é preciso ir de fininho", () =
 test("parado à partida ninguém dá por nós, e os mesmos comandos dão sempre a mesma fuga", () => {
   for (const N of furtivos) { const S = F.nova(N); for (let k = 0; k < 60 * 20; k++) F.passo(S, { x: 0, z: 0 }); assert.equal(S.vistos, 0, N.id); assert.equal(S.fim, F.nova(N).fim, N.id); }
   const um = () => { const S = F.nova(NIVEIS[7]); for (let k = 0; k < 1500; k++) F.passo(S, { x: Math.sin(k / 40), z: -Math.cos(k / 90), acao: k % 200 === 0 }); return JSON.stringify([S.eu, S.gente, S.t, S.fim]); }; assert.equal(um(), um());
+});
+
+/* Um nível pequeno, só para experimentar uma regra: quem foge à esquerda, alguém à direita. */
+const prova = (gente, linha = "#@.........A#", o = {}) => F.nova({ id: "prova", ambiente: 1, mapa: ["######E######", "#...........#", "#...........#", linha, "#...........#", "#############"].map(l => l.padEnd(13, "#")), gente, ...o }), espera = (S, s, k = {}) => { const ev = []; for (let i = 0; i < s * 60 && !S.fim; i++) { F.passo(S, { x: 0, z: 0, ...k, acao: k.acao && !i }); ev.push(...S.ev.map(e => e.e)); } return ev; };
+
+test("a segunda noite: brinquedos, sestas, elevador e bata fazem o que prometem", () => {
+  let S = prova([{ rota: "A", olha: 0 }], "#@.t....A..#"); let ev = espera(S, 1.8, { x: .5 }); assert.ok(ev.includes("apita") && ev.includes("ouviu"), "o brinquedo ouve-se");
+  S = prova([{ rota: "A", olha: 180, dorme: true }], "#@....A.....#"); espera(S, 2, { x: .3 }); assert.equal(S.vistos, 0); assert.ok(S.gente[0].dorme, "a dormir não se vê"); assert.ok(espera(S, 1, { x: 1 }).includes("acorda"), "passos a correr acordam");
+  S = prova([{ tipo: "seguranca", rota: "A", olha: 180 }], "#@....j...A.#"); S.eu.x = 6.3; S.eu.z = 3.5; const T = structuredClone(S); espera(T, 2); assert.ok(T.vistos, "sem bata, apanha-se com os olhos");
+  espera(S, 3, { acao: true }); assert.ok(S.eu.bata); assert.equal(S.vistos, 0, "de bata, não desconfiam"); espera(S, 1, { x: -1 }); assert.ok(S.gente[0].susto > .3 || S.vistos, "a correr, desconfiam");
+  S = prova([{ tipo: "medico", rota: "A", olha: 180, muda: { ve: 9 } }], "#@....j...A.#"); S.eu.x = 6.3; espera(S, 3, { acao: true }); assert.ok(S.vistos, "os médicos não se enganam");
+  S = prova([], "#u.@......#u#"); S.eu.x = 1.5; S.eu.z = 3.4; ev = espera(S, 2.2, { acao: true }); assert.ok(ev.includes("plim")); assert.ok(Math.abs(S.eu.x - 11.5) < .1 && !S.eu.esc);
+});
+
+test("quem já tinha feito a décima segunda fuga encontra a seguinte aberta", async () => {
+  const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { aberto: 12, ult: 11, n: { porta: { ms: 30000, e: [1, 0, 0] } } } } }); assert.equal(await p.locator(".fu-niveis button:not(:disabled)").count(), 13); assert.deepEqual(erros, []); await c.close();
 });
 
 async function abre(o = {}) {
@@ -65,11 +81,11 @@ test("no telemóvel: o polegar anda devagar perto e corre longe, e quem é apanh
 
 test("um progresso estragado ou inventado não impede o jogo de abrir", async () => {
   const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { n: { sala: { ms: "<b>", e: "x" }, "<img>": { ms: 1, e: [1, 1, 1] }, cafe: null }, aberto: 999, ult: -3 } } });
-  assert.equal(await p.locator(".fu-niveis button:not(:disabled)").count(), 12); assert.equal(await p.locator(".fu-niveis i.on").count(), 0); assert.equal(await p.locator(".fu img").count(), 0); assert.deepEqual(erros, []); await c.close();
+  assert.equal(await p.locator(".fu-niveis button:not(:disabled)").count(), 18); assert.equal(await p.locator(".fu-niveis i.on").count(), 0); assert.equal(await p.locator(".fu img").count(), 0); assert.deepEqual(erros, []); await c.close();
 });
 
 test("cabe tudo, com o entalhe e a barra do sistema: menu, jogo, pausa e resultado", async () => {
-  const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { aberto: 12, ult: 6, n: { lavandaria: { ms: 61200, e: [1, 1, 0] } } } } }), cdp = await c.newCDPSession(p), faltas = [];
+  const { p, c, erros } = await abre({ parado: true, guardado: { fuga: { aberto: 18, ult: 6, n: { lavandaria: { ms: 61200, e: [1, 1, 0] } } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async fase => { for (const [width, height, top, right, bottom, left] of TELEMOVEIS) {
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right, bottom, left } }); await p.setViewportSize({ width, height }); await p.waitForFunction(w => innerWidth === w, width); await p.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))));
     for (const x of await p.evaluate(({ x, y, X, Y }) => {
