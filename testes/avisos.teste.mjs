@@ -114,13 +114,20 @@ const inscricao = (x, IOS) => async p => {
     PushManager.prototype.getSubscription = async () => i(); PushManager.prototype.subscribe = async o => { if (!o.userVisibleOnly) throw new Error(); tem(btoa(String.fromCharCode(...o.applicationServerKey)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")); return i(); };
   }, x.dados);
 };
+/* O Chrome 161 sem janela (o do GitHub) recusa sempre os avisos, mesmo autorizados. Nele, e só nele, guardam-se numa lista em vez de se mostrarem. */
+const autoriza = async p => { await p.context().grantPermissions(["notifications"], { origin: URL0.slice(0, -1) }); await p.addInitScript(() => { if (Notification.permission === "denied") Object.defineProperty(Notification, "permission", { value: "granted" }); }); };
+const semJanela = sw => sw.evaluate(() => {
+  if (Notification.permission !== "denied") return; const R = ServiceWorkerRegistration.prototype, l = new Map();
+  R.showNotification = async (title, o) => { l.delete(o.tag); l.set(o.tag, { title, body: o.body, tag: o.tag, close: () => l.delete(o.tag) }); }; R.getNotifications = async () => [...l.values()];
+  self.NotificationEvent = class extends ExtendableEvent { constructor(t, o) { super(t); this.notification = o.notification; } };
+});
 const entra = c => ({ online: { alcunha: c.alcunha, sessao: c.sessao } });
 
 test("na app: liga-se em Amigos, chega o aviso, tocar abre Amigos, e sair desliga", async () => {
   const a = await conta("Ana Ap"), b = await conta("Bento Ap"), [idb] = await junta(a, b), x = await aparelho("app");
-  const { p, c, erros } = await pagina(A.b, URL0, { sw: true, semRelogio: true, guardado: { ...entra(b), ...semAjuda }, antes: async p => { await p.context().grantPermissions(["notifications"], { origin: URL0.slice(0, -1) }); await inscricao(x)(p); } });
+  const { p, c, erros } = await pagina(A.b, URL0, { sw: true, semRelogio: true, guardado: { ...entra(b), ...semAjuda }, antes: async p => { await autoriza(p); await inscricao(x)(p); } });
   const sw = c.serviceWorkers()[0] || await c.waitForEvent("serviceworker"); await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 30000 });
-  await p.locator("#m-amigos").click(); const s = p.getByRole("switch", { name: "Avisos dos duelos" }); assert.equal(await s.getAttribute("aria-checked"), "false"); await s.click();
+  await semJanela(sw); await p.locator("#m-amigos").click(); const s = p.getByRole("switch", { name: "Avisos dos duelos" }); assert.equal(await s.getAttribute("aria-checked"), "false"); await s.click();
   await p.getByText("Avisos ligados neste aparelho").waitFor(); const chave = (await pede("GET", "avisos", null, b.sessao)).d.chave; assert.equal((await abre((await espera(1))[0], x, chave)).t, "Avisos ligados");
   /* O que o servidor manda, entregue ao service worker como o browser o entrega. */
   await p.evaluate(() => Sala.modal.close(true)); await du(a, { acao: "criar", para: [idb], jogo: "dobra", modo: "s4", tab: "0abc" }); const texto = JSON.stringify(await abre((await espera(1))[0], x, chave));
