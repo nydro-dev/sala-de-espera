@@ -1,7 +1,7 @@
 /* Sala de Espera — levar o progresso para outro aparelho ou endereço (Fase 7).
    Tudo o que a app guarda com o prefixo "sde:" vai num código de texto (ou num ficheiro):
    SDE1.<z|j>.<verificação>.<dados em base64url>, com z = comprimido (deflate) e j = sem compressão.
-   Não há nuvem nem servidor: o código passa de mão em mão (copiar e colar, ficheiro ou o # de um link,
+   Quem tem conta nem precisa disto (js/progresso.js guarda-o lá). Aqui não há servidor: o código passa de mão em mão (copiar e colar, ficheiro ou o # de um link,
    que nunca chega ao servidor). Importar substitui o que este aparelho tem, mas guarda antes uma cópia
    ("sde-bak", fora do prefixo, para não ir nas exportações) e deixa desfazer. */
 (function () {
@@ -34,8 +34,9 @@
     } catch (e) { return false; }
   }
 
-  async function encode() {
-    const json = JSON.stringify({ v: 1, t: Date.now(), d: snapshot() });
+  /* d: o que levar (tudo, se não se disser); mais: outros campos a juntar (js/progresso.js). */
+  async function encode(d, mais) {
+    const json = JSON.stringify(Object.assign({ v: 1, t: Date.now(), d: d || snapshot() }, mais));
     const raw = new TextEncoder().encode(json);
     let kind = "j", data = raw;
     if (canZip) { try { data = await pipe(raw, CompressionStream); kind = "z"; } catch (e) { data = raw; kind = "j"; } }
@@ -67,7 +68,7 @@
       if (fnv(u) !== m[2]) return { err: "O código está incompleto ou foi alterado. Copia-o outra vez, do princípio ao fim." };
       const o = JSON.parse(new TextDecoder().decode(u));
       if (!o || o.v !== 1 || !o.d || typeof o.d !== "object") return { err: "Este código é de uma versão que esta app não conhece. Atualiza a app e tenta outra vez." };
-      return { data: { v: 1, t: +o.t || 0, d: filtra(o.d) } };
+      return { data: { v: 1, t: +o.t || 0, d: filtra(o.d), s: o.s } };
     } catch (e) { return { err: "O código está incompleto ou foi alterado. Copia-o outra vez, do princípio ao fim." }; }
   }
 
@@ -95,6 +96,7 @@
     const keep = {}; let on = null;
     try { on = JSON.parse(localStorage.getItem(PFX + "online") || "null"); } catch (e) {}
     if (on && on.sessao) DA_SESSAO.forEach(k => { const v = localStorage.getItem(PFX + k); if (v != null) keep[PFX + k] = v; });
+    if (Sala.progresso) Sala.progresso.importou(); /* o que veio no código junta-se ao que está na conta, em vez de o substituir */
     if (!restore(o.d)) { toast("Não foi possível guardar o progresso neste aparelho."); return false; }
     if (on && on.sessao) { DA_SESSAO.forEach(k => localStorage.removeItem(PFX + k)); for (const k in keep) localStorage.setItem(k, keep[k]); }
     Sala.importing = true; /* nada em memória volta a escrever por cima */
@@ -163,13 +165,13 @@
     const b = backupInfo(); if (!b) return;
     modal.open({ title: "Desfazer a importação?", body: "<p>Volta o progresso que este aparelho tinha antes de importar (" + esc(summary(b.d).text) + "). O que foi importado perde-se.</p>", actions: [
       { label: "Cancelar" },
-      { label: "Desfazer", primary: true, onClick: () => { restore(b.d); try { localStorage.removeItem(BAK); } catch (e) {} Sala.importing = true; location.reload(); } }
+      { label: "Desfazer", primary: true, onClick: () => { restore(b.d); if (Sala.progresso) Sala.progresso.desfez(b); try { localStorage.removeItem(BAK); } catch (e) {} Sala.importing = true; location.reload(); } }
     ] });
   }
 
   /* Campo nas Definições (chamado pelo showSettings). */
   function settingsField() {
-    const f = el("div", { class: "field col" }, '<span class="lbl">Levar o progresso<small>Para outro aparelho ou para a app instalada: recordes, estatísticas, rivais e jogos a meio. Sem conta e sem nuvem.</small></span>');
+    const f = el("div", { class: "field col" }, '<span class="lbl">Levar o progresso<small>Para outro aparelho ou para a app instalada: recordes, estatísticas, rivais e jogos a meio. Não precisa de conta.</small></span>');
     const row = el("div", { class: "bk-row" });
     const bE = el("button", { class: "btn", type: "button" }, "Exportar"), bI = el("button", { class: "btn", type: "button" }, "Importar");
     bE.onclick = () => showExport(); bI.onclick = () => showImport();
@@ -186,5 +188,5 @@
     setTimeout(() => toast("Progresso importado. Bem-vindo de volta!"), 400);
   }
 
-  Sala.backup = { encode, decode, summary, snapshot, showExport, showImport, settingsField, afterLoad, hasData };
+  Sala.backup = { BAK, filtra, encode, decode, summary, snapshot, showExport, showImport, settingsField, afterLoad, hasData };
 })();

@@ -282,6 +282,6 @@
       if (N.recipesGain(S) >= 1) out.push({ text: "Convento pronto a fundar" });
       return out;
     },
-    help, mount, unmount, onKey, save
+    help, mount, unmount, onKey, save, esquece() { S = null; }
   });
 })();

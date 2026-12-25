@@ -58,6 +58,7 @@
     if (nova) { const f = row.querySelector(".dg"); if (f) f.focus({ preventScroll: true }); }
   }
   Sala.redesenhaDesafio = drawDaily;
+  Sala.noMenu = () => !active && !$("v-menu").hidden && !modal.isOpen;
   function shareDay(list, states) {
     const ds = daily.today();
     let total = 0;
@@ -108,6 +109,7 @@
     games.filter(g => g.ready).sort((a, b) => lugar(a) - lugar(b)).forEach(g => box.appendChild(tile(g)));
     arruma();
   }
+  Sala.redesenhaMenu = drawMenu;
   /* Põe à frente os que cabem no tempo escolhido; cada cartaz desliza para o sítio novo. */
   function arruma() {
     const box = $("m-cards"), l = [...box.children], antes = new Map(l.map(b => [b, b.getBoundingClientRect()]));
@@ -220,7 +222,7 @@
       const falta = g.dados && Sala.traz(g.dados); if (falta) espera(falta, body.board, g, abreJogo); else abreJogo();
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
-      drawMenu();
+      drawMenu(); if (Sala.progresso) Sala.progresso.agenda(900); /* o que se acabou de fazer vai para a conta */
       const t = saiuDe && document.querySelector('.mn-tile[data-g="' + saiuDe + '"]'); saiuDe = "";
       if (t) { if (menuY) t.focus({ preventScroll: true }); scrollTo(0, menuY); return; }
     }

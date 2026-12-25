@@ -219,7 +219,7 @@
       if (n) out.push({ text: n + " de " + N });
       return out;
     },
-    help, mount, unmount, tick, onKey, save
+    help, mount, unmount, tick, onKey, save, esquece() { P = null; }
   });
   Sala.concelhos = { prepara, pista, procura: t => { garante(); return procura(chave(t)); } }; /* para os testes */
 })();
