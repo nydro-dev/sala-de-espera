@@ -39,6 +39,8 @@ const TABELAS_AMIGOS = [
   /* estado: convite | lugar. */
   "CREATE TABLE IF NOT EXISTS mesa_gente (mesa INTEGER NOT NULL, conta INTEGER NOT NULL, estado TEXT NOT NULL, PRIMARY KEY (mesa, conta))",
   "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)",
+  /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. */
+  "CREATE TABLE IF NOT EXISTS partidas (conta INTEGER NOT NULL, mesa INTEGER NOT NULL, mao INTEGER NOT NULL, quando TEXT NOT NULL, ganhou INTEGER NOT NULL, PRIMARY KEY (conta, mesa, mao))",
   /* Avisos no telemóvel (server/lib/avisos.js), um por sessão. Saem com ela, seja qual for a maneira como acaba (sair, mudar a palavra-passe, apagar a conta). */
   "CREATE TABLE IF NOT EXISTS avisos (sessao TEXT PRIMARY KEY REFERENCES sessoes (chave) ON DELETE CASCADE, destino TEXT NOT NULL UNIQUE, chave TEXT NOT NULL, segredo TEXT NOT NULL, quando TEXT NOT NULL)",
   /* A chave que assina os avisos (id "servidor") e a assinatura em uso em cada serviço, até quando vale (segundos). */
@@ -203,7 +205,7 @@ export function alcunhaNova(a) {
 }
 
 /* ---------- Limpeza (prazos de apagamento, ver privacidade.html) ----------
-   Desafios do dia, tabuleiros enviados, denúncias, pedidos de amizade e duelos acabados: 90 dias. Duelos por acabar: 30 dias. Mesas de cartas: 12 horas paradas. Contas sem atividade há 12 meses: apagadas com tudo.
+   Desafios do dia, tabuleiros enviados, denúncias, pedidos de amizade, duelos e partidas à mesa acabados: 90 dias. Duelos por acabar: 30 dias. Mesas de cartas: 12 horas paradas. Contas sem atividade há 12 meses: apagadas com tudo.
    Corre de vez em quando, a reboque de um envio de resultado (não há tarefas agendadas no plano gratuito). */
 export async function limpar(env) {
   const DB = env.DB, d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d365 = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
@@ -221,6 +223,8 @@ export async function limpar(env) {
     DB.prepare("DELETE FROM convites WHERE conta IN (" + velhas + ")").bind(d365),
     DB.prepare("DELETE FROM diarios WHERE dia < ?1").bind(d90),
     DB.prepare("DELETE FROM tabuleiros WHERE quando < ?1").bind(d90),
+    DB.prepare("DELETE FROM partidas WHERE quando < ?1").bind(d90),
+    DB.prepare("DELETE FROM partidas WHERE conta IN (" + velhas + ")").bind(d365),
     DB.prepare("DELETE FROM denuncias WHERE quando < ?1").bind(d90),
     DB.prepare("DELETE FROM denuncias WHERE autor IN (" + velhas + ") OR nome IN (SELECT nome FROM contas WHERE visto < ?1)").bind(d365),
     DB.prepare("DELETE FROM sessoes WHERE usada < ?1").bind(fimDaSessao()),
@@ -239,7 +243,7 @@ export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncia
   .concat(env.DB.prepare("DELETE FROM mesas WHERE id IN (SELECT mesa FROM mesa_gente WHERE conta = ?1 AND estado = 'lugar')").bind(id), env.DB.prepare("DELETE FROM mesa_gente WHERE conta = ?1 OR mesa NOT IN (SELECT id FROM mesas)").bind(id))
   .concat(env.DB.prepare("DELETE FROM fantasmas WHERE duelo IN (SELECT id FROM duelos WHERE de = ?1 OR para = ?1)").bind(id))
   .concat(["amigos", "duelos"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE de = ?1 OR para = ?1").bind(id)))
-  .concat(["convites", "melhores", "diarios", "tabuleiros", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
+  .concat(["convites", "melhores", "diarios", "tabuleiros", "partidas", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));
 export const apagarConta = async (env, id) => { await tabelasAmigos(env); return env.DB.batch(apagarContaSQL(env, id)); };
 
