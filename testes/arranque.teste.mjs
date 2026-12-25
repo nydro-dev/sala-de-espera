@@ -85,3 +85,10 @@ test("ranking: um resultado que chega enquanto outro vai a caminho não se perde
   await joga("aaaa"); while (!enviados.length) await new Promise(r => setTimeout(r, 50)); await p.clock.runFor(1000); await joga("bbbb"); solta();
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:online:fila") || "[]").length); assert.deepEqual(enviados, ["aaaa", "bbbb"]); assert.deepEqual(erros, []); await c.close();
 });
+
+test("o servidor arranca sem fazer a linha ideal do Rali, que só serve aos pilotos da casa", async () => {
+  await import(new URL("../js/logic/base.js", import.meta.url)); const L = globalThis.SalaLogica;
+  await import(new URL("../js/data/rali.js", import.meta.url)); await import(new URL("../js/logic/rali.js", import.meta.url));
+  let n = 0; const ideal = L.rali.ideal; L.rali.ideal = () => { n++; return ideal(); };
+  await import(new URL("../server/lib/validar.js", import.meta.url)); assert.equal(n, 0); L.rali.ideal = ideal;
+});
