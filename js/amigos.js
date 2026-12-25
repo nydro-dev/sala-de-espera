@@ -9,9 +9,9 @@
   /* Jogos com duelo e as dificuldades de cada um (as mesmas que server/lib/amigos.js aceita). */
   const MODOS = {
     sudoku: ["beginner", "easy", "medium", "hard", "evil"], palavras: ["livre4", "livre", "livre6", "livre7"], cobra: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"],
-    minas: ["beginner", "easy", "medium", "hard", "extreme"], soli: ["d3"], dobra: ["s3", "s4", "s5"]
+    minas: ["beginner", "easy", "medium", "hard", "extreme"], soli: ["d3"], dobra: ["s3", "s4", "s5"], rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"]
   };
-  const PADRAO = { sudoku: "easy", palavras: "livre", cobra: "normal", minas: "easy", soli: "d3", dobra: "s4" };
+  const PADRAO = { sudoku: "easy", palavras: "livre", cobra: "normal", minas: "easy", soli: "d3", dobra: "s4", rali: "xisto" };
   const DIA = ["concelho", "palavras", "sudoku", "minas", "soli"], MAX_ESCOLHA = 10;
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
@@ -96,13 +96,13 @@
     return pedido;
   }
   /* Entrega os resultados em fila. O servidor só conta o primeiro de cada duelo, por isso repetir não faz mal. */
-  let aEntregar = null;
+  let aEntregar = null, recusa = "";
   async function esvazia() {
     for (let f = fila(); f.length && OL.ligado(); f = fila()) {
       const { id, res, f: fan } = f[0], r = await OL.api("POST", "duelos", { acao: "jogar", id, res, f: fan || undefined, dia: daily.today() }, OL.sessao());
       if (r.status === 0 || r.status === 401 || r.status === 429 || r.status >= 500) return false;
       store.set("amigos:fila", fila().filter(x => x.id !== id));
-      if (r.ok) guarda(r.data, true);
+      if (r.ok) guarda(r.data, true); else recusa = OL.erroDe(r, "");
     }
     return !fila().length;
   }
@@ -191,7 +191,7 @@
       fecho(b => faz(b, "amigos", { acao: "recusar", id: p.id }), "Recusar o pedido de " + p.alcunha),
       botao("Aceitar", b => faz(b, "amigos", { acao: "aceitar", id: p.id }, () => { sound.azulejo(); toast(p.alcunha + " já está nos teus amigos."); }), "primary p", "Aceitar o pedido de " + p.alcunha))));
 
-    lista(box, "A tua vez", minhaVez(s).map(x => linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + (x.outro ? "Para bater: " + fmtNum(x.outro.s) + " pts" + (x.f ? " · com fantasma" : "") : "Ainda ninguém jogou"),
+    lista(box, "A tua vez", minhaVez(s).map(x => linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + (x.outro ? "Para bater: " + duel.pts(x.jogo, x.outro.s) + (x.f ? " · com fantasma" : "") : "Ainda ninguém jogou"),
       fecho(() => perguntaAnular(x), (x.meu ? "Anular" : "Recusar") + " o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)),
       botao(duel.aMeio(x.jogo, bid(x)) ? "Continuar" : "Jogar", () => { modal.close(true); Sala.go("amigos/" + x.id); }, "primary p", "Jogar o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)))));
 
@@ -223,7 +223,7 @@
 
     lista(box, "À espera", s.duelos.filter(x => x.r == null && valido(x) && (x.eu || fila().some(q => q.id === x.id))).map(x => {
       const meu = x.eu || fila().find(q => q.id === x.id).res;
-      return linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>Fizeste " + fmtNum(meu.s) + " pts" + (x.eu ? "" : " · por enviar"), x.eu ? fecho(() => perguntaAnular(x), "Anular o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)) : null);
+      return linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>Fizeste " + duel.pts(x.jogo, meu.s) + (x.eu ? "" : " · por enviar"), x.eu ? fecho(() => perguntaAnular(x), "Anular o duelo de " + gameById(x.jogo).name + " com " + nomeDe(x.amigo)) : null);
     }).concat(s.enviados.map(p => linha(azulejo(p.id), p.alcunha, "Pedido por aceitar", fecho(b => faz(b, "amigos", { acao: "cancelar", id: p.id }), "Cancelar o pedido a " + p.alcunha)))));
 
     lista(box, "Últimos duelos", s.duelos.filter(x => x.r != null && valido(x)).slice(0, 8).map(resultado));
@@ -233,7 +233,7 @@
   const juntou = d => d.juntou ? (d.ja ? "Já são amigos: " : "Agora são amigos: ") + d.juntou + "." : "Pedido enviado a " + d.pediu + ". Fica à espera que o aceite.";
   const sinal = r => '<span class="dr' + (r > 0 ? " win" : "") + '">' + (r > 0 ? "Ganhaste" : r < 0 ? "Perdeste" : "Empate") + "</span>";
   function resultado(x) {
-    const li = linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + fmtNum(x.eu.s) + " contra " + fmtNum(x.outro.s) + " pts"), t = li.querySelector(".am-txt");
+    const li = linha(Sala.miniCartaz(x.jogo), nomeDe(x.amigo), esc(jogoDe(x)) + "<br>" + (gameById(x.jogo).pts ? duel.pts(x.jogo, x.eu.s) : fmtNum(x.eu.s)) + " contra " + duel.pts(x.jogo, x.outro.s)), t = li.querySelector(".am-txt");
     const b = el("button", { type: "button", class: "am-txt" }, t.innerHTML); b.onclick = () => comparar(x); t.replaceWith(b);
     li.appendChild(el("span", { class: "am-r" }, (frescos.has(x.id) || !x.visto ? '<span class="chip yellow">Novo</span>' : "") + sinal(x.r)));
     return li;
@@ -283,6 +283,7 @@
       d.innerHTML = ""; const g = gameById(jogo), m = MODOS[jogo]; if (m.length < 2) return;
       const sg = ui.seg(m.map(x => ({ id: x, label: rotulo(g, x).replace(/ · sem paredes/, " livre") })), modo, v => { modo = v; }, "Dificuldade"); sg.classList.add("wrap"); d.appendChild(sg);
       if (jogo === "cobra") d.appendChild(el("p", { class: "hint" }, "“Livre” é sem paredes: sai-se de um lado e entra-se pelo outro."));
+      if (jogo === "rali") d.appendChild(el("p", { class: "hint" }, "Fazem o mesmo troço, e ganha o menor tempo. Conta a primeira passagem que chegar à meta; o carro do outro vai na estrada contigo."));
     };
     Object.keys(MODOS).forEach(j => {
       const b = el("button", { type: "button", "aria-pressed": String(j === jogo) }, '<span class="am-ico">' + Sala.miniCartaz(j) + "</span>" + esc(gameById(j).name));
@@ -313,7 +314,7 @@
     const s = OL.ligado() ? S() : null;
     if (!s || !s.amigos.length || !MODOS[jogo] || !MODOS[jogo].includes(x.d) || !(jogo === "palavras" || /^[0-9a-z]{4}(\.\d+)?$/.test(x.b))) return false;
     const n = v => Math.max(0, Math.round(v || 0)), res = { s: n(x.s), t: n(x.t), p: n(x.p), w: x.w ? 1 : 0 }, quem = new Set();
-    const box = el("div", { class: "am" }, "<p>" + esc(gameById(jogo).name) + " · fizeste " + fmtNum(res.s) + " pts. Quem é que consegue melhor?</p>"), u = el("ul", { class: "am-l" });
+    const box = el("div", { class: "am" }, "<p>" + esc(gameById(jogo).name) + " · " + esc(duel.label(jogo, x.d)) + " · fizeste " + duel.pts(jogo, res.s) + ". Quem é que consegue melhor?</p>"), u = el("ul", { class: "am-l" });
     escolha(u, s.amigos, quem);
     box.appendChild(u);
     let a1 = false;
@@ -335,7 +336,7 @@
     if (feito) { setTimeout(mostrar, 0); return null; }
     /* Já joguei este tabuleiro (dois amigos mandaram o mesmo): vale o resultado que fiz, não se joga outra vez. */
     const ja = duel.mine(D.bid);
-    if (ja) { setTimeout(() => acaba(D, { s: ja.s, t: ja.t || 0, p: ja.p || 0, w: ja.w ? 1 : 0 }, []), 0); return null; }
+    if (ja && !gameById(x.jogo).duelProva) { setTimeout(() => acaba(D, { s: ja.s, t: ja.t || 0, p: ja.p || 0, w: ja.w ? 1 : 0 }, []), 0); return null; }
     return D;
   }
   const dados = x => Object.assign({ g: x.jogo, d: x.modo, b: x.tab, n: nomeDe(x.amigo), bid: bid(x), oid: x.id, amigo: x.amigo, espera: !x.outro }, x.outro || { s: 0, t: 0, p: 0, w: 0 });
@@ -347,12 +348,13 @@
   }
   function acaba(D, me, contas, f) {
     duel.saveMine(D.bid, me);
-    if (!fila().some(f => f.id === D.oid)) store.set("amigos:fila", fila().concat(f && D.espera ? { id: D.oid, res: me, f } : { id: D.oid, res: me }));
-    const box = janelaFim(D, me, contas);
+    if (!fila().some(f => f.id === D.oid)) store.set("amigos:fila", fila().concat(f && (D.espera || gameById(D.g).duelProva) ? { id: D.oid, res: me, f } : { id: D.oid, res: me }));
+    const box = janelaFim(D, me, contas); recusa = "";
     entrega().then(ok => {
       const x = ((S() || {}).duelos || []).find(y => y.id === D.oid);
       if (!ok) { toast("Sem ligação: o resultado fica guardado e segue quando houver rede.", 4500); return; }
       if (!x) { toast("Este duelo já não existe: foi anulado ou passou do prazo.", 4500); return; }
+      if (!x.eu && recusa) { toast(recusa, 5000); return; }
       /* A outra pessoa jogou entretanto: a janela passa a mostrar quem ganhou. */
       if (D.espera && x.r != null && box.isConnected) janelaFim(Object.assign(dados(x), { espera: false }), x.eu, contas, x.r);
     });
@@ -360,7 +362,7 @@
   function janelaFim(D, me, contas, certo) {
     const g = gameById(D.g), r = D.espera ? null : certo != null ? certo : duel.cmp(D.g, me, D), box = el("div", { class: "result" });
     box.innerHTML = '<p class="duel-head">' + esc(g.name) + " · " + esc(duel.label(D.g, D.d)) + "</p>" +
-      (r == null ? '<div class="big">' + fmtNum(me.s) + "<small>pts</small></div>" + '<div class="badge muted">Falta ' + esc(D.n) + " jogar</div>" : duel.vs(D, me, r)) +
+      (r == null ? '<div class="big">' + (g.pts ? g.pts(me.s) : fmtNum(me.s) + "<small>pts</small>") + "</div>" + '<div class="badge muted">Falta ' + esc(D.n) + " jogar</div>" : duel.vs(D, me, r)) +
       (contas.length ? '<div class="breakdown">' + contas.map(l => "<div><span>" + esc(l[0]) + "</span><span>" + esc(l[1]) + "</span></div>").join("") + "</div>" : "") +
       (r == null ? '<p class="hint">Quando ' + esc(D.n) + " jogar, o resultado aparece em Amigos.</p>" : "");
     modal.open({ title: r == null ? "Está feito" : r > 0 ? "Ganhaste o duelo" : r < 0 ? "Duelo perdido" : "Empate", body: box,

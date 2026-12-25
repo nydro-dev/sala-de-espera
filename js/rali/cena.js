@@ -15,19 +15,23 @@ export async function cena(tela) {
   const eu = carro({ painel: painel.t, papel: papel.t }); c.add(eu.g); const fx = efeitos(rnd); c.add(fx.grupo); let fant = null, corF = null;
   let P = null, W = null, C = null, TV = [], tvA = -1, AM = null, modo = "longe", larg = 1, alt = 1, tempo = 0, dentro = false, dvx = 0, dvy = 0, tPainel = 0;
   const larga = g => g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); });
-  const LG = SalaLogica.rali, CAM = { D: [4.9, 6.1], A: [1.62, 2.25], O: [.80, .45], F: [58, 80] }, NELE = { cabina: { x: -.36, y: 1.165, z: -.37, B: [.055, .0], F: [62, 86] }, capo: { x: .52, y: 1.20, z: 0, B: [.075, .11], F: [60, 84] } };
+  const LG = SalaLogica.rali, CAM = { D: [6.7, 8.0], A: [2.75, 3.6], O: [.70, .35], F: [56, 76] }, NELE = { cabina: { x: -.36, y: 1.165, z: -.37, B: [.055, .0], F: [62, 86] }, capo: { x: .52, y: 1.20, z: 0, B: [.075, .11], F: [60, 84] } };
 
   /* ---------- Onde assenta o carro ----------
-     Na estrada chega a inclinação dela; no ar o carro fica como saiu da rampa e vai baixando o nariz. As molas são só da carroçaria. */
+     Conta-se a estrada debaixo de cada eixo. No chão, o carro deita-se de um eixo ao outro. No ar segue como saiu da rampa e vai baixando o nariz.
+     A cair, poisa primeiro o eixo que lá chega e o outro vem atrás; o nariz nunca baixa de repente: nenhuma roda entra pela terra, e nada muda de repente. */
   const curvaS = (a, s) => { const i = lim(Math.floor(s), 0, P.n - 2); return mist(a[i], a[i + 1], lim(s - i, 0, 1)); };
   function assenta(k, e, dt) {
-    const s = e.s, rumo = curvaS(P.h, s), dh = volta(e.h + e.beta * .55 - rumo), co = Math.cos(dh), si = Math.sin(dh), sobe = curvaS(P.sobe, s), ar = e.y - e.chao; let alvoM = Math.atan(sobe * co), alvoR = Math.atan(-sobe * si);
-    if (ar > .1) alvoM = mist(k.m || 0, Math.atan(lim(e.vy / Math.max(8, e.v), -.3, .3)) * .7, .5); const berma = lim((Math.abs(e.d) - P.meia[e.i] - .1) / .8, 0, 1); alvoR += -Math.sign(e.d) * berma * .035;
-    const g = chega(dt, ar > .1 ? 3 : 13); k.m = mist(k.m === undefined ? alvoM : k.m, alvoM, g); k.r = mist(k.r || 0, alvoR, g);
-    k.g.position.set(e.x, e.y + .02, e.z); k.g.rotation.set(k.r, -(e.h + e.beta * .55), k.m); /* desenha-se um pouco mais atravessado do que vai: lê-se melhor a derrapagem */
-    /* molas: a carroçaria inclina-se nas curvas e agacha-se a cair; as rodas esticam-se no ar */
-    k.rola = mist(k.rola || 0, lim(e.ay * -.0042, -.055, .055), chega(dt, 7)); k.merg = mist(k.merg || 0, lim(e.ax * .0028, -.030, .024), chega(dt, 7)); if (e.queda > 1) k.mv = (k.mv || 0) - Math.min(1.5, e.queda * .16); k.mv = (k.mv || 0) + (-(k.mp || 0) * 190 - (k.mv || 0) * 17) * Math.min(dt, .03); k.mp = lim((k.mp || 0) + k.mv * Math.min(dt, .03), -.09, .05);
-    k.est = mist(k.est || 0, ar > .06 ? .085 : 0, chega(dt, ar > .06 ? 12 : 30)); k.ang = mist(k.ang || 0, e.vol * mist(.5, .16, lim(e.v / 40, 0, 1)) - e.beta * .55, chega(dt, 18)); k.move(e.v * dt, k.ang, k.rola, k.merg, k.est, k.mp); return ar;
+    const s = e.s, rumo = curvaS(P.h, s), dh = volta(e.h + e.beta * .55 - rumo), co = Math.cos(dh), si = Math.sin(dh), ar = Math.max(0, e.y - e.chao);
+    const yf = k.yf = LG.altura(P, s + EIXO * co), yt = k.yt = LG.altura(P, s - EIXO * co), chao = k.mc = Math.atan((yf - yt) / (2 * EIXO)); if (k.m === undefined) { k.m = chao; k.wm = k.wo = 0; k.r = 0; }
+    if (ar > .015) { const quer = Math.atan(lim(e.vy / Math.max(8, e.v), -.32, .32)) * .75; k.wm += ((quer - k.m) * 9 - k.wm * 6) * Math.min(dt, .03); k.m += k.wm * dt; k.wo = k.wm; }
+    else { const o = k.m - (k.mcA === undefined ? chao : k.mcA), q = Math.exp(-dt * 15), z = (k.wo + 15 * o) * dt, m = Math.max(chao + (o + z) * q, k.m - 1.3 * dt); k.wo = (k.wo - 15 * z) * q; k.wm = dt > 0 ? lim((m - k.m) / dt, -.45, .45) : 0; k.m = m; } k.mcA = chao;
+    const berma = lim((Math.abs(e.d) - P.meia[e.i] - .1) / .8, 0, 1); k.r = mist(k.r, Math.atan(-curvaS(P.sobe, s) * si) - Math.sign(e.d) * berma * .035, chega(dt, ar > .1 ? 3 : 13));
+    const sm = EIXO * Math.sin(k.m), y = Math.max((yf + yt) / 2 + ar, yf - sm, yt + sm);
+    k.g.position.set(e.x, y + .02, e.z); k.g.rotation.set(k.r, -(e.h + e.beta * .55), k.m); /* desenha-se um pouco mais atravessado do que vai: lê-se melhor a derrapagem */
+    /* molas: a carroçaria inclina-se nas curvas e agacha-se a cair; cada eixo estica-se até ao chão, enquanto lá chega */
+    k.rola = mist(k.rola || 0, lim(e.ay * -.0028, -.045, .045), chega(dt, 13)); k.merg = mist(k.merg || 0, lim(e.ax * .0022, -.026, .022), chega(dt, 13)); if (e.queda > 1) k.mv = (k.mv || 0) - Math.min(1.3, e.queda * .13); k.mv = (k.mv || 0) + (-(k.mp || 0) * 230 - (k.mv || 0) * 22) * Math.min(dt, .03); k.mp = lim((k.mp || 0) + k.mv * Math.min(dt, .03), -.075, .04);
+    k.ang = mist(k.ang || 0, e.vol * mist(.5, .2, lim(e.v / 45, 0, 1)) - e.beta * .55, chega(dt, 24)); k.move(e.v * dt, k.ang, k.rola, k.merg, lim(y + sm - yf, 0, .09), lim(y - sm - yt, 0, .09), k.mp); return ar;
   }
 
   /* ---------- Câmaras ---------- */
@@ -41,17 +45,17 @@ export async function cena(tela) {
     if (!vis.ok) { vis.h = vai; vis.q = quer; vis.i = enc; vis.y = e.chao; vis.hv = vis.iv = vis.s = vis.sv = vis.yv = vis.olha = 0; vis.ok = true; }
     /* uma pancada muda o rumo de repente: o que a guiar nunca se virava numa imagem (2,4 rad/s) entrega-se à câmara aos poucos */
     const virou = volta(quer - vis.q); vis.q = quer; vis.s = lim(vis.s + virou - lim(virou, -2.4 * dt, 2.4 * dt), -.9, .9); mola("s", "sv", 0, 5, dt);
-    mola("h", "hv", vis.h + lim(volta(quer - vis.s - vis.h), -.8, .8), 9, dt); mola("i", "iv", enc, 4, dt); mola("y", "yv", mist(solo(e.s), e.chao, .55) + Math.max(0, e.y - e.chao) * .22, 9, dt);
+    mola("h", "hv", vis.h + lim(volta(quer - vis.s - vis.h), -.8, .8), 12, dt); mola("i", "iv", enc, 4, dt); mola("y", "yv", mist(solo(e.s), e.chao, .55) + Math.max(0, e.y - e.chao) * .7, 9, dt);
     vis.olha = mist(vis.olha, lim(volta(curvaS(P.h, lim(e.s + 8 + e.v * .42, 0, P.L)) - vis.h), -.8, .8), chega(dt, 3.2));
   }
   function deLonge(e, dt) {
     const alto = larg < alt; segue(e, dt); const D = CAM.D[+alto], A = CAM.A[+alto], a = vis.h + vis.olha * .12, b = vis.h + vis.olha * .30, ci = Math.cos(vis.i), si = Math.sin(vis.i), M = 13;
     cam.position.set(e.x - Math.cos(a) * D * ci, vis.y + A - D * si, e.z - Math.sin(a) * D * ci); const g = W.chao(e.i > 6 ? e.i - 5 : 0, lim(e.d, -P.esq[e.i], P.dir[e.i])) + .7; const dg = cam.position.y - g; if (dg < .6) cam.position.y = dg > -.6 ? g + (dg + .6) ** 2 / 2.4 : g; /* nunca enterrada, e sem esquina quando a lomba a empurra */
-    alvo.set(e.x + Math.cos(b) * M * ci, vis.y + CAM.O[+alto] + M * si, e.z + Math.sin(b) * M * ci); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(CAM.F[+alto] + 6 * lim((e.v - 12) / 34, 0, 1), dt, 1.5);
+    alvo.set(e.x + Math.cos(b) * M * ci, vis.y + CAM.O[+alto] + M * si, e.z + Math.sin(b) * M * ci); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(CAM.F[+alto] + 14 * lim((e.v - 12) / 42, 0, 1), dt, 1.5);
   }
   function noCarro(e, dt, q) {
     const alto = larg < alt; segue(e, dt); eu.g.updateMatrixWorld(true); cam.position.set(q.x, q.y, q.z).applyMatrix4(eu.g.matrixWorld); cam.position.y = vis.y + q.y + (cam.position.y - eu.g.position.y - q.y); const b = mist(vis.h, e.h + e.beta * .55, .35) + vis.olha * .22, p = vis.i - q.B[+alto], k = Math.cos(p);
-    eu.g.position.y += vis.y - e.y; alvo.set(Math.cos(b) * k, Math.sin(p), Math.sin(b) * k).add(cam.position); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(q.F[+alto] + 4 * lim((e.v - 12) / 34, 0, 1), dt, 1.5);
+    eu.g.position.y += vis.y - e.y; alvo.set(Math.cos(b) * k, Math.sin(p), Math.sin(b) * k).add(cam.position); cam.up.set(0, 1, 0); cam.lookAt(alvo); fov(q.F[+alto] + 9 * lim((e.v - 12) / 42, 0, 1), dt, 1.5);
   }
   /* Televisão, para o menu: câmaras à beira da estrada, umas a seguir às outras */
   function televisao(e, dt) {
@@ -79,11 +83,11 @@ export async function cena(tela) {
     r, cam, CAM, eu, fx, vis, caderno, get W() { return W; }, get P() { return P; }, get modo() { return modo; }, get chuva() { return chove; }, get raio() { return U.uRelamp.value.w; }, trovao: null,
     async poe(p, passo) {
       if (W) { c.remove(W.grupo, C); larga(W.grupo); larga(C); U.uLetras.value.dispose(); } P = p; sem = semente; AM = poeAmbiente(p.id); nev = AM.nev[0]; C = ceu(rnd, p.id); W = await serra(P, rnd, passo); c.add(W.grupo, C); for (const g of [W.grupo, C]) g.traverse(q => { q.updateMatrix(); if (q.rotation.order !== "YXZ") q.matrixAutoUpdate = false; });
-      TV = []; for (let i = 40, l = 0; i < P.n - 20; i += 95, l++) { let b = i; for (let j = i; j < Math.min(P.n - 20, i + 60); j += 5) if (Math.abs(P.k[j]) > Math.abs(P.k[b])) b = j; const s = P.k[b] > .004 ? -1 : P.k[b] < -.004 ? 1 : l % 2 ? 1 : -1, d = s * ((s > 0 ? P.dir : P.esq)[b] - .5), h = Math.max(P.y[b], W.chao(b, d)); TV.push({ i: b, x: P.x[b] - P.tz[b] * d, z: P.z[b] + P.tx[b] * d, y: h + 1 + (l % 3) * .7 }); } tvA = -1; vis.ok = false; fx.limpa(); eu.m = undefined; chove = raio = 0; raioT = 4;
+      TV = []; for (let i = 40, l = 0; i < P.n - 20; i += 95, l++) { let b = i; for (let j = i; j < Math.min(P.n - 20, i + 60); j += 5) if (Math.abs(P.k[j]) > Math.abs(P.k[b])) b = j; const s = P.k[b] > .004 ? -1 : P.k[b] < -.004 ? 1 : l % 2 ? 1 : -1, d = s * ((s > 0 ? P.dir : P.esq)[b] - .5), h = Math.max(P.y[b], W.chao(b, d)); TV.push({ i: b, x: P.x[b] - P.tz[b] * d, z: P.z[b] + P.tx[b] * d, y: h + 1 + (l % 3) * .7 }); } tvA = -1; vis.ok = false; fx.limpa(); eu.m = eu.mcA = undefined; chove = raio = 0; raioT = 4;
       eu.cabina(true); await r.compileAsync(c, cam).catch(() => 0); eu.cabina(modo === "cabina");
     },
     muda(m) { modo = m; vis.ok = false; tvA = -1; const d = m !== "longe"; if (d !== dentro) { dentro = d; (d ? c2 : c).add(eu.g); } eu.cabina(m === "cabina"); },
-    salta() { vis.ok = false; eu.m = undefined; eu.mp = eu.mv = 0; fx.limpa(); },
+    salta() { vis.ok = false; eu.m = eu.mcA = undefined; eu.mp = eu.mv = 0; fx.limpa(); },
     tamanho(w, h, dpr) { larg = w; alt = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; C.estrelas.uniforms.uPx.value = dpr * lim(Math.min(w, h) / 420, .9, 1.6); api.desvia(dvx, dvy); },
     desvia(x, y) { dvx = x; dvy = y; if (x || y) cam.setViewOffset(larg, alt, x * larg, y * alt, larg, alt); else cam.clearViewOffset(); cam.updateProjectionMatrix(); },
     fantasma(cor) { if (!cor) { if (fant) fant.g.visible = false; return; } if (!fant) { fant = carro({ fantasma: cor }); c.add(fant.g); } if (corF !== cor) { corF = cor; fant.uni.uCor.value.set(...cor); } fant.g.visible = true; },
@@ -91,9 +95,9 @@ export async function cena(tela) {
     desenha(e, dt, g, p, tv, lama = 0) {
       tempo += dt; U.uTempo.value = tempo; const ar = assenta(eu, e, dt), hh = e.h + e.beta * .3, z = naZona(e.s, "nevoa"), ch = naZona(e.s, "chuva"); tempestade(ch, dt); nev = mist(nev, mist(AM.nev[0], AM.nev[1], Math.max(z, ch)), chega(dt, 2.2)); U.uNev.value = nev;
       if (dentro && !tv) noCarro(e, dt, NELE[modo]);
-      /* os faróis apontam para onde o carro aponta, mas não abanam com as molas */
-      feixeM = mist(feixeM, eu.m || 0, chega(dt, 7)); const cp = Math.cos(feixeM - .035), sp = Math.sin(feixeM - .035), y = eu.g.position.y; U.uFD.value.set(Math.cos(hh) * cp, sp, Math.sin(hh) * cp); U.uFL.value.set(-Math.sin(hh), 0, Math.cos(hh)); U.uFC.value.set(-Math.cos(hh) * sp, cp, -Math.sin(hh) * sp); U.uFP.value.set(e.x + Math.cos(hh) * 1.7, y + .95, e.z + Math.sin(hh) * 1.7); U.uRP.value.set(e.x - Math.cos(hh) * 2.35, y + .75, e.z - Math.sin(hh) * 2.35); U.uCarro.value.set(e.x, e.z, Math.cos(hh), Math.sin(hh)); U.uCarroY.value = y; U.uLama.value = lama;
-      eu.trava = mist(eu.trava || 0, e.tr > .1 || e.tm > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .20 + .72 * eu.trava;
+      /* os faróis apontam para onde o carro aponta, mas não abanam com as molas; no ar baixam-se, para se ver onde se vai cair */
+      feixeM = mist(feixeM, ar > .1 ? Math.min(eu.m, eu.mc) - .05 : eu.m, chega(dt, 7)); const cp = Math.cos(feixeM - .035), sp = Math.sin(feixeM - .035), y = eu.g.position.y; U.uFD.value.set(Math.cos(hh) * cp, sp, Math.sin(hh) * cp); U.uFL.value.set(-Math.sin(hh), 0, Math.cos(hh)); U.uFC.value.set(-Math.cos(hh) * sp, cp, -Math.sin(hh) * sp); U.uFP.value.set(e.x + Math.cos(hh) * 1.7, y + .95, e.z + Math.sin(hh) * 1.7); U.uRP.value.set(e.x - Math.cos(hh) * 2.35, y + .75, e.z - Math.sin(hh) * 2.35); U.uCarro.value.set(e.x, e.z, Math.cos(hh), Math.sin(hh)); U.uCarroY.value = y; U.uLama.value = lama;
+      eu.trava = mist(eu.trava || 0, e.tr > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .20 + .72 * eu.trava;
       if (fant) { fant.g.visible = !!g; if (g) { assenta(fant, g.e, dt); fant.uni.uForca.value = g.forca; } }
       if (tv) televisao(e, dt); else if (!dentro) deLonge(e, dt); if (modo === "cabina") { eu.volA = mist(eu.volA || 0, e.vol * 2.1 - e.beta * 2, chega(dt, 16)); eu.vira(eu.volA); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .08; mostrador(p); } }
       const fr = cam.getWorldDirection(alvo), fx0 = fr.x, fz0 = fr.z, fl = Math.hypot(fx0, fz0) || 1; W.anda(cam.position.x, cam.position.z, fx0 / fl, fz0 / fl, tempo, nev > .012 ? 150 : AM.longe || 215); fx.anda(e, eu, dt, cam, P, nev, ar, dentro && !tv); fx.chuva(chove, e);
@@ -140,7 +144,7 @@ function efeitos(rnd) {
     grupo, limpa() { for (const q of v) q.t = q.d; ma.fill(0); bA.needsUpdate = true; ult.fill(null); molhou = 0; },
     anda(e, eu, dt, cam, P, nev, ar, dentro) {
       const h = e.h + e.beta * .55, co = Math.cos(h), si = Math.sin(h), y = eu.g.position.y, F = (x, z) => [e.x + co * x - si * z, e.z + si * x + co * z], des = Math.max(0, e.desliza || 0), chao = ar < .07, terra = e.piso !== 1, solo = e.piso < 2; conta += dt;
-      for (let j = 0; j < 4; j++) { const [rx, rz] = RD[j], [x, z] = F(rx, rz), fo = chao && e.piso < 4 && e.v > 3 ? terra ? .22 + des * .4 : des > .3 ? .35 * des : 0 : 0, u = ult[j], w = .11, yy = e.chao + .035; if (fo > .03 && u) { const l = Math.hypot(x - u.x, z - u.z); if (l > .7) { if (l < 4) { const dx = (x - u.x) / l, dz = (z - u.z) / l, i = km * 12, a = km * 8; mp.set([u.x + dz * w, u.y, u.z - dx * w, u.x - dz * w, u.y, u.z + dx * w, x - dz * w, yy, z + dx * w, x + dz * w, yy, z - dx * w], i); ma.set([-1, u.f, 1, u.f, 1, fo, -1, fo], a); km = (km + 1) % K; bP.needsUpdate = bA.needsUpdate = true; } ult[j] = { x, z, y: yy, f: fo }; } } else ult[j] = fo > .03 ? { x, z, y: yy, f: 0 } : null; }
+      for (let j = 0; j < 4; j++) { const [rx, rz] = RD[j], [x, z] = F(rx, rz), fo = chao && e.piso < 4 && e.v > 3 ? terra ? .22 + des * .4 : des > .3 ? .35 * des : 0 : 0, u = ult[j], w = .11, yy = (j < 2 ? eu.yf : eu.yt) + .035; if (fo > .03 && u) { const l = Math.hypot(x - u.x, z - u.z); if (l > .7) { if (l < 4) { const dx = (x - u.x) / l, dz = (z - u.z) / l, i = km * 12, a = km * 8; mp.set([u.x + dz * w, u.y, u.z - dx * w, u.x - dz * w, u.y, u.z + dx * w, x - dz * w, yy, z + dx * w, x + dz * w, yy, z - dx * w], i); ma.set([-1, u.f, 1, u.f, 1, fo, -1, fo], a); km = (km + 1) % K; bP.needsUpdate = bA.needsUpdate = true; } ult[j] = { x, z, y: yy, f: fo }; } } else ult[j] = fo > .03 ? { x, z, y: yy, f: 0 } : null; }
       while (conta > .016) { conta -= .016; const ve = Math.min(1, e.v / 26), cp = PO[P.id];
         if (chao && terra && e.piso !== 4 && e.v > 3) { const q = .35 + des * .65; if (rnd() < .55 * ve + des) { const [x, z] = F(-1.75, (rnd() < .5 ? -1 : 1) * (.65 + rnd() * .3)); solta(x, y + .15, z, e.vx * .22 + (rnd() - .5) * 2.4, .5 + rnd() * 1.4, e.vz * .22 + (rnd() - .5) * 2.4, 1.1 + rnd() * 1.1, .3, 2.2 + rnd() * 1.8, .34 * ve * q, cp, 0, .15); } if (rnd() < (e.ac * .3 + des) * ve) { const [x, z] = F(-1.6, (rnd() < .5 ? -1 : 1) * .8); solta(x, y + .1, z, e.vx * .35 - co * 3 + (rnd() - .5) * 4, 1.6 + rnd() * 3.2, e.vz * .35 - si * 3 + (rnd() - .5) * 4, .55, .028 + rnd() * .03, .03, 1, [cp[0] * .8, cp[1] * .8, cp[2] * .8], 0, -9.8); } }
         if (chao && e.piso === 1 && e.v > 9 && rnd() < .55 * ve) { const [x, z] = F(-1.7, (rnd() < .5 ? -1 : 1) * (.6 + rnd() * .3)); solta(x, y + .1, z, e.vx * .4 + (rnd() - .5) * 2, .7 + rnd() * 1.3, e.vz * .4 + (rnd() - .5) * 2, .5 + rnd() * .5, .2, 1.3 + rnd(), .13 * ve, AGUA, 0, -.8); }
@@ -150,13 +154,13 @@ function efeitos(rnd) {
         else if (rnd() < .16) { const q = 5 + rnd() * 16; solta(e.x + co * q - si * (rnd() - .5) * 7, y + .4 + rnd() * 1.8, e.z + si * q + co * (rnd() - .5) * 7, rnd() - .5, rnd() * .4, rnd() - .5, .7, .014, .014, .8, [1.1, 1, .8], 2, 0); } /* bichinhos à luz */
       }
       if (e.bate > 2) for (let k = 0; k < Math.min(26, e.bate * 4); k++) { const l = e.d > 0 ? 1 : -1, [x, z] = F(rnd() * 3 - 1.5, l * .95); if (P.id === "xisto" || k % 2) solta(x, y + .2 + rnd() * .6, z, e.vx * .4 + (rnd() - .5) * 5, 1 + rnd() * 3, e.vz * .4 + (rnd() - .5) * 5, .7, .05, .05 + rnd() * .5, .8, PO[P.id], 0, -7); else solta(x, y + .3 + rnd() * .5, z, e.vx * .6 + (rnd() - .5) * 6, 1 + rnd() * 4, e.vz * .6 + (rnd() - .5) * 6, .3 + rnd() * .3, .03, .012, 1, FAISCA, 1, -9.8); }
-      if (e.queda > 2.2) for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, [x, z] = F(Math.cos(a) * 1.5, Math.sin(a) * .9), ve = Math.min(1, e.queda / 6); solta(x, y + .1, z, e.vx * .3 + Math.cos(h + a) * 3, .5 + rnd() * 1.6, e.vz * .3 + Math.sin(h + a) * 3, 1 + rnd() * .7, .4, 2.4 + rnd() * 1.2, .4 * ve, PO[P.id], 0, .1); }
+      if (e.queda > 2.2) for (let k = 0; k < 16; k++) { const [rx, rz] = RD[k & 3], [x, z] = F(rx - .3, rz * 1.15), ve = Math.min(1, e.queda / 8), l = rz > 0 ? 1 : -1; solta(x, e.chao + .12, z, e.vx * .4 - si * l * (1 + rnd() * 2.5), .3 + rnd() * .9, e.vz * .4 + co * l * (1 + rnd() * 2.5), .7 + rnd() * .5, .22, 1.3 + rnd() * .8, .3 * ve, PO[P.id], 0, .1); }
       const cx = cam.position.x, cz = cam.position.z; let mexe = false; for (let i = 0; i < N; i++) {
         const q = v[i]; q.t += dt; const k = q.t / q.d; if (!(k < 1)) { if (dad[i * 16 + 2] !== 0) for (let j = 0; j < 4; j++) { dad[(i * 4 + j) * 4 + 2] = 0; dad[(i * 4 + j) * 4 + 3] = 0; mexe = true; } continue; } mexe = true;
         const ra = Math.exp(-dt * (q.s === 1 || q.g < -5 ? .6 : 1.9)); q.vx *= ra; q.vz *= ra; q.vy = q.vy * ra + q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < y - 3) q.t = q.d; const T0 = q.a + (q.b - q.a) * Math.sqrt(k), per = Math.hypot(q.x - cx, q.z - cz), al = q.f * (q.s === 1 ? 1 - k : Math.min(1, k * (q.s ? 4 : 9)) * (1 - k) * (q.s ? 1 : 1 - k * .5)) * (T0 > .15 ? lim((per - .8) / 2.6, 0, 1) : 1);
         for (let j = 0; j < 4; j++) { const a = i * 4 + j; pos[a * 3] = q.x; pos[a * 3 + 1] = q.y; pos[a * 3 + 2] = q.z; dad[a * 4] = j === 0 || j === 3 ? -1 : 1; dad[a * 4 + 1] = j < 2 ? -1 : 1; dad[a * 4 + 2] = T0; dad[a * 4 + 3] = al; cor[a * 4] = q.c[0]; cor[a * 4 + 1] = q.c[1]; cor[a * 4 + 2] = q.c[2]; cor[a * 4 + 3] = q.s; }
       } if (mexe) aP.needsUpdate = aD.needsUpdate = aC.needsUpdate = true; o.visible = mexe;
-      so.position.set(e.x, e.chao + .045, e.z); so.scale.set(4.9, 1, 2.35); so.rotation.set(eu.r || 0, -h, chao ? eu.m || 0 : Math.atan(P.sobe[e.i])); sm.uniforms.uA.value = .82 / (1 + Math.max(0, ar) * 1.6);
+      so.position.set(e.x, (eu.yf + eu.yt) / 2 + .045, e.z); so.scale.set(4.9, 1, 2.35); so.rotation.set(eu.r, -h, eu.mc); sm.uniforms.uA.value = .82 / (1 + Math.max(0, ar) * 1.6);
       nh = 0; const vx = cx - e.x, vz = cz - e.z, l = Math.hypot(vx, vz) || 1, fr = (vx * co + vz * si) / l; if (!dentro) { if (fr < 0) for (const z of [-.65, .65]) { const [x, w] = F(-2.05, z), f = -fr * (.10 + .55 * (eu.trava || 0)); clarao(x, y + .8, w, .55 + .6 * (eu.trava || 0), f, f * .07, f * .03); } else for (const z of [-.45, -.15, .15, .45, -.6, .6]) { const f = Math.pow(fr, 9) * .42, [x, w] = F(2.0, z); if (f > .02) clarao(x, y + (Math.abs(z) > .5 ? .6 : .89), w, (.35 + 1.5 * f) * (.6 + l * .022), f, f * .93, f * .78); } } hg.setDrawRange(0, nh * 6); ho.visible = nh > 0; hP.needsUpdate = hC.needsUpdate = true;
     }
   };
