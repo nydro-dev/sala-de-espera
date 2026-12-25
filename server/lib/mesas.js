@@ -5,7 +5,7 @@ import "../../js/logic/sueca.js";
 import "../../js/logic/bisca.js";
 import "../../js/logic/domino.js";
 import "../../js/logic/mesa.js";
-import { falha, OCULTA } from "./comum.js";
+import { falha, OCULTA, agora as dataHora } from "./comum.js";
 
 export const M = globalThis.SalaLogica.mesa;
 export const HORAS = 12, MESAS_DIA = 60, MAX_ABERTAS = 5; /* uma mesa parada há 12 horas fecha; mesas novas por conta em 24 horas; mesas ao mesmo tempo */
@@ -30,12 +30,19 @@ export const mesaPorCodigo = async (env, cod) => abre(await env.DB.prepare("SELE
 export async function altera(env, id, f) {
   for (let k = 0; k < 5; k++) {
     const m = await mesaPorId(env, id); if (!m) return { erro: falha(404, FECHOU) };
+    const antes = M.acabou(m.R, m.d);
     const agora = Date.now(), p = await f(m, agora); if (p && typeof p === "object") return p;
     const r = await env.DB.prepare("UPDATE mesas SET dados = ?1, prazo = ?2, mexida = ?3, dono = ?4, fase = ?5, versao = versao + 1 WHERE id = ?6 AND versao = ?7")
       .bind(JSON.stringify(m.d), p || 0, agora, m.dono, m.d.d ? 1 : 0, id, m.versao).run();
-    if (r.meta.changes) { m.versao++; m.prazo = p || 0; return { m }; }
+    if (r.meta.changes) { m.versao++; m.prazo = p || 0; if (!antes && M.acabou(m.R, m.d)) try { await regista(env, m); } catch (e) { /* a jogada já está feita: a mesa segue sem estes pontos */ } return { m }; }
   }
   return { erro: falha(409, "A mesa está muito mexida. Tenta outra vez.") };
+}
+/* O fim de uma partida conta para a época do mês (server/lib/epoca.js) a quem ficou até ao fim, se houver pelo menos duas pessoas à mesa. */
+async function regista(env, m) {
+  const gente = M.presentes(m.d); if (gente.length < 2) return;
+  const g = m.d.placar[0] > m.d.placar[1] ? 0 : 1;
+  await env.DB.batch(gente.map(s => env.DB.prepare("INSERT INTO partidas (conta, mesa, mao, quando, ganhou) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING").bind(s.c, m.id, m.d.mao, dataHora(), M.lugarDe(m.d, s.c) % 2 === g ? 1 : 0)));
 }
 export const senta = (env, mesa, conta) => env.DB.prepare("INSERT INTO mesa_gente (mesa, conta, estado) VALUES (?1, ?2, 'lugar') ON CONFLICT (mesa, conta) DO UPDATE SET estado = 'lugar'").bind(mesa, conta).run();
 export const levanta = (env, mesa, conta) => env.DB.prepare("DELETE FROM mesa_gente WHERE mesa = ?1 AND conta = ?2").bind(mesa, conta).run();

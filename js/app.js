@@ -104,7 +104,7 @@
     t.ready.catch(() => {}); t.finished.then(fim, fim);
   }
   function drawMenu() {
-    drawDaily(); if (Sala.trofeus) Sala.trofeus.menu(); if (Sala.amigos) { Sala.amigos.menu(); Sala.amigos.atualiza(); }
+    drawDaily(); if (Sala.trofeus) Sala.trofeus.menu(); if (Sala.amigos) { Sala.amigos.menu(); Sala.amigos.atualiza(); } if (Sala.epoca) { Sala.epoca.menu(); Sala.epoca.atualiza(); }
     const box = $("m-cards"); box.innerHTML = "";
     games.filter(g => g.ready).sort((a, b) => lugar(a) - lugar(b)).forEach(g => box.appendChild(tile(g)));
     arruma();

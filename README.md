@@ -27,7 +27,7 @@ Cada jogo tem uma janela "Como jogar" e, exceto a Fuga do hospital, o Pastel de 
 ## Desafio do dia, estatísticas e partilha
 - **Desafio do dia** (no topo do menu): o concelho do dia, a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto o concelho e a palavra, que são um por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
 - **Estatísticas** por jogo e dificuldade, na janela do ranking: jogos, vitórias, sequência, melhor sequência e tempos (ou melhor pontuação e média, nos jogos só de pontos).
-- **A tua vitrina**, na parede do menu: uma peça por jogo, mais o desafio do dia, os duelos e a Taça da Sala, que passam de bronze a prata, a ouro e a azulejo. Conta também o que já estava guardado no aparelho, e uma peça ganha não se perde. O casino tem uma peça só, sem níveis e fora da Taça.
+- **A tua vitrina**, na parede do menu: uma peça por jogo, mais o desafio do dia, os duelos, a época com amigos e a Taça da Sala, que passam de bronze a prata, a ouro e a azulejo. Conta também o que já estava guardado no aparelho, e uma peça ganha não se perde. O casino tem uma peça só, sem níveis e fora da Taça; a época também não conta para a Taça.
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
 
 ## Cartas com amigos
@@ -51,7 +51,18 @@ O botão **Amigos**, no menu, precisa da conta do ranking online. Os amigos junt
 - No separador **Online** do ranking, **Só amigos** mostra só a lista de cada um.
 - Limites: 100 amigos, 10 duelos por acabar entre duas pessoas, 60 duelos novos por dia. Um duelo por acabar desaparece ao fim de 30 dias.
 
-As tabelas (`amigos`, `convites`, `duelos` e `fantasmas`) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
+As tabelas (`amigos`, `convites`, `duelos`, `fantasmas`, `partidas` e as das mesas) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
+
+## Época com amigos (com conta)
+Uma tabela por mês, com todos os jogos, entre cada pessoa e os amigos da lista. Está na ardósia do menu e em Amigos. Os pontos de cada um são os mesmos em todas as tabelas.
+- **Desafio do dia e Fuga do dia**: de 5 a 10 pontos por jogo ganho, conforme o resultado, e 2 por acabar sem ganhar.
+- **Duelos com amigos**: 6 por vitória, 3 por empate, 2 por derrota. **Sueca, Bisca e Dominó** à mesa com outra pessoa: 6 por partida ganha, 2 por perdida. Em cada um contam as três melhores do dia.
+- **Outros jogos do ranking**: 3 por cada jogo diferente, uma vez por dia.
+- O casino e os jogos contra o computador que não vão ao ranking não contam.
+
+O mês acaba no último dia e a tabela fecha no dia 2 do seguinte (hora UTC), para chegar o que ficou por enviar. Numa época fechada só entra quem já era amigo quando ela acabou. Ficar no pódio dá a peça da época em bronze; ganhar uma, três ou seis épocas, em prata, ouro e azulejo. Empates partilham o lugar.
+
+Os pontos não se guardam: `server/lib/epoca.js` faz a tabela na altura, com os valores de `js/logic/epoca.js`. Um jogo novo que entre no ranking tem de se juntar a `OUTROS` (ou a `DIA`, se for diário), nesse ficheiro. Veem-se os meses que ainda estejam inteiros nos 90 dias que o servidor guarda.
 
 ## Ranking online (opcional)
 Vem desligado. Nas definições, **Ranking online → Criar conta** pede uma alcunha (única), uma palavra-passe e a confirmação de 13 anos ou mais; os formulários deixam o iPhone e o Chrome sugerir, guardar e preencher a palavra-passe. Noutro aparelho, **Entrar** com a alcunha e a palavra-passe. Ao criar a conta aparece, uma só vez, um **código de reserva** (16 letras e números) para quem esquecer a palavra-passe; não há email. Há também **Mudar palavra-passe**, **Terminar sessão** (aqui ou em todos os aparelhos) e **Código de reserva** (gera um novo). A partir daí, cada jogo acabado segue para o servidor (se não houver rede, espera numa fila), e a janela do ranking ganha o separador **Online**, com o top 20 de cada jogo e dificuldade e do desafio do dia. **Apagar conta** apaga a alcunha e os resultados do servidor.
@@ -118,6 +129,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `functions/api/conta.js`, `sessao.js`, `senha.js`, `reserva.js`, `recuperar.js`, `resultado.js` e `ranking.js`, `server/lib/` e `server/online.sql`: servidor do ranking online (`server/contas-v2.sql` passou a base da Fase 8 para as contas com palavra-passe).
 - `js/fantasma.js` e `js/logic/fantasma.js`: o fantasma dos duelos com amigos (registar um jogo e voltar a mostrá-lo).
 - `js/amigos.js`, `functions/api/amigos.js`, `convite.js`, `duelos.js` e `server/lib/amigos.js`: amigos e duelos na lista.
+- `js/epoca.js`, `css/epoca.css`, `js/logic/epoca.js`, `functions/api/epoca.js` e `server/lib/epoca.js`: a época com amigos.
 - `functions/api/_middleware.js`: se uma função falhar, a app recebe na mesma uma resposta em JSON.
 - `functions/api/denuncia.js`, `moderar.js` e `server/moderacao.sql`: denúncia e moderação de alcunhas.
 - `.github/workflows/publicar.yml`: a cada envio para `main`, corre os testes e publica.
