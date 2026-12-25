@@ -262,14 +262,14 @@ export async function abre(sitio, G) {
     }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return; navega(dt);
     if (tFixa > 0) tFixa -= dt; if (tDica > 0 && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && C.t > 1.1) conta(""); const g = P.gente[gente]; if (g !== undefined && C.s > g - 45) { gente++; if (sm) sm.publico(1, gente % 2 ? 1 : -1); }
-    if (C.t > 5) { tParado = C.v < 2.5 || C.contra ? tParado + dt : 0; R.classList.toggle("parado", tParado > 1.2); if (C.contra && tParado > 1.2 && tBate <= 0) { tBate = 9; diz(FALAS.volta); } if (tParado > 7 && opc.ajuda !== "manual") { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor], muro(C.i));
+    if (C.t > 5) { tParado = C.v < 2.5 || C.contra ? tParado + dt : 0; R.classList.toggle("parado", tParado > 1.2); if (C.contra && tParado > 1.2 && tBate <= 0) { tBate = 9; diz(FALAS.volta); } if (tParado > 7 && opc.ajuda !== "manual") { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor], muro(C.i)); if (sm) sm.chuva(s.chuva, opc.camara === "cabina");
   }
   function arranca() { log = []; T = new Float32Array(P.n + 1); tk = B.PARTIDA + 1; td = B.PARTIDA; tt = 0; sobra = 0; poeModo("corre"); conta("Vai!"); diz(FALAS.vai); if (sm) sm.apito(990, .35, .16); }
 
   /* ---------- Menu, pausa e resultado: o mesmo painel ---------- */
   const bt = (t, f, c, i) => { const b = el("button", { type: "button", class: "btn " + (c || "") }, (i || "") + "<span>" + t + "</span>"); b.onclick = f; D.acoes.appendChild(b); };
-  const s3 = ms => (ms / 1000).toFixed(1).replace(".", ","), curvas = p => p.notas.filter(n => n.tipo === "curva").length, saltos = p => p.notas.filter(n => n.tipo === "salto").length, PISO = { xisto: "Terra", lua: "Asfalto molhado", planalto: "Terra solta" };
-  const resumo = () => (P.comp / 1000).toFixed(1).replace(".", ",") + " km, " + curvas(P) + " curvas" + (saltos(P) ? " e " + saltos(P) + " saltos" : ", com nevoeiro") + ". " + PISO[id] + ".";
+  const s3 = ms => (ms / 1000).toFixed(1).replace(".", ","), curvas = p => p.notas.filter(n => n.tipo === "curva").length, saltos = p => p.notas.filter(n => n.tipo === "salto").length, PISO = { xisto: "Terra", lua: "Asfalto molhado", planalto: "Terra solta", montado: "Terra e chuva", costa: "Terra", vinhas: "Terra e asfalto" };
+  const resumo = () => (P.comp / 1000).toFixed(1).replace(".", ",") + " km, " + curvas(P) + " curvas" + (saltos(P) ? " e " + saltos(P) + " saltos" : id === "lua" ? ", com nevoeiro" : "") + ". " + PISO[id] + ".";
   function painel() {
     const p = modo === "pausa", f = modo === "fim", m = N.melhor; D.acoes.innerHTML = ""; D.res.innerHTML = ""; D.res.hidden = !f; pistas(!p && !f); D.perg.hidden = D.tabela.hidden = false;
     if (f) { resultado(); poe(D.perg, "E a seguir, quem queres perseguir?"); } else { poe(D.capa, p ? "Em pausa" : "Rali"); poe(D.sub, p ? P.nome + (log ? ", " + relogio() : "") : ""); poe(D.dados, p ? "" : resumo()); poe(D.perg, "Quem queres perseguir?"); }
@@ -314,7 +314,7 @@ export async function abre(sitio, G) {
   async function monta(t) {
     escolhe(t); poe(nomeC, P.nome); const fc = mapa(cvC, P, Math.min(420, innerWidth - 48), Math.min(170, innerHeight * .4), dp); let feito = 0;
     const carrega = async (x, ate) => { poe(txC, x); for (const a = feito; feito < ate;) { feito = Math.min(ate, feito + Math.max(.04, (ate - a) / 3)); fc.desenha(feito, 3); await quadroNovo(); if (!vivo()) { fim = true; throw new Error("saiu"); } } };
-    await carrega("A abrir a estrada", .15); if (!s) s = await cena(D.tela); await s.poe(P, async n => carrega("A preparar " + n, Math.min(.82, feito + .13)));
+    await carrega("A abrir a estrada", .15); if (!s) { s = await cena(D.tela); s.trovao = (espera, f) => { if (sm && aCorrer()) sm.trovao(espera, f); }; } await s.poe(P, async n => carrega("A preparar " + n, Math.min(.82, feito + .13)));
     for (const p of P.pilotos) if (!refs[p.id]) refs[p.id] = mede(B.daCasa(p.arte)); await carrega("A chamar os pilotos da casa", .92); if (!refs.eu) refs.eu = minha(); await carrega("Pronto", 1); if (M.troco !== t) { M.troco = t; guarda(); }
   }
   async function mudaTroco(t) {
