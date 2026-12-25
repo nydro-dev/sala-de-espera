@@ -70,6 +70,14 @@ test("Bólide: o servidor repete a volta, fica com a melhor de cada conta e não
   r = await manda(outra, um); assert.deepEqual([r.s, r.d.pontos, r.d.pos, r.d.total], [201, 600000 - outra.ms, 1, 1]); assert.equal((await pede("GET", "ranking?jogo=bolide&modo=linha")).d.total, 1); assert.equal((await pede("GET", "ranking?jogo=bolide&modo=barlavento")).d.total, 2);
 });
 
+test("Rali: o servidor repete a passagem, cada troço tem o seu ranking e a mesma não conta duas vezes", async () => {
+  await import(new URL("../server/lib/validar.js", import.meta.url)); const B = globalThis.SalaLogica.rali, faz = (arte, modo) => { B.usa(modo); const v = B.daCasa(arte); return { jogo: "rali", modo, tempo: Math.round(v.ms / 1000), ms: v.ms, log: v.log }; };
+  const conta = async n => (await pede("POST", "conta", { alcunha: n, senha: crypto.randomUUID(), idade: true })).d.sessao, um = await conta("Navegador Um"), dois = await conta("Navegador 2"), manda = (v, s) => pede("POST", "resultado", v, s), a = faz(.8, "xisto"), b = faz(.86, "xisto"), l = faz(.7, "planalto");
+  assert.equal((await manda({ ...a, ms: a.ms - 3000 }, um)).s, 422); assert.equal((await manda({ ...a, modo: "lua" }, um)).s, 422); assert.equal((await manda({ ...a, log: a.log.slice(0, 6000) }, um)).s, 422);
+  let r = await manda(a, um); assert.deepEqual([r.s, r.d.pontos, r.d.pos, r.d.total], [201, 600000 - a.ms, 1, 1]); r = await manda(a, um); assert.equal(r.s, 409); assert.match(r.d.erro, /Esta passagem/); r = await manda(b, dois); assert.deepEqual([r.s, r.d.pos, r.d.total], [201, 1, 2]); r = await manda(l, um); assert.deepEqual([r.s, r.d.pos, r.d.total], [201, 1, 1]);
+  assert.deepEqual((await pede("GET", "ranking?jogo=rali&modo=xisto", null, um)).d.lista.map(x => [x.pos, x.alcunha, x.eu]), [[1, "Navegador 2", false], [2, "Navegador Um", true]]);
+});
+
 test("concelho do dia: só aceita tentativas possíveis e calcula os pontos", async () => {
   const L = (await logica()).concelho, dia = HOJE(), certo = L.dailyIndex(dia), maus = [...Array(6)].map((_, k) => (certo + k + 1) % L.N), s = await entra("Teste Mapa"), s2 = await entra("Teste Mapa Dois");
   const b = { jogo: "concelho", modo: "dia", dia, tempo: 40 }, MAL = /não batem certo com o concelho do dia/;

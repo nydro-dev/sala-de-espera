@@ -1,0 +1,39 @@
+/* Sala de Espera — Rali: troços à noite nas serras, com um navegador a ler as curvas.
+   Isto é só o que o menu precisa de saber. O jogo (3D, física, som, voz) está em js/rali/ e só se carrega ao abrir. */
+(function () {
+  "use strict";
+  const { el, store } = Sala, ID = "rali", LOTE = 600000; /* no ranking conta-se ao contrário: 600 000 menos os milésimos da passagem */
+  /* Os troços, pela ordem do menu: cada um tem o seu ranking, o seu fantasma e as suas medalhas (as notas estão em js/data/rali.js). */
+  const TROCOS = [{ id: "xisto", label: "Xisto" }, { id: "lua", label: "Lua" }, { id: "planalto", label: "Planalto" }];
+  const tempo = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000); return m + ":" + ((ms - m * 60000) / 1000).toFixed(3).padStart(6, "0"); };
+  const guardado = () => store.get(ID, {}) || {}, atual = g => TROCOS.some(t => t.id === g.troco) ? g.troco : TROCOS[0].id;
+  let jogo = null, vez = 0;
+
+  /* O estilo também só entra com o jogo. */
+  const estilo = () => new Promise(r => { let l = document.getElementById("css-rali"); if (l) return r(); l = el("link", { id: "css-rali", rel: "stylesheet", href: "css/rali.css" }); l.onload = l.onerror = () => r(); document.head.appendChild(l); });
+  async function mount({ board }) {
+    const eu = ++vez, espera = el("p", { class: "msg", role: "status" }, "A abrir a estrada…"); board.appendChild(espera);
+    try {
+      const [mod] = await Promise.all([import("../rali/jogo.js"), estilo()]); if (eu !== vez) return;
+      const j = await mod.abre(board, { ID, TROCOS, LOTE, tempo, vivo: () => eu === vez }); espera.remove(); if (eu === vez) jogo = j; else if (j) j.fecha();
+    } catch (e) { if (eu === vez) espera.textContent = navigator.onLine === false ? "Falta a internet para abrir o Rali pela primeira vez." : "Não foi possível abrir o Rali. Volta ao menu e tenta outra vez."; }
+  }
+  /* a meio de carregar ainda não há jogo para fechar, mas a página volta logo ao normal */
+  function unmount() { vez++; if (jogo) jogo.fecha(); jogo = null; document.documentElement.classList.remove("ra-cheio", "ra-corre"); }
+
+  Sala.registerGame({
+    id: ID, name: "Rali", ready: true, statsKind: "score", diffs: TROCOS, lastDiff: () => atual(guardado()),
+    desc: "Troços à noite, com navegador.",
+    pts: p => tempo(LOTE - p), unitLabel: "Tempo", emptyText: "Ainda não há passagens.<br>A primeira é tua.",
+    art: '<svg viewBox="0 0 36 36"><path d="M3 23l1-6 6-2 5-5h9l5 5 4 2v6z" fill="var(--blue)"/><path d="M15 11h4v4h-7zM21 11h2l4 4h-6z" fill="var(--paper,#F6F4EC)"/><circle cx="11" cy="24" r="4" fill="var(--ink)"/><circle cx="26" cy="24" r="4" fill="var(--ink)"/></svg>',
+    meta() { const g = guardado(), id = atual(g), m = g.trocos && g.trocos[id] || {}; return [{ text: m.melhor && m.melhor.ms > 0 ? TROCOS.find(t => t.id === id).label + ": " + tempo(m.melhor.ms) : "Cerca de 2 min" }].concat(m.medalha ? [{ text: m.medalha, cls: "good" }] : []); },
+    help: () => "<h4>Objetivo</h4><p>Ir da partida à meta de um troço de serra, de noite, no menor tempo. Estás sozinho na estrada: corre-se contra o relógio.</p>" +
+      "<h4>O navegador</h4><p>Vai ao teu lado e lê as curvas antes de as veres. Diz o lado e o aperto: <b>um</b> é a mais apertada e <b>seis</b> quase a direito. O número a seguir são os metros até à próxima. <b>Fecha</b> quer dizer que a curva aperta a meio; <b>abre</b>, que alarga; <b>e logo</b>, que vêm duas seguidas; <b>gancho</b>, que a estrada volta para trás.</p><p>As duas próximas notas também aparecem no ecrã. Quando a primeira fica vermelha, vais depressa demais para ela: trava.</p>" +
+      "<h4>Conduzir</h4><p>No telemóvel, de pé ou deitado: o volante fica à esquerda, os pedais à direita. O botão <b>Mão</b> é o travão de mão, que atravessa o carro nos ganchos: vira, dá um toque e acelera para sair. Nas <b>Opções</b> podes virar com botões ou a inclinar o telemóvel, trocar os lados, deixar o carro acelerar e travar por ti, ou calar o navegador.</p><p>A máquina fotográfica do canto muda a vista: de longe, no capô ou na cabina.</p><p>No computador: setas ou WASD, e o carro acelera sozinho. Espaço é o travão de mão, R recomeça, C muda de vista e P faz pausa. Também aceita um comando de jogos.</p>" +
+      "<h4>O piso</h4><p>Em terra o carro foge e trava pior: trava cedo, em linha reta, e deixa-o escorregar. O asfalto molhado agarra mais, mas perdoa menos. Nos saltos vai direito: no ar não há volante nem travões.</p>" +
+      "<h4>Os troços</h4><p><b>Aldeia do Xisto</b>: terra entre pinheiros e uma aldeia estreita ao meio. <b>Serra da Lua</b>: asfalto molhado, nevoeiro e um castelo no alto. <b>Planalto</b>: terra solta, rápido, com os maiores saltos. São estradas inventadas, cada uma com o seu ranking, os seus tempos a bater e o teu fantasma.</p>" +
+      "<h4>Quem perseguir</h4><p>Escolhe um piloto da casa e o carro fantasma dele parte contigo. O número por baixo do relógio diz quanto levas de atraso (+) ou de avanço (−). Bater o Pedro Solberga vale bronze, o Tomás Maquineiro prata, o Sebastião Ogiva ouro e o Sebastião Lobo um azulejo.</p>" +
+      "<h4>A voz</h4><p>A voz do navegador é sintética e foi feita com o Piper. Os avisos estão em <a href=\"licencas/voz.txt\" target=\"_blank\" rel=\"noopener\">licencas/voz.txt</a>.</p>",
+    mount, unmount, save() { if (jogo) jogo.pausa(); }, jogo: () => jogo
+  });
+})();
