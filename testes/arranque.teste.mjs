@@ -66,3 +66,22 @@ test("cada casa do Sudoku, das Minas e da Dobra diz o que tem", async () => {
   await p.keyboard.press("ArrowUp"); await p.keyboard.press("f"); assert.match(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), /, bandeira$/); await p.keyboard.press("ArrowLeft"); await p.keyboard.press(" "); assert.match(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), /, (aberta|\d minas? à volta)$/);
   await vai(p, "#/dobra"); await p.locator("#t-board").waitFor(); assert.match(await p.locator("#t-board").getAttribute("aria-label"), /^Tabuleiro\. Linha 1: .*2/); assert.deepEqual(erros, []); await c.close();
 });
+
+test("um link cortado não deixa a página em branco", async () => {
+  for (const [h, texto] of [["#/importar/%", "Isto não parece um código de progresso"], ["#/mesa/%", null], ["#/amigo/%", null], ["#/d/%", "Duelo inválido"]]) {
+    const { p, c, erros } = await pagina(A.b, A.url, { caminho: h }); assert.equal(await p.locator("#v-menu").isVisible(), true, h);
+    if (texto) await p.getByText(texto).first().waitFor(); assert.deepEqual(erros, [], h); await c.close();
+  }
+});
+
+test("ranking: um resultado que chega enquanto outro vai a caminho não se perde", async () => {
+  const enviados = []; let solta; const preso = new Promise(r => { solta = r; });
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { online: { alcunha: "Eu", sessao: "x".repeat(43) } }, api: async r => {
+    if (!r.request().url().includes("/resultado")) return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    enviados.push(r.request().postDataJSON().seed); if (enviados.length === 1) await preso;
+    return r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ pontos: 9, ganhou: true, pos: 1, total: 1 }) });
+  } });
+  const joga = s => p.evaluate(s => Sala.online.submit({ game: "sudoku", diff: "easy", time: 90, online: { seed: s } }), s);
+  await joga("aaaa"); while (!enviados.length) await new Promise(r => setTimeout(r, 50)); await p.clock.runFor(1000); await joga("bbbb"); solta();
+  await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:online:fila") || "[]").length); assert.deepEqual(enviados, ["aaaa", "bbbb"]); assert.deepEqual(erros, []); await c.close();
+});
