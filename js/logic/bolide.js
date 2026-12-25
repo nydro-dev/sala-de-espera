@@ -154,7 +154,8 @@
   const PILOTOS = [{ id: "jorge", nome: "Jorge Russo", medalha: "Bronze" }, { id: "carlos", nome: "Carlos do Clero", medalha: "Prata" }, { id: "luis", nome: "Luís Hamiltão", medalha: "Ouro" }, { id: "valter", nome: "Valter Botas", medalha: "Azulejo" }];
   const TEMPOS = {
     barlavento: [[.763055, 95150], [.85021, 85782], [.930445, 78750], [.959432, 76466]],
-    linha: [[.763055, 89447], [.85021, 80654], [.930445, 74014], [.959432, 71899]]
+    linha: [[.763055, 89447], [.85021, 80654], [.930445, 74014], [.959432, 71899]],
+    planalto: [[.763055, 86277], [.85021, 77806], [.930445, 71386], [.959432, 69330]]
   };
   const CMD = { vol: 0, ac: 0, tr: 0, repor: false };
   const frente = c => (c.i + Math.round((5 + c.v * .2) / pista().ds)) % pista().n; /* o ponto da pista para onde se olha */

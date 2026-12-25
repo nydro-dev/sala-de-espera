@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { bancada, guardado, cores, ecras, cabeNoPainel, avanca, acaba } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
+import "../js/data/circuito-planalto.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import { Pelotao, VOZ, VOZES } from "../js/bolide/motor.js";
@@ -20,7 +21,7 @@ function corre(o, m, f = R => R.fase === "fim") {
     for (const k of outros) { if (k.c.piso === 3) r.fora++; if (R.t > 4 && k.c.v < 4) r.parados++; }
   } return r;
 }
-const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }, retrato = R => JSON.stringify([R.t, R.ordem.map(k => k.quem.id), R.carros.map(k => [k.c.x, k.c.z, k.c.h, k.c.v, k.prog])]);
+const emTodos = f => { for (const id of ["linha", "planalto", "barlavento"]) f(B.usa(id), id); }, retrato = R => JSON.stringify([R.t, R.ordem.map(k => k.quem.id), R.carros.map(k => [k.c.x, k.c.z, k.c.h, k.c.v, k.prog])]);
 
 test("as corridas só usam contas que dão os mesmos bits em todos os motores: a mesma semente dá sempre a mesma corrida", () => {
   const t = fs.readFileSync("js/logic/corrida.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""); assert.doesNotMatch(t, /\*\*|Date|performance|random|Math\.(?!abs|ceil|floor|max|min|round|sqrt)\w+/);

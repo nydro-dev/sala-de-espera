@@ -6,13 +6,14 @@ import fs from "node:fs";
 import { bancada, guardado, cores, noEcra, TELEMOVEIS, ECRAS } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
+import "../js/data/circuito-planalto.js";
 import "../js/logic/bolide.js";
 import { validar } from "../server/lib/validar.js";
 import { caixa } from "../js/bolide/som.js";
 import { Motor } from "../js/bolide/motor.js";
 const B = globalThis.SalaLogica.bolide;
 /* A física corre em todos os circuitos e acaba no primeiro, que é o que os outros testes usam. */
-const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
+const emTodos = f => { for (const id of ["linha", "planalto", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
 const { nova, abre } = bancada();
 
 /* Uma volta lançada do piloto automático, gravada como a app a grava. */
@@ -180,7 +181,7 @@ test("cabe tudo: os circuitos, os tempos e os botões veem-se inteiros em todos 
       if (b.top < e.y - 1 || b.bottom > e.Y + 1 && (cabe || !n.matches(".bo-linha"))) f.push(nome(n) + " sai em altura"); for (const t of q(".topbar .icon-btn")) if (toca(b, r(t))) f.push(nome(n) + " por baixo de um botão do canto"); }
     for (const n of circuitos) { if (e.deitado && r(n).right > lado.left) f.push(nome(n) + " atrás do painel"); if (r(n).height < 44) f.push(nome(n) + " baixo demais para o dedo"); } if (!e.deitado || circuitos.length) for (const t of q(".topbar .icon-btn")) if (toca(r(q(".bo-capa h3")[0]), r(t))) f.push("o título por baixo de um botão do canto"); return f;
   };
-  await percorre("menu", painel); assert.equal(await p.locator(".bo-pistas button").count(), 2); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 400, 0);
+  await percorre("menu", painel); assert.equal(await p.locator(".bo-pistas button").count(), 3); await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 400, 0);
   await percorre("corrida", e => {
     const f = [], dica = document.querySelector(".bo-dica"), dif = document.querySelector(".bo-dif"), r = n => n.getBoundingClientRect(), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; dif.textContent = "+2.34";
     for (const [volante, texto] of [["polegar", "Desliza o polegar para virar. Carrega no travão para travar: o carro acelera sozinho."], ["inclinar", "Inclina o telemóvel para virar. Carrega na metade esquerda do ecrã para travar e na direita para acelerar."]]) for (const mao of ["esquerda", "direita"]) {
@@ -220,15 +221,15 @@ test("as asas abrem sozinhas nas duas zonas de cada circuito, fecham mal se trav
   const { p, erros } = await abre({}), asas = () => p.evaluate(() => {
     const { s, P } = J(), B = SalaLogica.bolide, c = B.lancado(), o = []; s.r.render = () => {}; let antes = false; while (!c.ms) { B.passo(c, B.piloto(c, .93)); s.desenha(c, 1 / 60, null, null, false); if (s.asa !== antes) { antes = s.asa; o.push([antes, Math.round(c.dist + c.voltas * P.L), c.tr > .1]); } } return o; });
   /* à chegada, na reta da meta, até travar para a primeira curva; numa reta de dentro, até à travagem seguinte; e outra vez a chegar à meta */
-  for (const [id, L, ...onde] of [["linha", 4183, 453, 1735, 2057, 3860], ["barlavento", 4646, 590, 1372, 1615, 4584]]) {
+  for (const [id, L, ...onde] of [["linha", 4183, 453, 1735, 2057, 3860], ["planalto", 4309, 249, 850, 1335, 4150], ["barlavento", 4646, 590, 1372, 1615, 4584]]) {
     await escolhe(p, id); const l = await asas(); assert.deepEqual(l.map(x => x[0]), [true, false, true, false, true], id + JSON.stringify(l)); onde.forEach((q, k) => assert.ok(Math.abs(l[k + 1][1] - L - q) < 45, id + ", " + q + ": " + JSON.stringify(l))); assert.ok(l[1][2] && l[3][2], "fecham por se ter travado, " + id);
   }
   await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 560, .93); await p.locator(".bo.drs").waitFor(); assert.equal(await p.locator(".bo-vel strong").textContent(), "DRS"); assert.ok(await p.evaluate(() => { const r = document.querySelector(".bo-vel strong").getBoundingClientRect(); return r.left > 0 && r.right < innerWidth; }));
   await avanca(p, 330, .93); await p.waitForFunction(() => !document.querySelector(".bo.drs")); assert.deepEqual(erros, []);
 });
 
-/* O que já se tinha antes de haver dois circuitos é do primeiro e lá fica. */
-test("dois circuitos: cada um tem a sua volta, a sua medalha e o seu ranking, e o jogo reabre naquele em que se esteve", async () => {
+/* O que já se tinha antes de haver mais do que um circuito é do primeiro e lá fica. */
+test("vários circuitos: cada um tem a sua volta, a sua medalha e o seu ranking, e o jogo reabre naquele em que se esteve", async () => {
   const { p, c, erros } = await abre({ guardado: { bolide: { pedais: 2, vezes: 5, medalha: "Prata", melhor: { ms: 84321, parciais: [27000, 55000] }, opc: { luz: "dia" } }, rank: { "bolide:barlavento": [{ name: "Tu", score: 600000 - 84321, time: 84, date: 1 }] } } }), marcada = () => p.locator('[data-pista][aria-checked="true"]').textContent(), eu = () => p.locator(".bo-linha.eu span").textContent();
   assert.deepEqual([await marcada(), await eu(), await p.locator('[data-pista="barlavento"] i').getAttribute("aria-label"), await p.locator('[data-pista="linha"] i').count()], ["Barlavento", "1:24.321", "Medalha: prata", 0]);
   await escolhe(p, "linha"); assert.equal(await eu(), "sem tempo"); assert.match(await p.locator(".bo-dados").textContent(), /^4,183 km, 13 curvas e \d+ m de desnível$/); assert.deepEqual(await p.locator(".bo-linha span").allTextContents(), ["1:11.899", "1:14.014", "1:20.654", "1:29.447", "sem tempo"]);

@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
+import "../js/data/circuito-planalto.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import "../js/logic/rede.js";

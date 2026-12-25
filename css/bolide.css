@@ -527,9 +527,15 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo[data-lado="largo"] .bo-modos{grid-template-columns:auto auto auto;margin-right:102px}
   .bo[data-lado="largo"] .bo-modos button{min-height:40px;padding-inline:1px;font-size:min(.9rem,1.950vw)}
   /* o contorno fica por cima do nome, para os circuitos caberem ao lado uns dos outros */
-  .bo[data-lado="largo"] .bo-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:2px 10px;padding:7px 13px 6px;font-size:1rem;line-height:1.200;text-align:left}
-  .bo[data-lado="largo"] .bo-pistas span{grid-area:2/1/auto/-1}
-  .bo[data-lado="largo"] .bo-pistas i{grid-area:1/2}
+  .bo-pistas{gap:6px}
+  .bo[data-lado="alto"] .bo-pistas{display:grid;grid-template-columns:repeat(3,auto)}
+  .bo .bo-pistas button{display:grid;grid-template:auto auto/1fr auto;gap:1px 6px;padding:6px 10px 5px;font-size:.98rem;line-height:1.200;text-align:left}
+  .bo .bo-pistas svg{width:35px;height:24px}
+  .bo .bo-pistas span{grid-area:2/1/auto/-1}
+  .bo .bo-pistas i{grid-area:1/2}
+  .bo[data-lado="largo"] .bo-pistas{gap:5px}
+  .bo[data-lado="largo"] .bo-pistas button{padding-inline:8px;font-size:.88rem}
+  .bo[data-lado="largo"] .bo-pistas svg{width:32px;height:22px}
   .bo[data-lado="largo"] .bo-linha{font-size:1rem}
   .bo[data-lado="largo"] .bo-acoes .btn{min-height:42px;gap:5px;font-size:.9rem}
   .bo[data-lado="largo"] .bo-acoes .btn svg{width:17px;height:17px}
@@ -610,13 +616,11 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo-pessoa{grid-template-columns:36px minmax(0,1fr);column-gap:6px;padding:3px 5px 5px 6px}
   .bo-pessoa b{font-size:1rem}
   .bo-pessoa small{font-size:.8rem}
-  .bo[data-lado="largo"] .bo-pistas button{gap:2px 6px;padding-inline:9px}
+  .bo .bo-pistas button{padding-inline:8px;font-size:.92rem}
 }
 /* os telemóveis mais estreitos de todos, com 320 px */
 @media (max-width:359px){
   .bo .bo-classe.com-pontos li{gap:4px;padding:0 6px 0 0;font-size:.9rem;letter-spacing:-.01em}
-  .bo-pistas button{gap:6px;padding:0 9px 0 7px;font-size:1rem}
-  .bo-pistas svg{width:30px;height:21px}
   .bo[data-lado="alto"] .bo-sub{font-size:1.120rem;line-height:1.250}
   .bo-rel b{font-size:1.700rem}
   .bo-faixa span{font-size:.9rem}

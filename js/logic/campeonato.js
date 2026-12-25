@@ -4,8 +4,8 @@
 (function (raiz) {
   "use strict";
   const LG = raiz.SalaLogica, { NIVEIS, RIVAIS } = LG.corrida;
-  /* Seis corridas, três em cada circuito, à vez, e cada uma à sua hora do dia. */
-  const ETAPAS = [["barlavento", "dia"], ["linha", "dia"], ["barlavento", "fim"], ["linha", "fim"], ["barlavento", "dia"], ["linha", "fim"]].map(([pista, luz]) => ({ pista, luz })), FIM = ETAPAS.length;
+  /* Seis corridas, duas em cada circuito: a primeira volta aos três é de dia, a segunda ao fim da tarde. */
+  const ETAPAS = [["barlavento", "dia"], ["linha", "dia"], ["planalto", "dia"], ["barlavento", "fim"], ["linha", "fim"], ["planalto", "fim"]].map(([pista, luz]) => ({ pista, luz })), FIM = ETAPAS.length;
   const QUEM = ["eu"].concat(RIVAIS.map(q => q.id)), N = QUEM.length, PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]; /* os mesmos pontos das corridas com amigos (corridas/sala.js) */
   const MEIO = 5, TROCAM = 6;
 

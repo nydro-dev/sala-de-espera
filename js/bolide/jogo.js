@@ -3,6 +3,7 @@
    As corridas usam isto tudo, menos o relógio e os fantasmas: o que é só delas está em corrida.js, que se carrega quando se escolhem; a sala das corridas com amigos está em amigos.js. */
 import "../data/circuito-barlavento.js";
 import "../data/circuito-linha.js";
+import "../data/circuito-planalto.js";
 import "../logic/bolide.js";
 import { cena } from "./cena.js";
 import { horaDe } from "./luz.js";
