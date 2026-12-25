@@ -187,7 +187,7 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .bo-pistas .valter{border-radius:3px;background:radial-gradient(circle,#E9AE2B 2px,transparent 2.500px),#1E4FA3}
 .bo-fita{position:relative}
 .bo-dados{margin-top:3px;font-size:.93rem;font-weight:500;line-height:1.350;text-shadow:0 0 3px rgba(8,15,36,.9),0 0 9px rgba(8,15,36,.8)} /* o carro passa por trás */
-.bo-pistas:not([hidden]) + .bo-dados{margin-top:9px}
+.bo-pistas:not([hidden]) ~ .bo-dados{margin-top:9px}
 .bo-dados:empty{display:none}
 .bo-lado{display:grid;gap:10px;width:100%;max-width:520px}
 .bo-modos{display:grid;grid-template-columns:minmax(0,1.240fr) minmax(0,1.120fr) minmax(0,.8fr);gap:3px;padding:4px;border-radius:18px;background:rgba(5,10,26,.72)}
@@ -502,8 +502,8 @@ html.bo-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .bo-senhas li{--k:30px;height:51px}
 }
 @media (max-height:600px){
-  .bo[data-lado="alto"][data-tipo="corrida"][data-modo="menu"] .bo-capa h3{font-size:2.600rem}
-  .bo[data-lado="alto"][data-tipo="corrida"] .bo-pistas{margin-top:8px}
+  .bo[data-lado="alto"]:is([data-tipo="corrida"],[data-tipo="amigos"])[data-modo="menu"] .bo-capa h3{font-size:2.600rem}
+  .bo[data-lado="alto"]:is([data-tipo="corrida"],[data-tipo="amigos"]) .bo-pistas{margin-top:8px}
   .bo[data-lado="alto"] .bo-qual{margin-top:-7px}
   .bo[data-lado="alto"] .bo-qual button{min-height:31px}
   .bo.camp[data-lado="alto"] .bo-pontos .quase{display:none}

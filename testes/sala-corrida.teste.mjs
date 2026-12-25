@@ -88,7 +88,7 @@ test("o que chega da corrida não mexe no circuito em que se anda a treinar", ()
   const m = mundo({ carros: 4 }), [, ana] = cheia(m, 2, ["casa"]); m.anda(1500); m.comeca(); m.segundos(8); const ouve = ana.a.bytes; let n = 0; ana.a.bytes = b => { B.usa("linha"); ouve(b); assert.equal(B.pista().id, "linha"); n++; }; m.anda(2000); assert.ok(n > 10);
 });
 
-/* As contas da corrida têm de ser as mesmas em todos os aparelhos. Quem tem uma versão antiga da app não pode correr com quem tem a nova: a sala recusa-a (código 4006) e a app pede para ser atualizada. */
+/* As contas da corrida têm de ser as mesmas em todos os aparelhos. Quem tem uma versão antiga da app não pode correr com quem tem a nova: a sala recusa-a (código 4006) e a app pede para ser atualizada. Um circuito novo também conta, porque a app antiga não o tem. */
 test("se as contas da corrida ou o que vai pela rede mudarem, a VERSAO de js/logic/rede.js tem de subir", () => {
   const h = createHash("sha256"); for (const pista of OPCOES.pista) for (const nivel of ["facil", "extremo"]) {
     const cfg = { pista, nivel, voltas: 1, semente: 4321, lugar: 3, rivais: ["maximo", "luis", "oscar", "valter"], gente: [{ id: 1, n: "Rui", c: "casa" }, { id: 2, n: "Ana", c: "jorge" }] }, R = Sala.monta(cfg), V = Sala.monta(cfg), b = new DataView(new ArrayBuffer(N.TAM)), ana = R.gente[1], vista = V.gente[1], s = N.sombra(ana.n); vista.longe = N.longe(vista, true); /* V: a mesma corrida noutro aparelho, que da Ana só sabe o que ela manda */
@@ -98,5 +98,5 @@ test("se as contas da corrida ou o que vai pela rede mudarem, a VERSAO de js/log
     }
     assert.ok(Math.hypot(vista.c.x - ana.c.x, vista.c.z - ana.c.z) < 3, "a Ana vê-se onde vai");
   }
-  assert.equal(h.digest("hex").slice(0, 16), { 1: "cdb949b4a12972a4" }[N.VERSAO], "As contas mudaram: sobe a VERSAO em js/logic/rede.js e escreve aqui a impressão digital nova, com esse número.");
+  assert.equal(h.digest("hex").slice(0, 16), { 1: "995a599a3a24ef91" }[N.VERSAO], "As contas mudaram: sobe a VERSAO em js/logic/rede.js e escreve aqui a impressão digital nova, com esse número.");
 });
