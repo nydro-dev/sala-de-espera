@@ -72,7 +72,7 @@
   /* ---------- Menu ----------
      Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
      para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
-  const ORDEM = ["bolide", "rali", "fuga", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const ORDEM = ["bolide", "rali", "onda", "fuga", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
   const TEMPOS = [1, 5, 15];
   let tempo = 0;
   const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);

@@ -47,6 +47,8 @@
     bolide: t => f("M20 100l6-14h48l6 14z", t.D, t) + f("M6 48h7l2 14H6z", t.A, t) + f("M8 74V62h18l8-9c4-4 9-5 14-5h5l3 8c12 1 24 5 38 13v5z", t.M, t) + f("M40 49c1-6 12-7 15 0l1 6H40z", t.D, t) + l("M39 47c5-7 14-6 19 5", t.A, 3) + f("M80 74h16v5H80z", t.A, t) + l("M32 62h34", t.D, 2.400) + roda(24, 75, 12, t) + roda(76, 75, 11, t) + l("M34 57l7-5", t.H, 2),
     /* Carro de ralis a saltar, com os faróis suplementares. */
     rali: t => f("M10 100c12-1 22-6 32-16h16c10 10 20 15 32 16z", t.D, t) + `<g transform="rotate(-12 50 60)">` + f("M8 68V54l14-5 13-15h28l11 14 18 4v16z", t.M, t) + f("M28 48l10-10h9v10zM51 38h10l8 10H51z", t.D, t) + l("M10 60h80", t.A, 4) + f("M12 36h20v4H12z", t.A, t) + l("M20 40v9", t.D, 2.400) + o(88, 50, 4.500, t.H === "none" ? t.M : t.H, t) + o(81, 47, 4, t.H === "none" ? t.M : t.H, t) + roda(27, 69, 10, t) + roda(74, 69, 10, t) + "</g>",
+    /* Uma onda a enrolar, com a prancha a sair do tubo. */
+    onda: t => f("M8 100C8 92 14 84 22 72 32 40 50 18 72 18c16 0 24 12 20 24-3 9-14 11-19 4 3-1 5-4 4-7-3-6-13-5-18 2-9 13-5 38 33 59z", t.M, t) + l("M30 90C36 62 46 36 66 28M44 94C42 74 46 56 54 44", t.D, 2.2) + l("M22 82C32 48 48 26 68 22", t.H, 2.4, 'opacity=".75"') + `<g transform="translate(66 74) rotate(-32)">` + f("M-24 0C-14-9 12-9 26 0 12 9-14 9-24 0z", t.A, t) + l("M-18 0H20", t.D, 1.8) + "</g>",
     /* A chave da porta do hospital. */
     fuga: t => f("M45 46h10v46H45z", t.M, t) + f("M55 66h15v8h-6v5h6v9H55z", t.M, t) + f("M50 6a22 22 0 1 0 0 44 22 22 0 0 0 0-44z", t.M, t) + o(50, 28, 14.500, t.D) + f("M46 18h8v6h6v8h-6v6h-8v-6h-6v-8h6z", t.A, t) + l("M34 21c3-7 9-10 14-10", t.H, 2.400) + f("M36 92h28l4 8H32z", t.A, t) + l("M43 52h14M43 57h14", t.D, 2),
     /* Quadro de nove casas, algumas pintadas. */
