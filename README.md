@@ -27,6 +27,7 @@ Cada jogo tem uma janela "Como jogar" e, exceto a Fuga do hospital, o Pastel de 
 ## Desafio do dia, estatísticas e partilha
 - **Desafio do dia** (no topo do menu): o concelho do dia, a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto o concelho e a palavra, que são um por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
 - **Estatísticas** por jogo e dificuldade, na janela do ranking: jogos, vitórias, sequência, melhor sequência e tempos (ou melhor pontuação e média, nos jogos só de pontos).
+- **A tua vitrina**, na parede do menu: uma peça por jogo, mais o desafio do dia, os duelos e a Taça da Sala, que passam de bronze a prata, a ouro e a azulejo. Conta também o que já estava guardado no aparelho, e uma peça ganha não se perde. O casino tem uma peça só, sem níveis e fora da Taça.
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
 
 ## Cartas com amigos
@@ -98,6 +99,7 @@ No Android, ou no Chrome e no Edge do computador, a opção chama-se "Instalar a
 - `js/app.js`: menu, navegação, contagem de visitas e arranque.
 - `js/sala.js`: a sala do menu (senha do dia, hora, imagem parada com o painel por cima). `js/sala3d.js`: a mesma sala em 3D, só carregada quando o aparelho aguenta. `js/painel.js`: o painel de azulejos do mês.
 - `js/vendor/three.js`: three.js r188, só com as partes usadas (`licencas/MIT-three.txt`).
+- `js/trofeus.js`, `js/pecas.js` e `css/trofeus.css`: a vitrina (o que se pede em cada nível, a janela) e o desenho das peças. Um jogo novo precisa de uma entrada em `PECAS`, nos dois ficheiros, e a Taça passa a pedir mais uma.
 - `js/natal.js`: o Natal na sala, de 8 de dezembro a 6 de janeiro: datas, frases, caixa de música e azulejos das datas especiais. `js/natal3d.js` (grinalda, luzes e câmara) e `js/presepio3d.js` (as figuras de barro) só se carregam nessa época.
 - `img/`: imagens paradas da sala, geradas por `scripts/fotografar-sala.js` a partir da cena 3D (repetir sempre que `js/sala3d.js` mudar). `img/natal/`: a sala enfeitada e, em folhas transparentes, os Reis e o Menino (repetir também quando mudarem `js/natal3d.js` ou `js/presepio3d.js`).
 - `img/parede-dia.webp` e `img/parede-noite.webp`: a parede de azulejo por trás dos ecrãs, gerada por `scripts/pintar-parede.js`.
