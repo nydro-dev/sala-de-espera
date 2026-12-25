@@ -146,3 +146,7 @@
 .ms-cartaz{width:112px;margin:0 auto 14px}
 .ms-cartaz svg{display:block;width:100%;border-radius:4px;box-shadow:0 0 0 4px #F6F4EC,0 6px 14px rgba(0,0,0,.4)}
 .am-cartas{margin-top:14px}
+.am-epoca{margin-top:14px;padding:9px 16px;justify-content:flex-start;text-align:left}
+.am-epoca b,.am-epoca small{display:block}
+.am-epoca small{font-weight:400;font-size:.88rem;color:var(--muted)}
+.am-epoca+.am-cartas{margin-top:8px}

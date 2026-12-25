@@ -11,7 +11,7 @@ test("todos os jogos do menu têm peça, e a Taça pede-os a todos menos ao casi
   const { p, c, erros } = await pagina(A.b, A.url);
   const [jogos, pecas, contam, pede, desenhos] = await p.evaluate(() => { const T = Sala.trofeus.PECAS; return [Sala.games.filter(g => g.ready && g.rankAs !== "casino").map(g => g.id), T.map(q => q.id), T.filter(q => q.conta).map(q => q.id), T.find(q => q.id === "casa").metas.map(m => m[1]), Sala.pecas.ids]; });
   assert.deepEqual([...contam].sort(), jogos.sort()); assert.deepEqual(pede, Array(4).fill(jogos.length)); assert.deepEqual([...pecas].sort(), [...desenhos].sort());
-  assert.deepEqual(await niveis(p), {}); assert.match(await p.locator("#m-vitrina").getAttribute("aria-label"), /0 de 18 peças$/); assert.deepEqual(erros, []); await c.close();
+  assert.deepEqual(await niveis(p), {}); assert.match(await p.locator("#m-vitrina").getAttribute("aria-label"), /0 de 19 peças$/); assert.deepEqual(erros, []); await c.close();
 });
 
 test("conta o que já estava guardado neste aparelho", async () => {
@@ -38,7 +38,7 @@ test("uma peça nova aparece no resultado do jogo, no menu e com a data", async 
   await p.evaluate(() => Sala.finish({ game: "sudoku", diff: "hard", diffLabel: "Difícil", score: 500, time: 90 }));
   assert.match(await p.locator(".vt-fim").textContent(), /Sudoku em prata/); await p.evaluate(() => Sala.modal.close());
   await p.evaluate(() => Sala.finish({ game: "sudoku", diff: "hard", diffLabel: "Difícil", score: 400, time: 99 })); assert.equal(await p.locator(".vt-fim").count(), 0, "só se anuncia uma vez"); await p.evaluate(() => Sala.modal.close());
-  await volta(p); assert.match(await p.locator("#m-vitrina").textContent(), /1 nova.*1 de 18/); assert.equal(await p.locator(".vt-p.cai").count(), 1);
+  await volta(p); assert.match(await p.locator("#m-vitrina").textContent(), /1 nova.*1 de 19/); assert.equal(await p.locator(".vt-p.cai").count(), 1);
   /* O que não passa pelo fim comum (cartas, Bólide, Fuga) anuncia-se no menu. */
   await p.evaluate(() => Sala.stats.record("sueca", "partida", { won: true, time: 60 })); await volta(p); assert.match(await p.locator("#toast").textContent(), /Na vitrina: Sueca em bronze/);
   assert.deepEqual(await p.evaluate(() => Sala.trofeus.guardado().v), { sudoku: [HOJE, HOJE], sueca: [HOJE] });

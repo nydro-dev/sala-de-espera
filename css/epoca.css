@@ -1,0 +1,78 @@
+/* Sala de Espera — a época com amigos (prefixo ep-): a ardósia dos pontos no menu e a janela. */
+.ep-mov,.ep-lousa{--giz:#F3F1E6;color:var(--giz);background:radial-gradient(60% 90% at 22% 20%,rgba(255,255,255,.07),transparent),radial-gradient(50% 70% at 80% 85%,rgba(255,255,255,.06),transparent),#24332E}
+.ep-mov{display:block;width:100%;min-width:0;padding:12px 16px 14px;border:9px solid;border-color:#b47a44 #8a5630 #6b3f20 #9a6236;border-radius:5px;text-align:left;box-shadow:0 18px 26px -10px rgba(0,0,0,.6),0 2px 5px rgba(0,0,0,.35),inset 0 3px 10px rgba(0,0,0,.5)}
+.ep-mov[hidden]{display:none}
+.ep-topo{display:flex;align-items:baseline;gap:10px;padding-bottom:9px;border-bottom:2px solid rgba(243,241,230,.35)}
+.ep-topo b{font-size:1.12rem;font-weight:650}
+.ep-topo small{margin-left:auto;font-size:.92rem;white-space:nowrap}
+.ep-fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px}
+.ep-q{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px;min-width:0}
+.ep-q em{font:400 1.5rem/1 var(--num)}
+.ep-q .am-az{width:34px;height:34px;border-radius:3px}
+.ep-q>span{grid-column:1/-1;min-width:0}
+.ep-q b,.ep-q small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep-q b{font-size:1rem;font-weight:600;line-height:1.25}
+.ep-q small{font-size:.86rem;font-variant-numeric:tabular-nums}
+.ep-q.eu em,.ep-q.eu b{color:#FFD36B}
+.ep-vazia{display:block;padding-top:11px;font-size:1rem}
+.ep-topo+.ep-fila:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+:root.anim .ep-mov{transition:transform .12s ease}
+:root.anim .ep-mov:active{transform:scale(.99)}
+@media (min-width:700px){
+  .ep-mov{padding:14px 22px 16px}
+  .ep-topo b{font-size:1.3rem}
+  .ep-q{grid-template-columns:auto auto minmax(0,1fr);gap:12px}
+  .ep-q>span{grid-column:auto}
+  .ep-q em{font-size:2rem}
+  .ep-q .am-az{width:46px;height:46px}
+}
+
+/* A janela. */
+.ep .pn-nav{margin-bottom:10px}
+.ep-lousa{padding:12px 14px 0;border-radius:12px;overflow:hidden;text-align:center;box-shadow:inset 0 3px 12px rgba(0,0,0,.45)}
+.ep-lousa>p{margin:0;padding-bottom:12px;font-size:1.02rem;font-weight:550;text-wrap:balance;overflow-wrap:anywhere}
+.ep-podio{display:flex;justify-content:center;align-items:flex-end;gap:6px;padding-top:4px}
+.ep-d{flex:0 1 132px;min-width:0}
+.ep-d .am-az.g{width:52px;height:52px;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.ep-d b{display:block;margin-top:4px;padding:0 2px;font-size:1rem;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep-d span{display:block;margin-bottom:6px;font-size:.92rem;font-variant-numeric:tabular-nums}
+.ep-d i{display:grid;place-items:center;height:44px;font:400 1.7rem/1 var(--num);color:#24332E;background:var(--giz)}
+.ep-d.p1 i{height:78px;font-size:2.5rem;background:#F0BC45}
+.ep-d.p2 i{height:58px}
+.ep-d.eu b{color:#FFD36B}
+.ep-l{list-style:none;margin:12px 0 0;padding:0}
+.ep-l li{border-top:1px solid var(--line)}
+.ep-l li:first-child{border-top:0}
+.ep-l li.eu{margin:0 -10px;padding:0 10px;border-radius:12px;background:var(--yellow-soft);border-color:transparent}
+.ep-l li.eu+li{border-color:transparent}
+.ep-l button{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:7px 0;border:0;background:none;color:inherit;text-align:left}
+.ep-l em{flex:none;width:2em;font-style:normal;font-weight:650;font-variant-numeric:tabular-nums}
+.ep-l .am-ico{width:40px;height:40px}
+.ep-n{flex:1;min-width:0}
+.ep-n b{display:block;font-size:1.05rem;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep-n i{display:flex;gap:2px;height:8px;margin-top:4px}
+.ep-n u{height:100%;border-radius:2px;min-width:2px}
+.ep-n .dia,.ep-leg .dia{background:#3D6FD1}.ep-n .duelos,.ep-leg .duelos{background:#D4553C}.ep-n .mesa,.ep-leg .mesa{background:#3F9A73}.ep-n .outros,.ep-leg .outros{background:#A8740C}
+.ep-l strong{flex:none;font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ep-contas{padding:0 0 12px calc(2em + 60px)}
+.ep-contas ul{list-style:none;margin:0;padding:0}
+.ep-contas li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border:0;font-size:.95rem}
+.ep-contas small{display:inline-block;margin-left:8px;font-size:.86rem;color:var(--muted)}
+.ep-contas b{font-variant-numeric:tabular-nums}
+.ep-contas p{margin:0;font-size:.95rem;color:var(--muted)}
+.ep-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:.86rem;color:var(--muted)}
+.ep-leg span{display:inline-flex;align-items:center;gap:6px}
+.ep-leg i{width:11px;height:11px;border-radius:2px}
+.ep-hoje{margin:18px 0 0}
+.ep-hoje p{margin:0 0 8px}
+.ep-atalhos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ep-atalhos .btn{justify-content:flex-start;gap:10px;min-width:0;padding:6px 10px;overflow:hidden}
+.ep-atalhos .am-ico{width:32px;height:32px}
+.ep-so{margin:16px 0 12px}
+.ep-regras{margin:18px 0 6px}
+.ep-regras summary{padding:10px 0;font-weight:600;cursor:pointer}
+.ep-regras ul{margin:0;padding-left:1.1em}
+.ep-regras li{margin:0 0 8px}
+.ep-regras p{margin:0;color:var(--muted);font-size:.92rem}
+.ep-ganhou>svg{display:block;width:120px;margin:0 auto 6px}
+@media (min-width:480px){.ep-atalhos{grid-template-columns:repeat(3,minmax(0,1fr))}}

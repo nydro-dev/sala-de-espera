@@ -11,7 +11,7 @@
 .vt-fila{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));grid-template-rows:auto;grid-auto-rows:0;column-gap:4px;overflow:hidden;padding:12px 8px 0;background:var(--veludo);box-shadow:inset 0 6px 14px rgba(0,0,0,.55),inset 0 0 0 1px #2c1408}
 .vt-p{min-width:0;overflow:hidden}
 .vt-p svg{display:block;width:100%;height:auto}
-@media (min-width:900px){.vt-fila{grid-template-columns:repeat(18,minmax(0,1fr));padding:18px 14px 0}.vt-topo b{font-size:1.3rem}}
+@media (min-width:900px){.vt-fila{grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:18px 14px 0}.vt-topo b{font-size:1.3rem}}
 :root.anim .vt-p.cai svg{animation:vt-cai .7s .35s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes vt-cai{from{transform:translateY(-70%);opacity:0}}
 :root.anim .vt-mov{transition:transform .12s ease}
