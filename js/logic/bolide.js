@@ -168,9 +168,10 @@
 
   /* ---------- Comandos gravados ----------
      Volante em 121 posições, acelerador e travão em 5: um número até 3024, dois caracteres. "Repor o carro" é o 3025.
-     Ao guiar, os comandos arredondam-se primeiro, para a repetição ser exata. */
+     Ao guiar, os comandos arredondam-se primeiro, para a repetição ser exata. Pela mesma razão, no passo em que se volta à pista o volante vai a direito e
+     o pé no acelerador, seja o que for que se esteja a carregar: no 3025 não cabe mais nada, e uma volta que não se repita igual é recusada pelo ranking. */
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-  function comando(vol, ac, tr, repor) { CMD.vol = Math.round(lim(vol, -1, 1) * 60) / 60; CMD.ac = Math.round(lim(ac, 0, 1) * 4) / 4; CMD.tr = Math.round(lim(tr, 0, 1) * 4) / 4; CMD.repor = !!repor; return CMD; }
+  function comando(vol, ac, tr, repor) { if (repor) { vol = tr = 0; ac = 1; } CMD.vol = Math.round(lim(vol, -1, 1) * 60) / 60; CMD.ac = Math.round(lim(ac, 0, 1) * 4) / 4; CMD.tr = Math.round(lim(tr, 0, 1) * 4) / 4; CMD.repor = !!repor; return CMD; }
   const codigo = m => m.repor ? 3025 : Math.round(m.vol * 60) + 60 + 121 * (Math.round(m.ac * 4) + 5 * Math.round(m.tr * 4));
   function decifra(q) { if (q === 3025) return comando(0, 1, 0, true); const v = q % 121, r = (q - v) / 121; return comando((v - 60) / 60, r % 5 / 4, Math.floor(r / 5) / 4); }
   const escreve = a => { let o = ""; for (let i = 0; i < a.length; i++) o += B64[a[i] >> 6] + B64[a[i] & 63]; return o; };
