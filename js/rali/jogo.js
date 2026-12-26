@@ -31,7 +31,7 @@ export async function abre(sitio, G) {
   for (const { id } of TROCOS) { const q = M.trocos[id] && typeof M.trocos[id] === "object" ? M.trocos[id] : M.trocos[id] = {}; if (!(q.melhor && q.melhor.ms > 0 && Array.isArray(q.melhor.parciais) && q.melhor.parciais.length === 2)) q.melhor = null; if (!PILOTOS.some(p => p.medalha === q.medalha)) q.medalha = ""; }
   const raiz = document.documentElement, R = el("div", { class: "ra" }, `
     <canvas class="ra-tela" role="img" aria-label="A estrada, vista do carro"></canvas><div class="ra-chao"></div>
-    <div class="ra-toque" aria-hidden="true"><div class="ra-metade trava"><span>Travão</span></div><div class="ra-metade acel"><span>Acelerador</span></div><div class="ra-nivel"><i></i></div><div class="ra-leme"><i></i></div><div class="ra-setas"><b class="e"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></b><b class="d"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></b></div><div class="ra-pedal trava"><span>Travão</span></div><div class="ra-pedal acel"><span>Acelerador</span></div></div>
+    <div class="ra-toque" aria-hidden="true"><div class="ra-metade trava"><span>Travão</span></div><div class="ra-metade acel"><span>Acelerador</span></div><div class="ra-nivel"><i></i></div><div class="ra-leme"><i></i></div><div class="ra-setas"><b class="e"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></b><b class="d"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></b></div><div class="ra-pedal trava"><span>Travão</span></div><div class="ra-pedal acel"><span>Acelerador</span></div><div class="ra-alavanca"><svg viewBox="0 0 24 24"><path d="M4.500 20.500h9M9 20.500L16.500 7"/><path d="M15.700 8.500l2.600-4.700" stroke-width="5.200"/></svg><span>Travão de&nbsp;mão</span></div></div>
     <div class="ra-hud" aria-hidden="true"><div class="ra-rel"><b>0:00.0</b><span><i></i><i></i><i></i></span></div><b class="ra-dif"></b><div class="ra-notas"><div class="a"></div><div class="b"></div></div><div class="ra-mapa"><canvas></canvas><i class="f"></i><i class="e"></i></div><div class="ra-vel"><b>0</b><small>km/h</small><em>1</em><span><i></i></span></div><p class="ra-dica"></p><b class="ra-nome"></b></div>
     <div class="ra-bts"><button class="icon-btn" type="button" data-a="camara" aria-label="Mudar de câmara">${ICO.camara}</button><button class="icon-btn" type="button" data-a="pausa" aria-label="Pausa">${ICO.pausa}</button></div>
     <p class="ra-aviso" role="status"></p><button class="btn primary ra-repor" type="button" data-a="repor">Voltar à estrada</button>
@@ -40,7 +40,7 @@ export async function abre(sitio, G) {
       <div class="ra-lado"><p class="ra-pergunta" id="ra-perg">Quem queres perseguir?</p><div class="ra-tabela" role="radiogroup" aria-labelledby="ra-perg"></div><div class="ra-acoes"></div></div></section>
     <div class="ra-carrega"><div><h3>Rali</h3><b></b><canvas></canvas><p role="status">A abrir a estrada</p></div></div>
     <p class="sr" role="status" data-v="fala"></p>`), q = s => R.querySelector(s), D = {};
-  for (const [k, s] of Object.entries({ tela: ".ra-tela", toque: ".ra-toque", leme: ".ra-leme", setaE: ".ra-setas .e", setaD: ".ra-setas .d", pTrava: ".ra-pedal.trava", pAcel: ".ra-pedal.acel", mTrava: ".ra-metade.trava", mAcel: ".ra-metade.acel", nivel: ".ra-nivel i", rel: ".ra-rel b", tercos: ".ra-rel span", dif: ".ra-dif", n1: ".ra-notas .a", n2: ".ra-notas .b", mapa: ".ra-mapa canvas", mE: ".ra-mapa .e", mF: ".ra-mapa .f", vel: ".ra-vel b", mud: ".ra-vel em", rpm: ".ra-vel span i", dica: ".ra-dica", nome: ".ra-nome", aviso: ".ra-aviso", conta: ".ra-conta", capa: ".ra-capa h3", sub: ".ra-sub", pistas: ".ra-pistas", fita: ".ra-fita canvas", fE: ".ra-fita i", dados: ".ra-dados", res: ".ra-fim", perg: ".ra-pergunta", tabela: ".ra-tabela", acoes: ".ra-acoes", carrega: ".ra-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
+  for (const [k, s] of Object.entries({ tela: ".ra-tela", toque: ".ra-toque", leme: ".ra-leme", setaE: ".ra-setas .e", setaD: ".ra-setas .d", pTrava: ".ra-pedal.trava", pAcel: ".ra-pedal.acel", alavanca: ".ra-alavanca", mTrava: ".ra-metade.trava", mAcel: ".ra-metade.acel", nivel: ".ra-nivel i", rel: ".ra-rel b", tercos: ".ra-rel span", dif: ".ra-dif", n1: ".ra-notas .a", n2: ".ra-notas .b", mapa: ".ra-mapa canvas", mE: ".ra-mapa .e", mF: ".ra-mapa .f", vel: ".ra-vel b", mud: ".ra-vel em", rpm: ".ra-vel span i", dica: ".ra-dica", nome: ".ra-nome", aviso: ".ra-aviso", conta: ".ra-conta", capa: ".ra-capa h3", sub: ".ra-sub", pistas: ".ra-pistas", fita: ".ra-fita canvas", fE: ".ra-fita i", dados: ".ra-dados", res: ".ra-fim", perg: ".ra-pergunta", tabela: ".ra-tabela", acoes: ".ra-acoes", carrega: ".ra-carrega", fala: "[data-v=fala]" })) D[k] = q(s);
   const poe = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } }; /* só mexe na página quando o texto muda */
   const cx = caixa(); let fim = false, modo = "", s = null, sm = null, raf = 0, ult = 0, luzAtiva = null, vigia = null;
   /* O troço em que se está: P é a estrada, N o que se guarda dela (a melhor passagem e a medalha), refs as passagens de referência e FR o que diz o navegador. */
@@ -108,17 +108,18 @@ export async function abre(sitio, G) {
   const alcance = () => ({ suave: 84, normal: 62, direta: 44 })[opc.resposta] || 62, curva = v => { const a = Math.min(1, Math.abs(v)); return (v < 0 ? -1 : 1) * (a * .62 + a * a * .38); };
   function solta() { leme.id = null; leme.v = 0; dedos.clear(); for (const k in tc) tc[k] = false; kv = 0; pinta(); }
   function pinta() {
-    const z = [...dedos.values()]; for (const [id, n] of [["trava", D.pTrava], ["acel", D.pAcel], ["trava", D.mTrava], ["acel", D.mAcel], ["e", D.setaE], ["d", D.setaD]]) n.classList.toggle("on", z.includes(id)); D.leme.classList.toggle("on", leme.id !== null);
+    const z = [...dedos.values()]; for (const [id, n] of [["trava", D.pTrava], ["acel", D.pAcel], ["trava", D.mTrava], ["acel", D.mAcel], ["mao", D.alavanca], ["e", D.setaE], ["d", D.setaD]]) n.classList.toggle("on", z.includes(id)); D.leme.classList.toggle("on", leme.id !== null);
     D.leme.style.cssText = leme.id === null ? "" : "left:" + leme.x + "px;top:" + leme.y + "px;--k:" + (leme.v0 * 46).toFixed(1) + "px";
   }
   /* Carrega-se no que se vê: cada dedo fica com o comando desenhado que tem mais perto, medido no ecrã quando lá pousa. Assim nunca há um sítio
      para o desenho e outro para o dedo, seja qual for o tamanho, a posição do telemóvel, o entalhe ou o lado do volante.
-     A inclinar não há botões: a metade esquerda do ecrã trava e a direita acelera; se o carro acelera sozinho, trava-se em qualquer sítio. */
-  let alvos = []; const PARES = { e: "ed", d: "ed", trava: "pedais", acel: "pedais", leme: "leme" };
-  function olha() { alvos = []; for (const [id, n] of [["leme", D.leme], ["e", D.setaE], ["d", D.setaD], ["trava", D.pTrava], ["acel", D.pAcel]]) { const r = n.getBoundingClientRect(); if (r.width && !(id === "leme" && leme.id !== null)) alvos.push({ id, r }); } }
-  function alvo(x, y, par) {
-    if (opc.volante === "inclinar") return { id: opc.ajuda === "manual" && x >= larg / 2 ? "acel" : "trava" };
-    let m = null, perto = 1e9; for (const a of alvos) if (!par || PARES[a.id] === par) { const l = Math.max(a.r.left - x, x - a.r.right, 0) + Math.max(a.r.top - y, y - a.r.bottom, 0) * .01; if (l < perto) { perto = l; m = a; } } return m;
+     O travão de mão está por cima dos pedais, e o polegar pode subir até ele sem levantar; mas só conta dentro do desenho, para ninguém o puxar sem querer a acelerar.
+     A inclinar é o único botão: no resto, a metade esquerda do ecrã trava e a direita acelera; se o carro acelera sozinho, trava-se em qualquer sítio. */
+  let alvos = []; const PARES = { e: "ed", d: "ed", trava: "pedais", acel: "pedais", mao: "pedais", leme: "leme" }, dentro = (r, x, y) => x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  function olha() { alvos = []; for (const [id, n] of [["leme", D.leme], ["e", D.setaE], ["d", D.setaD], ["trava", D.pTrava], ["acel", D.pAcel], ["mao", D.alavanca]]) { const r = n.getBoundingClientRect(); if (r.width && !(id === "leme" && leme.id !== null)) alvos.push({ id, r }); } }
+  function alvo(x, y, antes) { /* antes: o comando que o dedo já tem; só muda para outro do mesmo grupo */
+    const nela = alvos.some(a => a.id === "mao" && dentro(a.r, x, y)); if (opc.volante === "inclinar") return { id: nela ? "mao" : opc.ajuda === "manual" && x >= larg / 2 ? "acel" : "trava" };
+    let m = null, perto = 1e9; for (const a of alvos) if (!antes || PARES[a.id] === PARES[antes] && (a.id !== "mao" || antes === "mao" || nela)) { const l = Math.max(a.r.left - x, x - a.r.right, 0) + Math.max(a.r.top - y, y - a.r.bottom, 0) * .01; if (l < perto) { perto = l; m = a; } } return m;
   }
   function vira(x) { const a = alcance(), d = x - leme.x; if (d > a) leme.x += d - a; else if (d < -a) leme.x += d + a; leme.v0 = lim((x - leme.x) / a, -1, 1); leme.v = curva(leme.v0); }
   function toca(e) {
@@ -126,11 +127,11 @@ export async function abre(sitio, G) {
     if (a.id === "leme") { /* o volante vem para baixo do polegar; mas quem carrega numa das setas desenhadas nele quer virar já para esse lado */
       const cx = (a.r.left + a.r.right) / 2, cy = (a.r.top + a.r.bottom) / 2, seta = Math.abs(x - cx) > 36 && Math.abs(x - cx) < a.r.width / 2 + 10 && Math.abs(y - cy) < a.r.height / 2 + 14;
       Object.assign(leme, { id: e.pointerId, x: seta ? cx : x, y: seta ? cy : lim(y, alto * .5, alto - 54), v: 0, v0: 0 }); if (seta) vira(x);
-    } else dedos.set(e.pointerId, a.id); pinta();
+    } else dedos.set(e.pointerId, a.id); if (a.id === "mao") vibrate(12); pinta();
   }
   function arrasta(e) {
     if (e.pointerId === leme.id) { vira(e.clientX); pinta(); return; }
-    const antes = dedos.get(e.pointerId), a = antes && alvo(e.clientX, e.clientY, PARES[antes]); if (a && a.id !== antes) { dedos.set(e.pointerId, a.id); pinta(); } /* o dedo pode passar de um pedal para o outro, ou de uma seta para a outra, sem levantar */
+    const antes = dedos.get(e.pointerId), a = antes && alvo(e.clientX, e.clientY, antes); if (a && a.id !== antes) { dedos.set(e.pointerId, a.id); if (a.id === "mao") vibrate(12); pinta(); } /* o dedo pode passar de um pedal para o outro, ou de uma seta para a outra, sem levantar */
   }
   function larga(e) { if (e.pointerId === leme.id) { leme.id = null; leme.v = 0; } dedos.delete(e.pointerId); pinta(); }
   D.toque.addEventListener("pointerdown", toca); D.toque.addEventListener("pointermove", arrasta); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) D.toque.addEventListener(n, larga);
@@ -138,7 +139,7 @@ export async function abre(sitio, G) {
   /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação. */
   function inclina(e) { if (e.beta == null) return; const b = e.beta * RAD, g = e.gamma * RAD, a = (screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0) * RAD, x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a), t = Math.asin(lim(x, -1, 1)) / RAD, z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
   async function pedeInclinar() { const O = window.DeviceOrientationEvent; if (!O) return false; try { if (O.requestPermission && !inc.pediu && await O.requestPermission() !== "granted") return false; } catch (e) { return false; } if (!inc.pediu) { inc.pediu = true; addEventListener("deviceorientation", inclina); } return true; }
-  const TECLAS = { ArrowLeft: "e", KeyA: "e", ArrowRight: "d", KeyD: "d", ArrowUp: "acel", KeyW: "acel", ArrowDown: "trava", KeyS: "trava", Space: "trava" };
+  const TECLAS = { ArrowLeft: "e", KeyA: "e", ArrowRight: "d", KeyD: "d", ArrowUp: "acel", KeyW: "acel", ArrowDown: "trava", KeyS: "trava", Space: "mao" };
   function tecla(e) {
     if (modal.isOpen || e.metaKey || e.ctrlKey || e.altKey) return; const on = e.type === "keydown", k = TECLAS[e.code]; if (k && !on) tc[k] = false; const pára = () => { e.preventDefault(); e.stopPropagation(); };
     if (aCorrer()) { if (k) { R.dataset.via = "teclas"; tc[k] = on; pára(); } else if (on && !e.repeat) { const f = { Escape: pausa, KeyP: pausa, KeyR: parte, KeyC: trocaCamara, Backspace: () => { pedeRepor = true; } }[e.code]; if (f) { pára(); f(); } } }
@@ -148,12 +149,14 @@ export async function abre(sitio, G) {
     if (!comandoJogo || !navigator.getGamepads) return null; let g = null; for (const x of navigator.getGamepads()) if (x && x.connected && x.axes.length) { g = x; break; } if (!g) return null;
     const b = j => g.buttons[j] ? g.buttons[j].value || +g.buttons[j].pressed : 0, novoB = j => { const a = b(j) > .5, r = a && !gA[j]; gA[j] = a; return r; }, x = g.axes[0] || 0, d = b(15) - b(14), v = Math.abs(x) > .09 ? (x - Math.sign(x) * .09) / .91 : 0;
     const parado = modo === "menu" || modo === "fim"; if (novoB(9)) aCorrer() ? pausa() : modo === "pausa" ? continua() : parado && parte(); if (novoB(3)) trocaCamara(); if (novoB(8) && (aCorrer() || modo === "pausa")) parte(); if (novoB(0) && parado && !modal.isOpen) parte(); if (novoB(1) && aCorrer()) pedeRepor = true;
-    return { v: d ? d : curva(v), tr: Math.max(b(6), b(2)), ac: Math.max(b(7), aCorrer() ? b(0) : 0) };
+    return { v: d ? d : curva(v), tr: b(6), ac: Math.max(b(7), aCorrer() ? b(0) : 0), mao: Math.max(b(2), b(4), b(5)) > .5 };
   }
   /* O que se pede ao carro neste passo, já com a ajuda escolhida. */
   function comandos(c) {
     const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(12 - c.v * .07, 8, 12) : 16) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
     let vol = kv, tr = tc.trava || z.includes("trava") ? 1 : 0, ac = tc.acel || z.includes("acel") ? 1 : 0; if (leme.id !== null) vol = leme.v; else if (opc.volante === "inclinar" && inc.ok && !quer && !kv) vol = inc.v; if (g) { if (Math.abs(g.v) > .02) vol = g.v; tr = Math.max(tr, g.tr); ac = Math.max(ac, g.ac); }
+    /* Com o travão de mão puxado o carro é só de quem o puxa: larga-se o acelerador e não há ajuda nenhuma a virar. */
+    const r = pedeRepor; pedeRepor = false; if (tc.mao || z.includes("mao") || g && g.mao) return B.comando(vol, 0, tr, r, true);
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .6 * lim((Math.abs(vol) - .86) / .14, 0, 1) * lim((c.v - 11) / 10, 0, 1);
     /* "Nenhum": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da estrada. */
     if (opc.ajuda === "facil") { const { vol: v, ac: a, tr: t } = B.piloto(c, .8); vol += (v - vol) * .4; if (tr < .1) { ac = c.piso === B.MATO ? 1 : a; tr = c.piso === B.MATO ? 0 : t; } }
@@ -161,31 +164,33 @@ export async function abre(sitio, G) {
     if (opc.ajuda !== "facil" && Math.abs(vol) < .2 && c.v > 7 && !c.contra) vol += lim(B.piloto(c, 1, c.d).vol, -.1, .1) * (1 - Math.abs(vol) / .2);
     /* Quem já está a virar leva um jeito para a trajetória, nunca mais de 15% do volante: um polegar atrasado não acaba no muro, e quem manda continua a ser ele. */
     if (opc.ajuda !== "facil" && c.v > 7 && !c.contra) vol += lim(B.piloto(c, 1).vol - vol, -.3, .3) * .5 * Math.min(1, Math.abs(vol) / .2);
-    const r = pedeRepor; pedeRepor = false; return B.comando(vol, ac, tr, r);
+    return B.comando(vol, ac, tr, r);
   }
 
   /* ---------- A passagem ---------- */
-  const CI = ["x", "z", "h", "y", "chao", "vy", "vx", "vz", "v", "r", "d", "s", "ax", "ay", "vol", "beta"], CD = ["i", "ac", "tr", "desliza", "piso", "ar", "t"], copia = (a, b) => { for (const k of CI) a[k] = b[k]; return a; };
+  const CI = ["x", "z", "h", "y", "chao", "vy", "vx", "vz", "v", "r", "d", "s", "ax", "ay", "vol", "beta"], CD = ["i", "ac", "tr", "mao", "desliza", "piso", "ar", "t"], copia = (a, b) => { for (const k of CI) a[k] = b[k]; return a; };
   function entre(o, a, c, f) { for (const k of CI) o[k] = a[k] + (c[k] - a[k]) * f; for (const k of CD) o[k] = c[k]; o.queda = o.bate = 0; return o; }
-  let auto = 0, C = B.partida(), log = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tMeta = 0, mudou = false, difH = null, antesDaPausa = "corre", ouviu = 0, zona = 0, tBate = 0, tPanc = 0, tVoo = 0, gente = 0, queda = 0, pancada = 0, res = null, nx = 0; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz */ const A = copia({}, C), E = {}, F = {};
+  let auto = 0, C = B.partida(), log = null, T = null, tk = 0, td = 0, tt = 0, ps = [], sobra = 0, fan = null, gp = null, tPart = 0, contou = 0, tRet = 0, tParado = 0, tDica = 0, tHud = 0, tFixa = 0, tMeta = 0, mudou = false, novo = false, difH = null, antesDaPausa = "corre", ouviu = 0, zona = 0, tBate = 0, tPanc = 0, tVoo = 0, gente = 0, queda = 0, pancada = 0, res = null, nx = 0; /* mudou: trocaram-se os comandos e é preciso voltar a dizer como se conduz; novo: quem já jogava ainda não viu o travão de mão */ const A = copia({}, C), E = {}, F = {};
   const fazSom = () => { const a = Sala.audio && Sala.audio(); if (a && !sm) { try { sm = som(a); sm.voz(opc.voz ? 1 : 0); } catch (e) { sm = null; } } return a ? sm : null; }, ligaSom = () => { const x = fazSom(); if (sm) sm.volume(!!x); };
   const diz = t => sm ? sm.diz(t) : 0;
   function parte() {
     if (porEntregar) return entrega(); chamaAmigo();
     if (opc.volante === "inclinar") pedeInclinar().then(ok => { if (!ok) { toast("Sem acesso à inclinação do telemóvel. Conduz com o polegar."); opc.volante = "polegar"; poeOpc(); } });
     solta(); ligaSom(); C = B.partida(); copia(A, C); cx.poe(0); log = null; ps = []; sobra = tPart = contou = tParado = tFixa = tMeta = tBate = tVoo = queda = pancada = 0; ouviu = zona = gente = nx = 0; difH = null; res = null; T = null; poeFantasma(); poeModo("partida"); enquadra(); s.muda(opc.camara); s.salta(); poe(D.dif, ""); D.dif.className = "ra-dif"; poe(D.aviso, ""); R.classList.remove("parado", "resultado"); for (const n of D.tercos.children) n.className = ""; conta(""); notas(true);
-    if (!R.dataset.via) R.dataset.via = RATO && !("ontouchstart" in window) ? "teclas" : "toque"; tDica = M.vezes < 4 || mudou ? 9 : 0; mudou = false; dica(); M.vezes++; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
+    if (!R.dataset.via) R.dataset.via = RATO && !("ontouchstart" in window) ? "teclas" : "toque"; novo = M.vezes >= 4 && M.sugeriu !== "mao" && !mudou; tDica = M.vezes < 4 || mudou || novo ? 9 : 0; mudou = false; dica(); M.vezes++; M.sugeriu = "mao"; guarda(); if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur();
   }
   function dica() {
     const m = opc.ajuda === "manual", f = opc.ajuda === "facil", v = opc.volante, i = v === "inclinar"; R.classList.toggle("ensina", tDica > 0);
-    poe(D.dica, !tDica ? "" : R.dataset.via === "teclas" ? "Setas para virar" + (f ? "" : ", seta para baixo para travar") + (m ? ", para cima para acelerar" : "") + ". Larga o acelerador ou trava a virar, e a traseira foge. R recomeça, C muda a câmara, P faz pausa." :
+    const teclas = R.dataset.via === "teclas"; poe(D.dica, !tDica ? "" :
+      novo ? "Novo: o travão de mão, " + (teclas ? "na barra de espaço" : i ? "no botão à " + (opc.mao === "direita" ? "esquerda" : "direita") : m ? "por cima dos pedais" : "por cima do travão") + ". Nos ganchos, " + (f ? "" : "trava, ") + "vira e puxa-o um instante" + (m ? ", e acelera para sair." : ".") :
+      teclas ? "Setas para virar" + (f ? "" : ", seta para baixo para travar") + (m ? ", para cima para acelerar" : "") + ". " + (m ? "Larga o acelerador ou trava" : "Trava") + " a virar, e a traseira foge. Nos ganchos, puxa o travão de mão com o espaço. R recomeça, C muda a câmara, P faz pausa." :
       (i ? "Inclina o telemóvel para virar." : v === "botoes" ? "Usa as setas para virar." : "Desliza o polegar para virar.") +
-      (f ? " O carro acelera e trava sozinho." : m ? i ? " Carrega na metade esquerda do ecrã para travar e na direita para acelerar." : " Do outro lado tens os pedais. Larga o acelerador ou trava a virar, e a traseira foge." : i ? " Carrega no ecrã para travar: o carro acelera sozinho." : " Do outro lado tens o travão: trava a virar, e a traseira foge."));
+      (f ? " O carro acelera e trava sozinho." : m ? i ? " Carrega à esquerda para travar e à direita para acelerar." : " Larga o acelerador ou trava a virar, e a traseira foge." : i ? " Carrega no ecrã para travar: o carro acelera sozinho." : " Trava a virar, e a traseira foge.") + " Nos ganchos, puxa o travão de mão.");
   }
   function poeFantasma() { const q = rival(), r = refs[q]; fan = null; if (r) { const c = B.partida(); fan = { id: q, r, c, a: copia({}, c), k: 0, alfa: 0 }; } s.fantasma(fan && opc.fantasma ? COR[fan.id] : null); D.nome.className = "ra-nome " + (fan ? fan.id : ""); }
   function andaFantasma() { copia(fan.a, fan.c); const l = fan.r.log; B.passo(fan.c, fan.k < l.length ? B.decifra(l[fan.k++]) : B.piloto(fan.c, .8)); }
   function umPasso() {
-    if (!log) return; const m = auto ? B.piloto(C, auto) : comandos(C); copia(A, C); log.push(B.codigo(m)); const repor = m.repor, voava = C.voa; if (repor) s.salta(); B.passo(C, m); if (repor) { copia(A, C); cx.poe(C.v); } if (fan) andaFantasma();
+    if (!log) return; const m = auto ? B.piloto(C, auto) : comandos(C); copia(A, C); log.push(B.codigo(m)); const repor = m.repor, voava = C.voa, puxado = C.mao > .5; if (repor) s.salta(); B.passo(C, m); if (sm && C.mao > .5 !== puxado) sm.alavanca(!puxado); if (repor) { copia(A, C); cx.poe(C.v); } if (fan) andaFantasma();
     if (C.bate > 2) { pancada = Math.max(pancada, C.bate); if (C.t - tPanc > .22 || C.t < tPanc) { tPanc = C.t; if (sm) sm.pancada(C.bate); if (C.bate > 6) vibrate(40); } } /* a raspar no muro, uma pancada de cada vez */
     if (C.queda > 1) { queda = Math.max(queda, C.queda); if (C.queda > 1.6 && sm) sm.pancada(C.queda * 1.3, true); if (voava > .75) tVoo = voava; }
     const d = C.s, t = C.ms ? C.ms / 1000 : C.t; for (; tk <= P.n && tk <= d; tk++) T[tk] = tt + (t - tt) * lim((tk - td) / Math.max(1e-6, d - td), 0, 1); td = Math.max(td, d); tt = t; if (!C.ms && ps.length < 2 && C.dist >= PARCIAIS[ps.length] * P.comp) parcial();
@@ -228,7 +233,7 @@ export async function abre(sitio, G) {
   }
 
   function pausa() { if (!aCorrer()) return; antesDaPausa = modo; solta(); poeModo("pausa"); if (sm) sm.volume(false); painel(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); }
-  function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); if (mudou) { tDica = 9; mudou = false; } dica(); poeModo("retoma"); enquadra(); tRet = 1.5; contou = 0; }
+  function continua() { if (modo !== "pausa") return; if (antesDaPausa === "partida") { parte(); return; } if (document.activeElement && R.contains(document.activeElement)) document.activeElement.blur(); s.muda(opc.camara); ligaSom(); if (sm) sm.volume(false); if (mudou) { tDica = 9; mudou = novo = false; } dica(); poeModo("retoma"); enquadra(); tRet = 1.5; contou = 0; }
   function menu() { R.classList.remove("resultado"); poeModo("menu"); if (sm) sm.volume(false); conta(""); s.fantasma(null); s.muda("longe"); comecaDemo(); painel(); enquadra(); }
   function trocaCamara() { if (modo === "fim") return; const l = OPCOES.camara; opc.camara = l[(l.indexOf(opc.camara) + 1) % l.length]; poeOpc(); guarda(); if (modo !== "menu") { s.muda(opc.camara); enquadra(); livreta(); if (!aCorrer()) desenha(0, 1); } if (modo === "menu" || modo === "pausa") painel(); }
 

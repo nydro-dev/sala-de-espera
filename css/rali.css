@@ -68,13 +68,12 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-vel em{order:-1;margin-right:4px;font:400 1.7rem/1 var(--num);color:var(--ocre)}
 .ra-vel span{grid-column:1/-1;width:100%;height:5px;margin-top:5px;border-radius:3px;overflow:hidden;background:rgba(8,15,36,.6)}
 .ra-vel span i{display:block;height:100%;background:linear-gradient(90deg,#63E896 45%,#FFD34D 75%,#FF5A48);transform-origin:0 50%}
-.ra[data-lado="alto"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:calc(var(--e) + var(--bd));transform:none}
-.ra[data-lado="alto"][data-mao="direita"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:auto;right:calc(var(--d) + var(--bd))}
-.ra[data-lado="largo"] .ra-vel{left:auto;right:calc(var(--d) + var(--bd));transform:none}
-.ra[data-lado="largo"][data-mao="direita"]:not([data-volante="inclinar"]) .ra-vel{right:auto;left:calc(var(--e) + var(--bd))}
+/* a velocidade fica por cima do volante, porque do outro lado está o travão de mão; a inclinar, com o telemóvel deitado, vai cada um para o seu canto */
+.ra:is(:not([data-volante="inclinar"]),[data-lado="largo"]):not([data-via="teclas"]) .ra-vel{left:calc(var(--e) + var(--bd));transform:none}
+.ra[data-mao="direita"]:is(:not([data-volante="inclinar"]),[data-lado="largo"]):not([data-via="teclas"]) .ra-vel{left:auto;right:calc(var(--d) + var(--bd))}
 .ra[data-volante="inclinar"] .ra-vel{bottom:calc(var(--ch) + 30px)}
 .ra[data-lado="largo"][data-volante="inclinar"] .ra-vel{bottom:var(--ch)}
-.ra[data-lado="largo"][data-via="teclas"] .ra-vel{left:auto;right:calc(var(--d) + 24px);bottom:24px;grid-template-columns:auto;justify-items:center;padding:8px 12px 11px}
+.ra[data-lado="largo"][data-via="teclas"] .ra-vel{left:auto;right:calc(var(--d) + 24px);bottom:24px;transform:none;grid-template-columns:auto;justify-items:center;padding:8px 12px 11px}
 .ra[data-lado="largo"][data-via="teclas"] .ra-vel em{margin:0 0 5px;font-size:1.5rem}
 .ra[data-camara="cabina"] .ra-vel{display:none}
 .ra-dica{position:absolute;left:50%;top:calc(var(--c) + 176px);width:max-content;max-width:min(88vw,430px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(8,15,36,.80);font-size:1rem;font-weight:500;line-height:1.35;text-align:center;text-wrap:balance}
@@ -131,16 +130,29 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-pedal.acel.on span{background:#1D7A3E}
 .ra[data-ajuda="manual"] .ra-pedal.acel{display:block}
 .ra[data-ajuda="manual"] .ra-pedal.trava{right:calc(var(--d) + var(--bd) + var(--pl) + 10px);height:calc(var(--ph) - 16px)}
-.ra[data-ajuda="facil"] .ra-pedal{opacity:.55}
-.ra[data-ajuda="facil"] .ra-pedal.on{opacity:1}
+/* o travão de mão: uma barra por cima dos pedais, à largura deles, para o polegar lá chegar a subir */
+.ra-alavanca{position:absolute;right:calc(var(--d) + var(--bd));bottom:calc(var(--ch) + var(--ph) + 12px);display:flex;align-items:center;justify-content:center;gap:6px;width:var(--pl);height:54px;border-radius:16px;background:rgba(8,15,36,.62);box-shadow:inset 0 0 0 2px rgba(246,244,236,.5);font-size:.84rem;font-weight:700;line-height:1.15}
+.ra-alavanca svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.ra-alavanca span{width:min-content}
+.ra-alavanca.on{background:var(--ocre);color:#0A1228;box-shadow:inset 0 0 0 2px #fff,0 0 26px rgba(233,174,43,.85)}
+.ra-alavanca.on svg{transform:rotate(-14deg)}
+.ra[data-ajuda="manual"] .ra-alavanca{width:calc(2*var(--pl) + 10px)}
+.ra[data-ajuda="manual"] .ra-alavanca span{width:auto;white-space:nowrap}
+.ra[data-ajuda="facil"] :is(.ra-pedal,.ra-alavanca){opacity:.55}
+.ra[data-ajuda="facil"] :is(.ra-pedal,.ra-alavanca).on{opacity:1}
 /* durante a contagem, o acelerador chama pelo dedo */
 :root.anim .ra[data-modo="partida"] .ra-pedal.acel:not(.on){animation:ra-chama 1s ease-in-out infinite}
 @keyframes ra-chama{50%{box-shadow:inset 0 0 0 2px #fff,0 6px 0 rgba(8,15,36,.45),0 0 26px rgba(99,232,150,.95)}}
 .ra[data-mao="direita"] .ra-leme{left:calc(100% - var(--d) - var(--bd) - var(--lw)/2)}
 .ra[data-mao="direita"] .ra-setas{left:auto;right:calc(var(--d) + var(--bd))}
-.ra[data-mao="direita"] .ra-pedal{right:auto;left:calc(var(--e) + var(--bd))}
+.ra[data-mao="direita"] :is(.ra-pedal,.ra-alavanca){right:auto;left:calc(var(--e) + var(--bd))}
 .ra[data-mao="direita"][data-ajuda="manual"] .ra-pedal.acel{left:calc(var(--e) + var(--bd) + var(--pl) + 10px)}
-/* A inclinar não há botões: metade do ecrã para cada pedal. Os nomes aparecem nos primeiros segundos; depois fica só um clarão ao carregar, fraco no acelerador, que passa o troço quase todo em baixo. */
+/* A inclinar o único botão é o travão de mão, no canto de baixo, longe de onde o polegar assenta para acelerar: metade do ecrã para cada pedal. Os nomes aparecem nos primeiros segundos; depois fica só um clarão ao carregar, fraco no acelerador, que passa o troço quase todo em baixo. */
+.ra[data-volante="inclinar"] .ra-alavanca{bottom:var(--ch);opacity:1}
+.ra[data-lado="largo"][data-volante="inclinar"] .ra-alavanca{width:152px}
+.ra[data-lado="largo"][data-volante="inclinar"] .ra-alavanca span{width:auto;white-space:nowrap}
+.ra[data-lado="alto"][data-volante="inclinar"] .ra-alavanca{flex-direction:column;gap:1px;width:74px;height:76px;font-size:.8rem;text-align:center}
+.ra[data-lado="alto"][data-volante="inclinar"] .ra-alavanca span{width:min-content;white-space:normal}
 .ra-metade,.ra-nivel{display:none;position:absolute}
 .ra[data-volante="inclinar"] :is(.ra-metade,.ra-nivel){display:block}
 .ra[data-volante="inclinar"] .ra-toque .ra-pedal,.ra[data-volante="inclinar"]:not([data-ajuda="manual"]) .ra-metade.acel{display:none}
@@ -225,10 +237,9 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra[data-lado="largo"] .ra-linha{flex:0 1 46px;min-height:0}
 .ra[data-lado="largo"] .ra-acoes{margin-bottom:auto}
 .ra[data-lado="largo"] .ra-notas{left:50%;top:calc(var(--c) + 10px)}
-/* a dica encosta-se ao lado do volante, para não tapar a velocidade, que está por cima dos pedais */
-.ra[data-lado="largo"] .ra-dica{left:calc(50% - 75px);top:calc(var(--c) + 120px);max-width:min(430px,calc(100vw - 2*max(var(--e),var(--d)) - 244px))}
-.ra[data-lado="largo"][data-mao="direita"] .ra-dica{left:calc(50% + 75px)}
-.ra[data-lado="largo"]:is([data-via="teclas"],[data-volante="inclinar"]) .ra-dica{left:50%}
+/* a dica cabe entre a velocidade, por cima do volante, e o travão de mão, por cima dos pedais */
+.ra[data-lado="largo"] .ra-dica{top:calc(var(--c) + 120px);max-width:min(430px,calc(100vw - 2*max(var(--e),var(--d)) - 2*var(--bd) - 2*var(--lw) - 28px))}
+.ra[data-lado="largo"][data-via="teclas"] .ra-dica{max-width:min(430px,60vw)}
 .ra[data-lado="largo"][data-volante="inclinar"] .ra-dica{max-width:min(620px,calc(100vw - 2*max(var(--e),var(--d)) - 28px))}
 .ra[data-lado="largo"] .ra-repor{top:36%}
 .ra[data-lado="largo"] .ra-aviso{top:calc(var(--c) + 112px)}
@@ -300,6 +311,8 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
   .ra-rel b{font-size:1.7rem}
   .ra[data-lado="alto"] .ra-vel{column-gap:4px;padding-inline:9px}
   .ra[data-lado="alto"] .ra-vel b{font-size:2rem}
+  .ra-alavanca{gap:3px;font-size:.78rem}
+  .ra[data-lado="alto"][data-volante="inclinar"] .ra-alavanca{width:66px}
   .ra-dica{padding:8px 12px;font-size:.92rem}
   .ra[data-lado="alto"] .ra-dif{left:calc(50% + 10px);font-size:1.05rem;padding-inline:7px}
   .ra-linha em{display:none}
