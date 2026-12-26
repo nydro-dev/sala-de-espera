@@ -200,7 +200,7 @@
   function passo(R, m) {
     if (R.fase === "grelha") return R; const { P } = R; R.t += DT; R.k++; for (const k of R.carros) { const f = k.c.d - P.linha[k.c.i]; if (k.gente || k.longe) { k.vf += ((f - k.f) / DT - k.vf) * .2; k.vai = f + lim(k.vf * .3, -2.5, 2.5); if (k.longe || m && k.eu) k.desv = f; } k.f = f; }
     const anda = (k, m) => {
-      const c = k.c; if (k.imune > 0) k.imune -= DT; if (k.toque > 0) k.toque -= DT; if (!m) { if (k.reage > 0) { k.reage -= DT; m = B.comando(0, 0, 0); } else { m = pensa(R, k); if (k.preso > 3 && !k.fim) { k.preso = 0; m.repor = true; } } }
+      const c = k.c; if (k.imune > 0) k.imune -= DT; if (k.toque > 0) k.toque -= DT; if (m) k.reage = 0; else if (k.reage > 0) { k.reage -= DT; m = B.comando(0, 0, 0); } else { m = pensa(R, k); if (k.preso > 3 && !k.fim) { k.preso = 0; m.repor = true; } }
       k.salto = m.repor; k.cod = m.repor ? ACELERA : B.codigo(m); k.preso = c.v < 4 || c.contra ? k.preso + DT : 0; if (k.preso > 1.5 && k.imune < .5) k.imune = .5;
       if (m.repor) k.imune = 2.5; const ia = c.i; B.passo(c, m); if (c.i !== ia) k.hora[c.i] = R.t; cone(R, k);
       if (c.ms && !k.fim) volta(R, k, R.t - c.t); conta(k);

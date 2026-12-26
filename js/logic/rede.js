@@ -11,8 +11,8 @@
   const VERSAO = 1;
 
   /* ---------- Um carro em 29 bytes ----------
-     n: qual é (a ordem na grelha); marcas: 1 imune, 2 mudou de sítio num instante; q: em que passo estava assim (os 16 bits de baixo); m: o comando (ver codigo() em bolide.js) */
-  const TAM = 29, IMUNE = 1, SALTO = 2, GRAU = 32767 / PI, dobra = h => { h = (h + PI) % (2 * PI); return h < 0 ? h + PI : h - PI; };
+     n: qual é (a ordem na grelha); marcas: 1 imune, 2 mudou de sítio num instante, 4 vai sozinho, que quem o conduz fez uma pausa; q: em que passo estava assim (os 16 bits de baixo); m: o comando (ver codigo() em bolide.js) */
+  const TAM = 29, IMUNE = 1, SALTO = 2, SOLTO = 4, GRAU = 32767 / PI, dobra = h => { h = (h + PI) % (2 * PI); return h < 0 ? h + PI : h - PI; };
   function escreve(v, o, n, c, q, m, marcas) {
     const L = B.pista().L; v.setUint8(o, n); v.setUint8(o + 1, marcas | lim(Math.round((c.dist - c.s) / L), -1, 1) + 1 << 4); v.setUint16(o + 2, q & 65535); v.setUint16(o + 4, m); v.setFloat32(o + 6, c.x); v.setFloat32(o + 10, c.z); v.setInt16(o + 14, Math.round(dobra(c.h) * GRAU));
     v.setInt16(o + 16, Math.round(lim(c.vx, -127, 127) * 256)); v.setInt16(o + 18, Math.round(lim(c.vz, -127, 127) * 256)); v.setInt16(o + 20, Math.round(lim(c.r, -4, 4) * 8000)); v.setInt8(o + 22, Math.round(c.vol * 127)); v.setUint8(o + 23, Math.round(c.ac * 255)); v.setUint8(o + 24, Math.round(c.tr * 255)); v.setUint8(o + 25, Math.round(c.desliza * 255)); v.setUint8(o + 26, Math.min(255, c.voltas)); v.setUint16(o + 27, c.i);
@@ -64,7 +64,7 @@
       passo(R, k, cod, perto, salto) {
         const c = k.c, idade = R.k - q; if (idade < 1e8) B.passo(v, B.decifra(m)); const im = k.imune > 0;
         if (!salto && im === imune) { if (idade < CEDO) return false; if (idade < TARDE) { const x = c.x - v.x, z = c.z - v.z, h = Math.abs(dobra(c.h - v.h)), l = perto ? .1 : .5; if (x * x + z * z < l * l && h < (perto ? .014 : .06)) return false; } }
-        imune = im; m = cod; q = R.k; escreve(b, 0, n, c, q, m, (im ? IMUNE : 0) | (salto ? SALTO : 0)); if (v.h === undefined) Object.assign(v, c); poe(v, le(b, 0, q)); return true;
+        imune = im; m = cod; q = R.k; escreve(b, 0, n, c, q, m, (im ? IMUNE : 0) | (salto ? SALTO : 0) | (k.solto ? SOLTO : 0)); if (v.h === undefined) Object.assign(v, c); poe(v, le(b, 0, q)); return true;
       }
     };
   }
@@ -97,6 +97,6 @@
   const pergunta = t => { const v = new DataView(new ArrayBuffer(9)); v.setUint8(0, HORA); v.setFloat64(1, t); return v.buffer; };
   const resposta = (t, la) => { const v = new DataView(new ArrayBuffer(17)); v.setUint8(0, HORA); v.setFloat64(1, t); v.setFloat64(9, la); return v.buffer; };
 
-  LG.rede = { VERSAO, TAM, IMUNE, SALTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, leToma, pergunta, resposta };
+  LG.rede = { VERSAO, TAM, IMUNE, SALTO, SOLTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, leToma, pergunta, resposta };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.rede;
 })(typeof globalThis !== "undefined" ? globalThis : this);

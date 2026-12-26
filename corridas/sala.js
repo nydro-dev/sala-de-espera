@@ -105,7 +105,7 @@ export class Sala {
     if (tipo === N.HORA && v.byteLength === 9) { L.envia(new Uint8Array(N.resposta(v.getFloat64(1), this.x.agora()))); return; }
     if (tipo !== N.CARRO || v.byteLength !== 2 + N.TAM || !o || !this.R || this.fase !== "corre") return; const k = this.carroDe(id); if (!k) return;
     if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */ o.ouvida = this.x.agora();
-    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - VELHAS) return; if (!this.podeSer(k, e)) { if (k.auto) this.entrega(id); return; } if (k.auto) { k.auto = false; if (!k.fim) { k.so = Infinity; k.pegou = k.prog; } k.longe = N.longe(k, false); this.mudou = true; }
+    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - VELHAS) return; if (!this.podeSer(k, e)) { if (k.auto) this.entrega(id); return; } if (k.auto) { k.auto = false; k.longe = N.longe(k, false); this.mudou = true; } this.volante(k, !(e.marcas & N.SOLTO));
     e.n = k.n; k.longe.chega(e); const c = new DataView(new ArrayBuffer(N.TAM)); for (let j = 0; j < N.TAM; j++) c.setUint8(j, v.getUint8(2 + j)); c.setUint8(0, k.n); this.novas.set(k.n, c);
   }
   /* Ninguém aparece cem metros mais à frente de um momento para o outro: o que não pode ser não conta. Sem notícias há muito, pode estar mais longe de onde daqui se vê; um carro que o computador
@@ -127,14 +127,17 @@ export class Sala {
   parte() {
     const agora = this.x.agora(), R = this.R = Sala.monta(this.cfg), segura = 700 + this.x.sorte() * 1300; this.t0 = Math.round(agora + AVISO + LUZ1 + LUZ * 4 + segura); this.partida = JSON.stringify({ t: "partida", r: this.cfg.r, t0: this.t0, segura: Math.round(segura) });
     this.novas = new Map(); this.sombras = R.carros.map(k => N.sombra(k.n)); this.fimGente = 0; this.mudou = false; this.fase = "corre";
-    for (const k of R.gente) { const o = this.on.get(k.quem.id), pronto = o && o.L && !o.fora && o.pronto === this.cfg.r; if (o) { o.vez = 1; o.ouvida = this.t0; } k.auto = !pronto; k.so = pronto ? Infinity : 0; k.pegou = k.prog; k.guiou = 0; k.conta = (this.pessoa(k.quem.id) || {}).conta || 0; if (pronto) k.longe = N.longe(k, false); } /* so: a partir de que segundo o carro vai sozinho (nunca: Infinity); pegou: onde ia quando a pessoa lhe pegou; guiou: metros que ela já tinha conduzido antes disso */
+    for (const k of R.gente) { const o = this.on.get(k.quem.id), pronto = o && o.L && !o.fora && o.pronto === this.cfg.r; if (o) { o.vez = 1; o.ouvida = this.t0; } k.auto = !pronto; k.so = pronto ? Infinity : 0; k.pegou = k.prog; k.guiou = 0; k.conta = (this.pessoa(k.quem.id) || {}).conta || 0; if (pronto) k.longe = N.longe(k, false); }
     this.guarda(); this.manda(this.partida); this.todos(); this.x.relogio(true);
   }
 
   /* ---------- A corrida ---------- */
   carroDe(id) { return this.R && this.R.gente.find(k => k.quem.id === id) || null; }
+  /* Para a época do mês é preciso saber quem vai ao volante: a pessoa, ou o computador (daqui ou, numa pausa, o do aparelho dela). so: a partir de que segundo o carro vai sozinho (nunca: Infinity);
+     pegou: onde ia quando a pessoa lhe pegou; guiou: metros que ela já tinha conduzido antes disso. Depois da meta já não interessa. */
+  volante(k, dela) { if (k.fim || dela === (k.so === Infinity)) return; if (dela) { k.so = Infinity; k.pegou = k.prog; } else { k.so = this.R.t; k.guiou += k.prog - k.pegou; } }
   /* O computador pega no carro de quem se calou ou saiu do ecrã. Se a ligação caiu em cima da meta, a notícia dessa volta já não vem: conta-se à hora a que daqui se viu o carro passar. */
-  assume(k) { if (!k || k.auto) return; if (!k.fim && k.c.voltas - 1 > k.feitas) this.deuVolta(k, this.R.t - k.c.t); if (!k.fim) { k.so = this.R.t; k.guiou += k.prog - k.pegou; } k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
+  assume(k) { if (!k || k.auto) return; if (!k.fim && k.c.voltas - 1 > k.feitas) this.deuVolta(k, this.R.t - k.c.t); this.volante(k, false); k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
   /* E devolve-o: o aparelho fica a saber onde ele está, e o computador só o larga quando chegar a primeira notícia de quem o conduz. */
   entrega(id) {
     const k = this.carroDe(id), o = this.ligada(id); if (!k || !o || !k.auto || o.pronto !== this.cfg.r) return; const t = this.x.agora(); if (o.dada && t - o.dada < 400) return; o.dada = t;

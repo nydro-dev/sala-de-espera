@@ -38,6 +38,13 @@ test("quem volta recebe o carro onde ele vai: o tempo que esteve fora não conta
   }
 });
 
+test("quem faz uma pausa não sai da pista: o carro guia-se logo sozinho", () => {
+  for (const [pista, s] of [["barlavento", 22.5], ["barlavento", 45], ["barlavento", 60], ["linha", 20], ["tropico", 70]]) { /* em curvas e travagens */
+    const m = mundo({ pista }, 7), rui = m.entra("Rui", { conduz: c => rui.a.R.t > s ? undefined : B.piloto(c, .86) }); m.entra("Ana", { arte: .7, certo: true }); m.anda(1500); m.comeca(); m.ate(() => rui.a.R && rui.a.R.t > s, "a pausa");
+    for (let j = 0; j < 60; j++) { m.anda(50); assert.ok(rui.a.eu.c.piso < 2, `${pista}, ${s} s: foi para a relva`); }
+  }
+});
+
 test("quem reabre a app na última volta não vê voltas nem chegadas que não houve", () => {
   for (const abre of [0, 120, 400]) {
     const m = mundo({ voltas: 3 }); m.entra("Rui", { arte: .75 }); const ana = m.entra("Ana", { arte: .7, abre }), k = () => m.carro(ana); m.anda(1500); m.comeca(); m.ate(() => k().prog > m.sala.R.P.L * 2.4, "a última volta da Ana"); assert.equal(m.sala.R.vencedor, null); ana.reabre();
@@ -145,6 +152,9 @@ test("para a época do mês conta quem leva o carro até à meta, e ganha quem f
   m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); m.entra("Zé", { conta: 702, conduz: c => c.dist < 3000 ? B.piloto(c, .8) : B.comando(0, 0, 1) }); m.anda(1500); m.comeca(); m.ate(() => m.sala.fase === "sala", "fim"); assert.deepEqual(porEscrever(m), [[1, [[701, 1]]]]);
   /* não se ganha a dormir: com o computador ao volante quase até à meta, não conta */
   m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); m.anda(1500); m.comeca(); m.segundos(5); rui.esconde(true); m.ate(() => m.carro(rui).prog > m.sala.R.P.L * .9, "a última reta"); rui.esconde(false); m.ate(() => m.sala.fase === "sala", "fim"); assert.ok(JSON.parse(m.sala.d.ultima).l.every(q => q[4] > 0 && !q[5]), "acabaram os dois, ao volante"); assert.deepEqual(porEscrever(m), []);
+  /* nem em pausa, que aí conduz o telemóvel; mas quem só faz uma pausa a meio não perde nada */
+  const pausa = (de, ate) => { m = mundo(); for (const [nome, arte, conta] of [["Rui", .94, 701], ["Zé", .88, 702]]) m.entra(nome, { conta, conduz: c => c.dist > de && c.dist < ate ? undefined : B.piloto(c, arte) }); m.anda(1500); m.corrida(); assert.ok(JSON.parse(m.sala.d.ultima).l.every(q => q[4] > 0 && !q[5]), "acabaram os dois"); return porEscrever(m); };
+  assert.deepEqual(pausa(-1e3, 1e5), []); assert.deepEqual(pausa(1000, 2000), [[1, [[701, 1], [702, 0]]]]); assert.deepEqual(pausa(3000, 1e5), [], "nem quem só conduz meia volta e deixa o resto ao telemóvel");
   /* só com gente sem conta não há nada que escrever */
   m = mundo(); m.entra("Rui", certinho(.94)); m.entra("Zé", certinho(.88)); m.anda(1500); m.corrida(); assert.deepEqual(porEscrever(m), []);
 });

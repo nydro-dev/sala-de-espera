@@ -28,7 +28,7 @@
     const conta = n => x.envia(JSON.stringify({ t: "volta", r: cfg.r, n, s: metas[n] }));
     /* Um passo, com o comando de quem joga (sem ele, o carro guia-se sozinho). Manda o que os outros precisam de saber, até a corrida acabar para todos. */
     function passo(m) {
-      const n = eu ? eu.feitas : 0; C.passo(R, m); if (!eu || final) return; if (eu.feitas > n) { metas[eu.feitas] = Math.round(eu.tVolta * SEG) / SEG; conta(eu.feitas); }
+      const n = eu ? eu.feitas : 0; C.passo(R, m); if (!eu || final) return; eu.solto = !m; if (eu.feitas > n) { metas[eu.feitas] = Math.round(eu.tVolta * SEG) / SEG; conta(eu.feitas); }
       if (so.passo(R, eu, eu.cod, N.acompanhado(R, eu), eu.salto || forca)) { forca = false; x.envia(N.doCarro(vez, so.bytes)); }
     }
 
