@@ -46,6 +46,8 @@ const TABELAS_AMIGOS = [
   /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. As corridas de Bólide com amigos também cá estão:
      mesa é o código da sala em número negativo, e mao a corrida (functions/api/corrida.js). */
   "CREATE TABLE IF NOT EXISTS partidas (conta INTEGER NOT NULL, mesa INTEGER NOT NULL, mao INTEGER NOT NULL, quando TEXT NOT NULL, ganhou INTEGER NOT NULL, PRIMARY KEY (conta, mesa, mao))",
+  /* O último número dado a uma conta (nome: "conta"). O de uma conta apagada não se volta a dar: as salas de corridas, que não estão nesta base, ainda se lembram dele umas horas. */
+  "CREATE TABLE IF NOT EXISTS numeros (nome TEXT PRIMARY KEY, n INTEGER NOT NULL)",
   /* Avisos no telemóvel (server/lib/avisos.js), um por sessão. Saem com ela, seja qual for a maneira como acaba (sair, mudar a palavra-passe, apagar a conta). */
   "CREATE TABLE IF NOT EXISTS avisos (sessao TEXT PRIMARY KEY REFERENCES sessoes (chave) ON DELETE CASCADE, destino TEXT NOT NULL UNIQUE, chave TEXT NOT NULL, segredo TEXT NOT NULL, quando TEXT NOT NULL)",
   /* A chave que assina os avisos (id "servidor") e a assinatura em uso em cada serviço, até quando vale (segundos). */
