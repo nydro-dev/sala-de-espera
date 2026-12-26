@@ -29,7 +29,7 @@ export const DE_ORIGEM = { pista: "barlavento", voltas: 3, nivel: "medio", carro
 export class Sala {
   constructor(x, d) {
     this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, criador: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [], epoca: [] }; /* vazia: desde quando não há ninguém ligado; epoca: os resultados por escrever, [{ r, em (ms), l: [[conta, 1 se ganhou]] }] */
-    this.on = new Map(); /* id da pessoa -> { L, fora, ouvida, pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null;
+    this.on = new Map(); /* id da pessoa -> { L, fora, ouvida (a última notícia do seu carro que se aproveitou), pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null;
   }
   get existe() { return !!this.d.codigo; }
   get alguem() { for (const o of this.on.values()) if (o.L) return true; return false; }
@@ -90,27 +90,27 @@ export class Sala {
   estado() { const d = this.d; return { t: "sala", codigo: d.codigo, fase: this.fase, dono: d.dono, opc: d.opc, r: d.r, epoca: d.epoca.length, gente: d.gente.filter(g => g.visto).map(g => { const o = this.ligada(g.id); return { id: g.id, n: g.n, c: g.c, p: g.p, l: o ? 1 : 0, f: o && o.fora ? 1 : 0 }; }) }; }
   todos() { const e = this.estado(); for (const [id, o] of this.on) if (o.L) o.L.envia(Object.assign({ eu: id }, e)); }
   texto(L, m) {
-    const id = L.id, o = this.on.get(id), g = this.pessoa(id); if (!o || !g) return; o.ouvida = this.x.agora(); const d = this.d, dono = d.dono === id;
+    const id = L.id, o = this.on.get(id), g = this.pessoa(id); if (!o || !g) return; const d = this.d, dono = d.dono === id;
     if (m.t === "cor") { if (this.fase === "sala" && CORES.includes(m.c) && !d.gente.some(q => q.c === m.c)) { g.c = m.c; this.guarda(); } this.todos(); }
     else if (m.t === "opc") { if (dono && this.fase !== "prepara") { d.opc = opcoes(m, d.opc); this.guarda(); } this.todos(); }
     else if (m.t === "comeca") { if (dono) this.comeca(); }
     else if (m.t === "pronto") { if (this.cfg && m.r === this.cfg.r) { o.pronto = m.r; if (this.fase === "prepara") this.vePronto(); else if (this.fase === "corre") { if (m.novo) this.assume(this.carroDe(id)); this.entrega(id); } } } /* novo: abriu a página a meio da corrida e não sabe por onde anda o seu carro */
     else if (m.t === "volta") this.passou(id, m);
     else if (m.t === "fora" || m.t === "aqui") { const f = m.t === "fora"; if (o.fora !== f) { o.fora = f; this.todos(); } if (this.fase === "prepara") this.vePronto(); if (this.fase === "corre") f ? this.assume(this.carroDe(id)) : this.entrega(id); }
-    else if (m.t === "tira") { if (dono && m.id !== id && this.pessoa(m.id)) { const c = this.pessoa(m.id).conta; if (c) d.tirados.push(c); const q = this.on.get(m.id); if (q && q.L) { const l = q.L; q.L = null; l.id = 0; l.fecha(4003, "tirado"); } this.sai(m.id); } }
+    else if (m.t === "tira") { if (dono && m.id !== id && this.pessoa(m.id)) { const c = this.pessoa(m.id).conta, k = this.carroDe(m.id); if (c) d.tirados.push(c); if (k && !k.fim) k.tirado = this.R.t; const q = this.on.get(m.id); if (q && q.L) { const l = q.L; q.L = null; l.id = 0; l.fecha(4003, "tirado"); } this.sai(m.id); } }
     else if (m.t === "sai") this.sai(id);
   }
   bytes(L, b) {
     const id = L.id, o = this.on.get(id), v = b instanceof DataView ? b : new DataView(b.buffer || b, b.byteOffset || 0, b.byteLength), tipo = v.byteLength ? v.getUint8(0) : 0;
     if (tipo === N.HORA && v.byteLength === 9) { L.envia(new Uint8Array(N.resposta(v.getFloat64(1), this.x.agora()))); return; }
     if (tipo !== N.CARRO || v.byteLength !== 2 + N.TAM || !o || !this.R || this.fase !== "corre") return; const k = this.carroDe(id); if (!k) return;
-    if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */ o.ouvida = this.x.agora();
-    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - VELHAS) return; if (!this.podeSer(k, e)) { if (k.auto) this.entrega(id); return; } if (k.auto) { k.auto = false; k.longe = N.longe(k, false); this.mudou = true; } this.volante(k, !(e.marcas & N.SOLTO));
+    if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */
+    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - VELHAS) return; if (!this.podeSer(k, e)) { if (k.auto) this.entrega(id); return; } o.ouvida = this.x.agora(); if (k.auto) { k.auto = false; k.longe = N.longe(k, false); this.mudou = true; } this.volante(k, !(e.marcas & N.SOLTO));
     e.n = k.n; k.longe.chega(e); const c = new DataView(new ArrayBuffer(N.TAM)); for (let j = 0; j < N.TAM; j++) c.setUint8(j, v.getUint8(2 + j)); c.setUint8(0, k.n); this.novas.set(k.n, c);
   }
   /* Ninguém aparece cem metros mais à frente de um momento para o outro: o que não pode ser não conta. Sem notícias há muito, pode estar mais longe de onde daqui se vê; um carro que o computador
      acabou de devolver, só o que o aparelho andou com ele até isto cá chegar. */
-  podeSer(k, e) { const { P } = this.R, s = e.i * P.ds + (e.lado + Math.max(0, e.voltas - 1)) * P.L, ha = k.auto ? VELHAS : this.R.k - Math.max(0, k.longe.idade || 0); return e.vx * e.vx + e.vz * e.vz < 1e4 && Math.abs(s - k.prog) < 60 + Math.max(0, ha) * 1.8; }
+  podeSer(k, e) { const { P } = this.R, s = e.i * P.ds + (e.lado + Math.max(0, e.voltas - 1)) * P.L, ha = k.auto ? VELHAS : Math.min(VELHAS, this.R.k - Math.max(0, k.longe.idade || 0)); return e.vx * e.vx + e.vz * e.vz < 1e4 && Math.abs(s - k.prog) < 60 + Math.max(0, ha) * 1.8; }
 
   /* ---------- Preparar a corrida ---------- */
   comeca() {
@@ -172,10 +172,10 @@ export class Sala {
 
   /* ---------- A época do mês ----------
      Só corre quem conduzir pelo menos meia volta, que o que o computador anda por alguém não é dessa pessoa. Se correrem pelo menos duas, conta quem levar o carro até à meta, mesmo que as outras
-     se tenham ido embora, e ganha quem ficar à frente delas. Quem não tem conta também é gente, mas não tem onde guardar pontos. */
+     se tenham ido embora, e ganha quem ficar à frente delas; mas não se ganha a quem foi tirado da sala antes disso. Quem não tem conta também é gente, mas não tem onde guardar pontos. */
   paraEpoca() {
     const { d, R } = this, { L } = R.P, guiou = k => k.guiou + (k.so < Infinity ? 0 : (k.fim ? k.feitas * L : k.prog) - k.pegou), correu = R.ordem.filter(k => k.gente && guiou(k) >= L / 2);
-    const contas = correu.filter(k => k.fim && k.fim - k.so < LARGOU).map((k, j) => [k.conta, j ? 0 : 1]).filter(([c]) => c);
+    const ganhou = k => !correu.some(q => q !== k && q.tirado < k.fim), contas = correu.filter(k => k.fim && k.fim - k.so < LARGOU).map((k, j) => [k.conta, !j && ganhou(k) ? 1 : 0]).filter(([c]) => c);
     if (correu.length > 1 && contas.length) d.epoca = d.epoca.concat({ r: this.cfg.r, em: this.x.agora(), l: contas }).slice(-EPOCA);
   }
   /* O site (functions/api/corrida.js) vem cá buscar o que falta escrever. ate: até essa corrida já está escrito, e pode esquecer-se. */

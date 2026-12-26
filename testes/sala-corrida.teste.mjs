@@ -122,6 +122,17 @@ test("uma volta só conta se o carro a tiver dado: quem fica parado na grelha e 
   const parado = { conduz: () => B.comando(0, 0, 1) }; for (const pista of OPCOES.pista) {
     const m = mundo({ pista }), rui = m.entra("Rui", parado); m.entra("Ana", parado); m.anda(1500); m.comeca(); const { P } = m.sala.R, s = Math.ceil(P.melhor * .85) + 1; m.segundos(s); rui.diz({ t: "volta", r: 1, n: 1, s }); m.anda(500); assert.deepEqual([m.carro(rui).feitas, m.carro(rui).fim, m.sala.fase], [0, 0, "corre"], pista);
   }
+  /* nem quem nunca diz por onde anda e, à hora certa, aparece de repente depois da meta: tanto faz se entretanto falou de outra coisa ou se se foi ligando outra vez */
+  for (const [como, disfarca] of [["a falar", p => p.diz({ t: "nada" })], ["a ligar-se", p => { p.corta(); p.liga(); }]]) {
+    const m = mundo(), rui = m.entra("Rui"); m.entra("Ana", { certo: true }); m.anda(1500); m.comeca(); rui.ve = false; const k = m.carro(rui), s = Math.ceil(m.sala.R.P.melhor * .85) + 1; while (m.sala.R.t < s) { disfarca(rui); m.anda(1000); }
+    m.sala.bytes(rui.L, noticia(m, rui, Object.assign(B.novo(60, 0, 60), { voltas: 2 }))); m.anda(50); m.sala.texto(rui.L, { t: "volta", r: 1, n: 1, s: m.sala.R.t }); m.anda(500); assert.deepEqual([k.feitas, k.fim], [0, 0], como);
+  }
+});
+
+test("quem não dá notícias do carro fica sem ele, por muito que fale; e quem só diz o que não pode ser recebe-o onde ele vai", () => {
+  const m = mundo(), rui = m.entra("Rui"), ana = m.entra("Ana"); m.anda(1500); m.comeca(); m.segundos(20); const k = m.carro(rui), q = m.carro(ana); rui.ve = ana.ve = false; let mais = 0;
+  for (let j = 0; j < 40; j++) { rui.diz({ t: "nada" }); if (!q.auto) { m.sala.bytes(ana.L, noticia(m, ana, B.novo((q.prog + 1500) % m.sala.R.P.L, 0, 60))); mais++; } m.anda(100); } assert.ok(mais > 20); assert.deepEqual([k.auto, q.auto], [true, true], "ao fim de uns segundos, conduz o computador");
+  const { toma } = ana; rui.ve = ana.ve = true; m.anda(1200); assert.deepEqual([k.auto, q.auto], [false, false], "e devolve-os a quem voltar a conduzir"); assert.ok(ana.toma > toma); for (const p of [rui, ana]) assert.ok(Math.abs(p.a.eu.prog - m.carro(p).prog) < 25); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m);
 });
 
 test("quem recarrega a página a meio recebe logo o carro, no sítio onde ele vai", () => {
@@ -134,6 +145,9 @@ test("quem recarrega a página a meio recebe logo o carro, no sítio onde ele va
 test("o que chega da corrida não mexe no circuito em que se anda a treinar", () => {
   const m = mundo({ carros: 4 }), [, ana] = cheia(m, 2, ["casa"]); m.anda(1500); m.comeca(); m.segundos(8); const ouve = ana.a.bytes; let n = 0; ana.a.bytes = b => { B.usa("linha"); ouve(b); assert.equal(B.pista().id, "linha"); n++; }; m.anda(2000); assert.ok(n > 10);
 });
+
+/* Uma notícia do carro de p, como se viesse do aparelho dele: vai em c. */
+function noticia(m, p, c) { const b = new Uint8Array(2 + N.TAM); N.escreve(new DataView(b.buffer), 2, m.carro(p).n, c, m.sala.R.k, 0, N.SALTO); b[0] = N.CARRO; b[1] = m.sala.on.get(p.id).vez; return b; }
 
 /* A época do mês (server/lib/epoca.js): a sala guarda quem acabou cada corrida até o site o escrever. Cada linha: [conta, ficou à frente das outras pessoas?]. */
 const porEscrever = m => m.sala.porContar(0).map(q => [q.r, [...q.l].sort((a, b) => a[0] - b[0])]), certinho = (arte, conta) => ({ arte, conta, certo: true });
@@ -157,6 +171,14 @@ test("para a época do mês conta quem leva o carro até à meta, e ganha quem f
   assert.deepEqual(pausa(-1e3, 1e5), []); assert.deepEqual(pausa(1000, 2000), [[1, [[701, 1], [702, 0]]]]); assert.deepEqual(pausa(3000, 1e5), [], "nem quem só conduz meia volta e deixa o resto ao telemóvel");
   /* só com gente sem conta não há nada que escrever */
   m = mundo(); m.entra("Rui", certinho(.94)); m.entra("Zé", certinho(.88)); m.anda(1500); m.corrida(); assert.deepEqual(porEscrever(m), []);
+});
+
+test("ninguém ganha pontos para a época por tirar da sala quem lhe fazia frente; quem já tinha ganho, ganhou", () => {
+  /* o Rui manda na sala; o Zé anda mais do que toda a gente ou, se for o Rui a andar depressa, menos */
+  const tira = (quando, { marta = false, rui = .88 } = {}) => { const m = mundo(), r = m.entra("Rui", certinho(rui, 701)), z = m.entra("Zé", certinho(rui > .9 ? .7 : .94, 702)); if (marta) m.entra("Marta", certinho(.84, 703)); m.anda(1500); m.comeca(); const { L } = m.sala.R.P; m.ate(() => quando(m.carro(z).prog / L, m.carro(r), L), "a saída do Zé"); r.diz({ t: "tira", id: z.id }); m.ate(() => m.sala.fase === "sala", "fim"); assert.equal(z.fechou, 4003); return porEscrever(m); };
+  assert.deepEqual(tira(p => p > .6), [[1, [[701, 0]]]], "acabou, mas não ganhou a ninguém"); assert.deepEqual(tira(p => p > .6, { marta: true }), [[1, [[701, 0], [703, 0]]]], "nem fica à frente dos outros por isso");
+  assert.deepEqual(tira((p, r) => r.fim, { rui: .94 }), [[1, [[701, 1]]]], "já tinha passado a meta"); assert.equal(tira(p => p > .4, { marta: true })[0][1].filter(q => q[1]).length, 1, "quem é tirado antes de correr meia volta não faz falta a quem ganha");
+  assert.deepEqual(tira((p, r, L) => 1 - p < 200 / L), [[1, [[701, 0], [702, 1]]]], "e quem é tirado em cima da meta ganha na mesma");
 });
 
 test("o resultado espera na sala até estar escrito na época, mesmo que ela adormeça, e os telemóveis só sabem que falta escrevê-lo", () => {
