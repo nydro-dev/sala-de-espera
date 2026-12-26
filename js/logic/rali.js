@@ -212,10 +212,10 @@
   }
 
   /* ---------- Comandos gravados ----------
-     Volante em 81 posições, acelerador e travão em 5: um número até 2024, dois caracteres. "Repor o carro" é o 2025, e com o travão de mão puxado soma-se 2026.
+     Volante em 81 posições, acelerador e travão em 5: um número até 2024, dois caracteres. "Repor o carro" é o 2025, sempre com o volante ao meio e a acelerar, e com o travão de mão puxado soma-se 2026.
      Ao guiar, os comandos arredondam-se primeiro, para a repetição ser exata. */
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", REPOR = 2025, COM_MAO = 2026, LOG_MAX = 36000; /* cinco minutos */
-  function comando(vol, ac, tr, repor, mao) { CMD.vol = Math.round(lim(vol, -1, 1) * 40) / 40; CMD.ac = Math.round(lim(ac, 0, 1) * 4) / 4; CMD.tr = Math.round(lim(tr, 0, 1) * 4) / 4; CMD.mao = !!mao; CMD.repor = !!repor; return CMD; }
+  function comando(vol, ac, tr, repor, mao) { if (repor) { vol = tr = 0; ac = 1; mao = false; } CMD.vol = Math.round(lim(vol, -1, 1) * 40) / 40; CMD.ac = Math.round(lim(ac, 0, 1) * 4) / 4; CMD.tr = Math.round(lim(tr, 0, 1) * 4) / 4; CMD.mao = !!mao; CMD.repor = !!repor; return CMD; }
   const codigo = m => m.repor ? REPOR : (m.mao ? COM_MAO : 0) + Math.round(m.vol * 40) + 40 + 81 * (Math.round(m.ac * 4) + 5 * Math.round(m.tr * 4));
   function decifra(q) { if (q === REPOR) return comando(0, 1, 0, true); const mao = q >= COM_MAO, n = mao ? q - COM_MAO : q, v = n % 81, r = (n - v) / 81, a = r % 5; return comando((v - 40) / 40, a / 4, (r - a) / 20, false, mao); }
   const escreve = a => { let o = ""; for (let i = 0; i < a.length; i++) o += B64[a[i] >> 6] + B64[a[i] & 63]; return o; };

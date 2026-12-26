@@ -136,6 +136,13 @@ test("os comandos gravados guardam o travão de mão, e uma passagem com ele rep
   emTodos((P, id) => { const v = comMao(), r = B.repetir({ log: v.log }); assert.ok(v.ms && v.vezes > 0, id); assert.equal(r.ms, v.ms, id); assert.ok(Math.abs(v.ms - P.pilotos[3].ms) < 3000, `${id}: com o travão de mão nos ganchos faz ${v.ms}, sem ele ${P.pilotos[3].ms}`); });
 });
 
+test("quem volta à estrada a virar, a travar, sem acelerar ou com o travão de mão puxado fica com a mesma passagem que o servidor repete", () => {
+  for (const [vol, ac, tr, mao] of [[.6, 1, 0, false], [0, 0, 1, false], [0, 0, 0, false], [.7, 0, 0, true]]) {
+    B.usa("vinhas"); const c = B.partida(), log = []; for (let k = 0; k < 900; k++) { let m = B.piloto(c, .7); if (k === 700) m = B.comando(vol, ac, tr, true, mao); log.push(B.codigo(m)); B.passo(c, m); }
+    const d = B.partida(); for (const q of log) B.passo(d, B.decifra(q)); assert.deepEqual([d.x, d.z, d.h, d.v], [c.x, c.z, c.h, c.v], `volante ${vol}, acelerador ${ac}, travão ${tr}, travão de mão ${mao}`);
+  }
+});
+
 test("o servidor repete a passagem e recusa o que não bate certo", () => {
   B.usa("xisto"); const v = B.daCasa(.9), b = { jogo: "rali", modo: "xisto", tempo: Math.round(v.ms / 1000), ms: v.ms, log: v.log }, erro = o => validar({ ...b, ...o }, "2026-12-25").erro, r = validar(b, "2026-12-25");
   assert.equal(r.pontos, 600000 - v.ms); assert.equal(r.tempo, Math.round(v.ms / 1000)); assert.match(r.tab, /^xisto:\w{8,}$/);
@@ -198,6 +205,7 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
       const onde = [width + "x" + height, mao, volante, ajuda].join(" "), pontos = [], dedo = l.filter(r => /leme|^[ed]$|trava|acel|mao/.test(r.nome)), nele = (x, y) => l.some(r => r.nome === "mao" && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
       for (const r of l) { if (r.x < left || r.y < top || r.x + r.w > width - right || r.y + r.h > height - bottom) faltas.push(onde + ": " + r.nome + " sai do ecrã"); for (const q of l) if (q !== r && r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h) faltas.push(onde + ": " + r.nome + " por cima de " + q.nome); }
       if (volante === "inclinar") { assert.deepEqual(dedo.map(r => r.nome), ["mao"], onde + ": o travão de mão é o único botão"); for (const y of [.3, .6, .95]) for (const x of [.04, .3, .48, .52, .7, .96]) if (!nele(width * x, height * y)) pontos.push([ajuda === "manual" && x > .5 ? "acel" : "trava", width * x, height * y]); }
+      else { const q = dedo.find(r => r.nome === (ajuda === "manual" ? "acel" : "trava")), a = dedo.find(r => r.nome === "mao"); pontos.push(["mao", a.x + a.w / 2, a.y - 8], [q.nome, q.x + q.w / 2, a.y - 20], [q.nome, q.x + q.w / 2, a.y - 60]); } /* quem pousa o dedo mais acima do que o travão de mão continua a acelerar ou a travar */
       for (const r of dedo) if (r.nome === "ra-leme") pontos.push(["e", r.x + 16, r.y + r.h / 2], ["d", r.x + r.w - 16, r.y + r.h / 2]); else { assert.ok(r.w >= 44 && r.h >= 44, onde + ": " + r.nome + " pequeno demais"); for (const [fx, fy] of [[.5, .5], [.03, .03], [.97, .97]]) pontos.push([r.nome, r.x + r.w * fx, r.y + r.h * fy]); }
       const deu = await p.evaluate(l => l.map(([, x, y]) => { const n = document.elementFromPoint(x, y), vai = q => n.dispatchEvent(new PointerEvent(q, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true })); vai("pointerdown"); for (let k = 0; k < 20; k++) J().pede(); const m = { ...J().pede() }; vai("pointerup"); return m; }), pontos);
       deu.forEach((m, k) => { const [nome, x, y] = pontos[k], fez = { e: m.vol < 0, d: m.vol > 0, trava: m.tr > .9 && m.ac < .1, acel: m.ac > .9 && m.tr < .1, mao: m.tr < .1 && m.ac < .1 }[nome]; vistos[nome] = 1; if (!fez || m.mao !== (nome === "mao")) faltas.push(onde + ": " + nome + " em " + Math.round(x) + "," + Math.round(y) + " deu " + JSON.stringify(m)); });

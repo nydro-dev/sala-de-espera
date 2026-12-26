@@ -113,13 +113,13 @@ export async function abre(sitio, G) {
   }
   /* Carrega-se no que se vê: cada dedo fica com o comando desenhado que tem mais perto, medido no ecrã quando lá pousa. Assim nunca há um sítio
      para o desenho e outro para o dedo, seja qual for o tamanho, a posição do telemóvel, o entalhe ou o lado do volante.
-     O travão de mão está por cima dos pedais, e o polegar pode subir até ele sem levantar; mas só conta dentro do desenho, para ninguém o puxar sem querer a acelerar.
+     O travão de mão está por cima dos pedais, e o polegar pode subir até ele sem levantar; mas só conta dentro do desenho, ou mesmo à beira dele para quem lá pousa o dedo. Mais acima continua a ser o pedal, para ninguém o puxar sem querer a acelerar.
      A inclinar é o único botão: no resto, a metade esquerda do ecrã trava e a direita acelera; se o carro acelera sozinho, trava-se em qualquer sítio. */
-  let alvos = []; const PARES = { e: "ed", d: "ed", trava: "pedais", acel: "pedais", mao: "pedais", leme: "leme" }, dentro = (r, x, y) => x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  let alvos = []; const PARES = { e: "ed", d: "ed", trava: "pedais", acel: "pedais", mao: "pedais", leme: "leme" }, longe = (r, x, y) => Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom); /* longe: a que distância do desenho está o dedo; dentro dele, menos de zero */
   function olha() { alvos = []; for (const [id, n] of [["leme", D.leme], ["e", D.setaE], ["d", D.setaD], ["trava", D.pTrava], ["acel", D.pAcel], ["mao", D.alavanca]]) { const r = n.getBoundingClientRect(); if (r.width && !(id === "leme" && leme.id !== null)) alvos.push({ id, r }); } }
   function alvo(x, y, antes) { /* antes: o comando que o dedo já tem; só muda para outro do mesmo grupo */
-    const nela = alvos.some(a => a.id === "mao" && dentro(a.r, x, y)); if (opc.volante === "inclinar") return { id: nela ? "mao" : opc.ajuda === "manual" && x >= larg / 2 ? "acel" : "trava" };
-    let m = null, perto = 1e9; for (const a of alvos) if (!antes || PARES[a.id] === PARES[antes] && (a.id !== "mao" || antes === "mao" || nela)) { const l = Math.max(a.r.left - x, x - a.r.right, 0) + Math.max(a.r.top - y, y - a.r.bottom, 0) * .01; if (l < perto) { perto = l; m = a; } } return m;
+    const lm = alvos.reduce((l, a) => a.id === "mao" ? longe(a.r, x, y) : l, 99); if (opc.volante === "inclinar") return { id: lm < 0 ? "mao" : opc.ajuda === "manual" && x >= larg / 2 ? "acel" : "trava" };
+    let m = null, perto = 1e9; for (const a of alvos) if (a.id === "mao" ? antes === "mao" || lm < (antes ? 0 : 14) && (!antes || PARES[antes] === "pedais") : !antes || PARES[a.id] === PARES[antes]) { const l = Math.max(a.r.left - x, x - a.r.right, 0) + Math.max(a.r.top - y, y - a.r.bottom, 0) * .01; if (l < perto) { perto = l; m = a; } } return m;
   }
   function vira(x) { const a = alcance(), d = x - leme.x; if (d > a) leme.x += d - a; else if (d < -a) leme.x += d + a; leme.v0 = lim((x - leme.x) / a, -1, 1); leme.v = curva(leme.v0); }
   function toca(e) {
