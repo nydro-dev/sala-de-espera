@@ -1,7 +1,8 @@
-/* Rali — o som: a caixa de velocidades, o motor e o resto do carro (motor.js, que corre à parte da página), o navegador ao intercomunicador
+/* Rali — o som: a caixa de velocidades, o motor e o chão (motor.js, que corre à parte da página), o navegador ao intercomunicador
    (frases gravadas) e, por cima, as pancadas, as buzinas do público e os apitos da partida. */
 import { CAMPOS, FIM_ROTACOES as TOPO } from "./motor.js";
 import { VOZ } from "../data/rali-voz.js";
+import { CHAO as BOCADOS } from "../data/rali-chao.js";
 const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- Caixa ----------
@@ -24,31 +25,41 @@ export function caixa() {
 }
 
 const carregados = new WeakMap(), carrega = ac => { if (!carregados.has(ac)) carregados.set(ac, ac.audioWorklet.addModule(new URL("./motor.js", import.meta.url)).catch(e => { carregados.delete(ac); throw e; })); return carregados.get(ac); };
-/* As frases do navegador: descodificam-se uma vez por sessão. */
-let banda = null; const frasesDe = ac => banda = banda || fetch("sons/rali-navegador.mp3").then(r => { if (!r.ok) throw new Error("som"); return r.arrayBuffer(); }).then(b => new Promise((sim, nao) => { const p = ac.decodeAudioData(b, sim, nao); if (p && p.catch) p.catch(nao); })).catch(e => { banda = null; throw e; });
+/* As gravações (o navegador e o chão) descodificam-se uma vez por sessão. */
+const gravacoes = {}, gravacao = (ac, f) => gravacoes[f] = gravacoes[f] || fetch("sons/" + f).then(r => { if (!r.ok) throw new Error("som"); return r.arrayBuffer(); }).then(b => new Promise((sim, nao) => { const p = ac.decodeAudioData(b, sim, nao); if (p && p.catch) p.catch(nao); })).catch(e => { delete gravacoes[f]; throw e; });
 
+const FALA = 1.7; /* o navegador, contra o carro */
 export function som(ac) {
-  const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(), carro = ac.createGain(), radio = ac.createGain(); saida.gain.value = 0; mesa.threshold.value = -10; mesa.knee.value = 9; mesa.ratio.value = 5; mesa.attack.value = .004; mesa.release.value = .2; carro.connect(saida); radio.connect(saida); saida.connect(mesa).connect(ac.destination);
-  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0, frase = null, voz = 1, buf = null, acaba = 0, agua = null;
-  const pronto = (ac.audioWorklet ? carrega(ac) : Promise.reject()).then(() => { if (fim) return; no = new AudioWorkletNode(ac, "rali-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(carro); }).catch(() => 0);
-  const falas = frasesDe(ac).then(b => { buf = b; }).catch(() => 0);
+  const saida = ac.createGain(), mesa = ac.createDynamicsCompressor(), carro = ac.createGain(), vaga = ac.createBiquadFilter(), radio = ac.createGain(); saida.gain.value = 0; vaga.type = "peaking"; vaga.frequency.value = 1700; vaga.Q.value = .6; vaga.gain.value = 0; mesa.threshold.value = -10; mesa.knee.value = 9; mesa.ratio.value = 5; mesa.attack.value = .004; mesa.release.value = .2; carro.connect(vaga).connect(saida); radio.connect(saida);
+  /* uma pedra em cima de um grito do motor podia passar do máximo e estalar na coluna: os picos dobram-se em vez de se cortarem */
+  const teto = ac.createWaveShaper(); teto.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return a < .7 ? x : Math.sign(x) * (.7 + .3 * Math.tanh((a - .7) / .3)); }); saida.connect(mesa).connect(teto).connect(ac.destination);
+  const vai = (p, v, t = .03) => p.setTargetAtTime(v, ac.currentTime, t), dados = new Float32Array(CAMPOS.length); let no = null, fim = false, ligado = false, prova = 0, vez = 0, frase = null, fala = null, voz = 1, buf = null, acaba = 0, agua = null, passo = 0;
+  /* O microfone do capacete também apanha o carro: enquanto o navegador fala, ouve-se o motor e o chão pelo intercomunicador, com o som apertado dele. */
+  const mic = ["highpass", "lowpass"].map((t, i) => { const a = ac.createBiquadFilter(); a.type = t; a.frequency.value = [450, 2900][i]; return a; }), aperta = ac.createWaveShaper(), abre = ac.createGain(); aperta.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 5)); abre.gain.value = 0; mic[0].connect(mic[1]).connect(aperta).connect(abre).connect(radio);
+  const pronto = (ac.audioWorklet ? carrega(ac) : Promise.reject()).then(() => { if (fim) return; no = new AudioWorkletNode(ac, "rali-motor", { numberOfInputs: 0, outputChannelCount: [2] }); no.port.postMessage(ligado); no.connect(carro); no.connect(mic[0]); }).catch(() => 0);
+  const falas = gravacao(ac, "rali-navegador.mp3").then(b => { buf = b; }).catch(() => 0);
+  const chao = Promise.all([gravacao(ac, "rali-chao.mp3"), pronto]).then(([b]) => { if (!no || fim) return 0; const d = b.getChannelData(0), o = {}, em = t => Math.round(t * b.sampleRate); for (const k in BOCADOS) o[k] = d.slice(em(BOCADOS[k][0]), em(BOCADOS[k][0] + BOCADOS[k][1])); no.port.postMessage(o, Object.values(o).map(x => x.buffer)); return 1; }).catch(() => 0);
   const liga = on => { if (on === ligado) return; ligado = on; vai(saida.gain, on ? .85 : 0, on ? .1 : .06); if (no) no.port.postMessage(on); if (!on) cala(); };
   const b = ac.createBuffer(1, Math.round(ac.sampleRate * 1.2), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  function cala() { if (frase) { try { frase.stop(); } catch (e) {} frase = null; } acaba = 0; vai(carro.gain, 1, .1); }
+  function cala() { if (frase) { try { frase.stop(); } catch (e) {} frase = fala = null; } acaba = 0; for (const [p, v] of [[carro.gain, 1], [vaga.gain, 0], [abre.gain, 0]]) { p.cancelScheduledValues(ac.currentTime); vai(p, v, .1); } }
   const api = {
-    get vivo() { return !!no; }, get aProvar() { return !!prova; }, falas, get fala() { return ac.currentTime < acaba; },
+    get vivo() { return !!no; }, get aProvar() { return !!prova; }, falas, chao, get fala() { return ac.currentTime < acaba; },
     volume(on) { clearInterval(prova); prova = 0; vez++; liga(on); }, voz(v) { voz = v; if (!v) cala(); },
-    /* Diz uma frase; a que estiver a meio cala-se. O motor baixa um pouco enquanto se fala, para se perceber. Devolve quanto dura. */
-    diz(t) { const q = VOZ[t]; if (!q) return 0; if (!buf || !voz || !ligado) return q[1]; cala(); const s = ac.createBufferSource(), g = ac.createGain(), h = ac.currentTime; s.buffer = buf; g.gain.value = 1.25 * voz; s.connect(g).connect(radio); s.start(h, Math.max(0, q[0] - .02), q[1] + .09); frase = s; acaba = h + q[1]; carro.gain.cancelScheduledValues(h); carro.gain.setTargetAtTime(.50, h, .04); carro.gain.setTargetAtTime(1, acaba, .16); return q[1]; },
+    /* Diz uma frase; a que estiver a meio cala-se. Enquanto se fala, o carro abre espaço sobretudo no meio, onde estão as palavras: os graves e as pedras continuam, como para quem vai lá dentro. Devolve quanto dura. */
+    diz(t) { const q = VOZ[t]; if (!q) return 0; if (!buf || !voz || !ligado) return q[1]; cala(); const s = ac.createBufferSource(), g = ac.createGain(), h = ac.currentTime; s.buffer = buf; g.gain.value = FALA * voz; s.connect(g).connect(radio); s.start(h, Math.max(0, q[0] - .02), q[1] + .09); frase = s; fala = g; acaba = h + q[1]; for (const [p, durante, depois, t] of [[carro.gain, .62, 1, .16], [vaga.gain, -7, 0, .16], [abre.gain, .10 * voz, 0, .09]]) { p.cancelScheduledValues(h); p.setTargetAtTime(durante, h, .03); p.setTargetAtTime(depois, acaba, t); } return q[1]; },
     cala,
     prova(dentro, motor) {
-      api.volume(false); const eu = vez; Promise.all([pronto, falas]).then(() => {
-        if (!no || eu !== vez) return; const c = caixa(), e = { v: 17, ac: 1, tr: 0, desliza: .1, piso: 0 }, t0 = performance.now(); let antes = 0; c.poe(e.v); liga(true); api.diz("Direita quatro, cinquenta.");
-        prova = setInterval(() => { const t = (performance.now() - t0) / 1000; if (t > 3) { api.volume(false); return; } e.v = 17 + 9 * Math.min(t, 2.1); e.ac = +(t < 2.1); const troca = c.anda(e, t - antes); antes = t; api.anda(e, c, troca, dentro, motor, 0); }, 16);
+      api.volume(false); const eu = vez; Promise.all([pronto, falas, chao]).then(() => {
+        if (!no || eu !== vez) return; const c = caixa(), e = { v: 17, ac: 1, tr: 0, desliza: .1, piso: 0, beta: 0, mao: 0 }, t0 = performance.now(); let antes = 0; c.poe(e.v); liga(true); api.diz("Direita quatro, cinquenta.");
+        prova = setInterval(() => { const t = (performance.now() - t0) / 1000; if (t > 3) { api.volume(false); return; } e.v = 17 + 9 * Math.min(t, 2.1); e.ac = +(t < 2.1); e.desliza = e.ac ? .1 : .8; const troca = c.anda(e, t - antes); antes = t; api.anda(e, c, troca, dentro, motor, 0); }, 16);
       });
     },
-    /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido; muro, o eco */
-    anda(e, cx, troca, dentro, motor, muro) { if (!no) return; dados.set([cx.rpm, e.ac * (e.tr > .1 ? 0 : 1), e.tr, e.v, lim((e.desliza - .08) * 1.1, 0, 1), e.piso === 1 ? 0 : 1, +(e.piso === 4), +!!e.ar, +dentro, motor, muro, troca]); no.port.postMessage(dados); },
+    /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido; muro, o eco; molhado, a estrada */
+    anda(e, cx, troca, dentro, motor, muro, molhado) {
+      if (!no) return; const solto = e.piso === 1 ? 0 : 1; dados.set([cx.rpm, e.ac * (e.tr > .1 ? 0 : 1), e.tr, e.v, lim((e.desliza - .08) * 1.1, 0, 1), solto, +(e.piso === 4), +!!e.ar, +dentro, motor, muro, troca, e.beta || 0, e.mao || 0, molhado || 0]); no.port.postMessage(dados);
+      /* o caminho sacode quem vai a ler as notas, e a voz treme com ele */
+      if (frase && voz) { passo = (passo + 1) % 1e6; const q = lim(e.v / 30, 0, 1.2) * (e.ar ? 0 : solto ? 1 : .3), t = passo * .1, n = (Math.sin(t * 5.3) + Math.sin(t * 7.9 + 1) + Math.random() * 1.4 - .7) * q; frase.playbackRate.value = 1 + n * .005; vai(fala.gain, FALA * voz * (1 - .05 * q + n * .04), .01); }
+    },
     pancada(f, grave) { const g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(), t = ac.currentTime; a.type = "lowpass"; a.frequency.value = grave ? 170 : 460; s.buffer = b; g.gain.setValueAtTime(Math.min(1.5, f * .13), t); g.gain.exponentialRampToValueAtTime(.001, t + (grave ? .26 : .34)); s.connect(a).connect(g).connect(carro); s.start(t, Math.random() * .3); s.stop(t + .4); },
     /* a alavanca do travão de mão: três dentes ao puxar, uma pancada seca ao largar */
     alavanca(puxa) { if (!ligado) return; for (const [d, f, q, v] of puxa ? [[0, 2600, 2, .7], [.026, 3100, 2, .85], [.055, 1300, 1.2, 1.2]] : [[0, 900, 1.2, 1.2]]) { const t = ac.currentTime + d, g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(); a.type = "bandpass"; a.frequency.value = f; a.Q.value = q; s.buffer = b; g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .045); s.connect(a).connect(g).connect(carro); s.start(t, Math.random() * .9); s.stop(t + .06); } },
@@ -66,7 +77,7 @@ export function som(ac) {
     /* um trovão ao longe, uns segundos depois do clarão: ronca e vai morrendo */
     trovao(espera, f) { if (!ligado) return; const t = ac.currentTime + espera, g = ac.createGain(), a = ac.createBiquadFilter(), s = ac.createBufferSource(); a.type = "lowpass"; a.frequency.setValueAtTime(210, t); a.frequency.exponentialRampToValueAtTime(70, t + 3.4); s.buffer = b; s.loop = true; s.playbackRate.value = .5; g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.setValueAtTime(.0001, t); for (const [d, v] of [[.25, .8], [.6, .35], [.95, .7], [1.5, .3], [2, .42], [3.6, .001]]) g.gain.linearRampToValueAtTime(v * f, t + d); s.connect(a).connect(g).connect(carro); s.start(t); s.stop(t + 3.7); },
     apito(f, dur = .12, vol = .16) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(mesa); o.start(t); o.stop(t + dur + .02); },
-    fecha() { api.volume(false); fim = true; vai(saida.gain, 0, .03); setTimeout(() => { if (no) { no.port.postMessage("fim"); no.disconnect(); } saida.disconnect(); mesa.disconnect(); }, 160); }
+    fecha() { api.volume(false); fim = true; vai(saida.gain, 0, .03); setTimeout(() => { if (no) { no.port.postMessage("fim"); no.disconnect(); } saida.disconnect(); mesa.disconnect(); teto.disconnect(); }, 160); }
   };
   return api;
 }

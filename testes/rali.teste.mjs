@@ -8,6 +8,7 @@ import { semPintar, guardado, TELEMOVEIS, ECRAS } from "./ajuda-bolide.mjs";
 import "../js/data/rali.js";
 import "../js/logic/rali.js";
 import { VOZ } from "../js/data/rali-voz.js";
+import { CHAO } from "../js/data/rali-chao.js";
 import { frases, avisa, todas, FALAS } from "../js/rali/navegador.js";
 import { contorno, sinal } from "../js/rali/mapa.js";
 import { Motor, CAMPOS } from "../js/rali/motor.js";
@@ -167,10 +168,35 @@ test("as setas do navegador e o mapa viram para onde a estrada vira, em todas as
     for (const n of P.notas) { if (n.tipo !== "curva") continue; const l = []; for (let i = Math.round(n.s); i <= n.fim; i += 2) l.push([P.x[i], P.z[i]]); assert.equal(Math.sign(soma(l)), n.lado, `${id}, a estrada aos ${n.s} m`); assert.equal(Math.sign(soma(risco(sinal(n)))), n.lado, `${id}, a seta aos ${n.s} m`); } }
 });
 
+const PARADO = { rpm: 6000, carga: 1, trava: 0, vel: 25, desliza: .2, solto: 1, agua: 0, ar: 0, dentro: 0, motor: 1, muro: 0, troca: 0, angulo: 0, mao: 0, molhado: 0 };
 test("o motor não estala nem se cala com um número estragado", () => {
-  const anda = o => { const m = new Motor(48000), e = new Float32Array(128), d = new Float32Array(128), v = { rpm: 6000, carga: 1, trava: 0, vel: 25, desliza: .2, solto: 1, agua: 0, ar: 0, dentro: 0, motor: 1, muro: 0, troca: 0, ...o }; let pico = 0, soma = 0, n = 0; for (let k = 0; k < 300; k++) { m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); if (k > 80) for (const q of e) { pico = Math.max(pico, Math.abs(q)); soma += q * q; n++; } } return { pico, forca: soma / n }; };
-  for (const o of [{}, { dentro: 1 }, { rpm: 7600, desliza: 1 }, { carga: 0 }, { agua: 1, muro: 1 }, { ar: 1, rpm: 7700 }, { trava: 1, carga: 0 }]) { const r = anda(o); assert.ok(r.pico <= 1 && r.forca > 1e-6, JSON.stringify([o, r])); }
+  const cheia = (s, q) => Float32Array.from({ length: 48000 * s }, (_, i) => Math.sin(i * q) * .9), fitas = { rola: cheia(6, .11), cava: cheia(5, .19), pedras: cheia(3.2, .31), chia: cheia(6, .17), grito: cheia(4, .13) };
+  const anda = (o, com) => { const m = new Motor(48000), e = new Float32Array(128), d = new Float32Array(128), v = { ...PARADO, ...o }; if (com) m.poe(fitas); let pico = 0, soma = 0, n = 0; for (let k = 0; k < 300; k++) { m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); if (k > 80) for (const x of [e, d]) for (const q of x) { pico = Math.max(pico, Math.abs(q)); soma += q * q; n++; } } return { pico, forca: soma / n }; };
+  for (const com of [false, true]) for (const o of [{}, { dentro: 1 }, { rpm: 7600, desliza: 1 }, { carga: 0 }, { agua: 1, muro: 1 }, { ar: 1, rpm: 7700 }, { trava: 1, carga: 0 }, { desliza: 1, angulo: -3, vel: 60 }, { solto: 0, desliza: 1, angulo: 3, mao: 1, molhado: 1, trava: 1 }]) { const r = anda(o, com); assert.ok(r.pico <= 1 && r.forca > 1e-6, JSON.stringify([o, com, r])); }
   assert.ok(anda({ motor: 0 }).forca < anda({}).forca * .5); const m = new Motor(48000), e = new Float32Array(128); m.recebe(CAMPOS.map(() => NaN)); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite));
+});
+
+/* Cada gravação é aqui uma nota só dela, para se saber qual se ouve e com que força (as fitas tocam um pouco mais depressa ou mais devagar conforme o andamento). */
+test("o chão ouve-se como se anda: a terra rola e salta para o lado para onde o carro foge, os pneus só chiam a escorregar, a travar a fundo ou com o travão de mão, e no ar cala-se tudo", () => {
+  const SR = 48000, nota = (hz, s) => Float32Array.from({ length: SR * s }, (_, i) => .3 * Math.sin(2 * Math.PI * hz * i / SR)), BANDA = { rola: [230, 400], cava: [540, 800], chia: [1150, 1450], grito: [2150, 2800], pedras: [3800, 8800] };
+  const n = 1920, janela = Float64Array.from({ length: n }, (_, i) => 1 - Math.cos(2 * Math.PI * i / n)), forca = (x, [de, ate]) => { let t = 0; for (let a = 0; a + n <= x.length; a += n) for (let hz = de; hz <= ate; hz += 50) { const w = 2 * Math.cos(2 * Math.PI * hz / SR); let p = 0, q = 0; for (let i = 0; i < n; i++) { const y = x[a + i] * janela[i] + w * p - q; q = p; p = y; } t += (p * p + q * q - w * p * q) / (n * n); } return t * n / x.length; };
+  const ouve = (o, com = true, antes = null) => {
+    const m = new Motor(SR), E = [], D = [], e = new Float32Array(128), d = new Float32Array(128), manda = q => { const v = { ...PARADO, motor: 0, dentro: 1, desliza: 0, ...q }; m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); }; if (com) m.poe({ rola: nota(300, 6), cava: nota(700, 5), chia: nota(1500, 6), grito: nota(3000, 5), pedras: nota(7000, 3.2) });
+    for (let k = 0; k < 150; k++) manda(antes || o); for (let k = 0; k < (antes ? 60 : 225); k++) { manda(o); E.push(...e); D.push(...d); } const r = { e: {}, d: {} }; for (const k in BANDA) { r.e[k] = forca(E, BANDA[k]); r.d[k] = forca(D, BANDA[k]); r[k] = r.e[k] + r.d[k]; } return r;
+  };
+  const T = { solto: 1 }, A = { solto: 0 }, foge = { desliza: 1, angulo: .6 }, vira = { ...foge, angulo: -.6 }, diz = JSON.stringify;
+  const terra = ouve(T), dir = ouve({ ...T, ...foge }), esq = ouve({ ...T, ...vira }); assert.ok(terra.rola > 1e-3 && terra.pedras > 1e-4 && terra.cava < terra.rola * .1, "a direito a terra rola, as pedras batem e nada a escava: " + diz(terra));
+  assert.ok(dir.cava > terra.rola * 1.5 && dir.rola < terra.rola && dir.pedras > terra.pedras * 1.5, "atravessado, as rodas escavam-na e saltam mais pedras: " + diz(dir)); assert.ok(dir.d.cava > dir.e.cava * 1.5 && esq.e.cava > esq.d.cava * 1.5, "e ela salta para o lado para onde o carro foge"); assert.ok(Math.max(dir.chia, dir.grito) < 2e-4, "na terra os pneus não chiam");
+  const asf = ouve(A), adir = ouve({ ...A, ...foge }), aesq = ouve({ ...A, ...vira }), mao = ouve({ ...A, ...foge, mao: 1 }), trava = ouve({ ...A, trava: 1, carga: 0 }), agua = ouve({ ...A, ...foge, molhado: 1 });
+  assert.ok(asf.chia < adir.chia * .02 && asf.rola < terra.rola * .05 && asf.pedras < terra.pedras * .02, "a direito, o asfalto não chia nem tem terra: " + diz(asf)); assert.ok(adir.chia > 5e-3 && aesq.chia > 5e-3 && adir.d.chia > adir.e.chia * 2 && aesq.e.chia > aesq.d.chia * 2, "a escorregar chia, para um lado e para o outro: " + diz([adir, aesq]));
+  assert.ok(mao.grito > mao.chia && mao.grito > adir.grito * 2, "com o travão de mão chia de outra maneira: " + diz(mao)); assert.ok(trava.chia > asf.chia * 10 && trava.chia < adir.chia, "a travar a fundo chia menos: " + diz(trava)); assert.ok(agua.chia < adir.chia && agua.chia > adir.chia * .2, "molhado chia menos, mas chia: " + diz(agua));
+  for (const q of [{ ...T, ...foge, ar: 1 }, { ...A, ...foge, mao: 1, ar: 1 }, { ...T, ...foge, vel: 0 }, { ...A, ...foge, mao: 1, vel: 0 }]) { const r = ouve(q); for (const k in BANDA) assert.ok(r[k] < 1e-5, "no ar e parado não há chão: " + diz([q, k, r[k]])); }
+  assert.ok(ouve(T, true, { ...T, ar: 1 }).cava > terra.cava * 5, "ao aterrar salta terra"); assert.ok(ouve(A, true, { ...A, ar: 1 }).chia > asf.chia * 2, "e no asfalto os pneus dão um guincho"); assert.ok(ouve(T, false).cava > 1e-4 && ouve({ ...A, ...foge }, false).chia > asf.chia * 1.5, "sem as gravações fica um ruído no lugar delas");
+});
+
+test("as gravações do chão estão onde o índice diz e pesam pouco", () => {
+  const pesa = fs.statSync("sons/rali-chao.mp3").size; assert.ok(pesa > 2e5 && pesa < 3.5e5, "tamanho do som: " + pesa); assert.deepEqual(Object.keys(CHAO), ["rola", "cava", "pedras", "chia", "grito"]);
+  let fim = 0; for (const [k, [a, d]] of Object.entries(CHAO)) { assert.ok(a > fim && d > 3, k); fim = a + d; } assert.ok(Math.abs(pesa * 8 / 64000 - fim) < 1, "o índice é deste som"); assert.ok(Math.abs(CHAO.pedras[1] / .2 - Math.round(CHAO.pedras[1] / .2)) < 1e-6, "as pedras vêm de .2 em .2 s");
 });
 
 test("de pé: menu, contagem, uma passagem guardada, medalha, resultado, ranking e saída limpa", async () => {
@@ -325,6 +351,12 @@ test("vários troços: cada um tem o seu tempo, a sua medalha e o seu ranking, e
 
 test("o motor e a voz ligam-se com as regras de segurança da página, e a voz desliga-se nas opções", async () => {
   const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo, null, { timeout: 20000 }); await p.evaluate(() => J().som.falas); assert.ok(await p.evaluate(() => J().som.diz("Direita quatro, cinquenta.")) > .8); assert.equal(await p.evaluate(() => J().som.fala), true); await p.evaluate(() => J().som.cala()); assert.equal(await p.evaluate(() => J().som.fala), false);
+  assert.equal(await p.evaluate(() => J().som.chao), 1, "as gravações do chão chegam ao motor");
+  const partes = await p.evaluate(async () => { const { CHAO } = await import(new URL("js/data/rali-chao.js", document.baseURI)), b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await (await fetch("sons/rali-chao.mp3")).arrayBuffer()), d = b.getChannelData(0), forca = (a, z) => { let s = 0; const i = Math.round(a * 48000), j = Math.round(z * 48000); for (let k = i; k < j; k++) s += d[k] * d[k]; return Math.sqrt(s / (j - i)); }; return Object.entries(CHAO).map(([k, [a, t]]) => [k, forca(a, a + t), forca(a - .06, a - .03)]); });
+  for (const [k, dentro, antes] of partes) assert.ok(dentro > .06 && antes < .02, "o bocado " + k + " não está onde o índice diz: " + dentro + ", " + antes);
+  /* o que a página manda ao motor chega pela ordem que ele espera */
+  const vai = await p.evaluate(async () => { const { CAMPOS } = await import(new URL("js/rali/motor.js", document.baseURI)), q = MessagePort.prototype.postMessage; let v; MessagePort.prototype.postMessage = function (m, ...r) { if (m instanceof Float32Array) v = m; return q.call(this, m, ...r); }; J().som.anda({ v: 31, ac: 1, tr: 0, desliza: 1.2, piso: 1, ar: true, beta: -.5, mao: 1 }, { rpm: 5100 }, -1, false, .5, .25, 1); MessagePort.prototype.postMessage = q; return Object.fromEntries(CAMPOS.map((c, i) => [c, v[i]])); });
+  assert.deepEqual(vai, { rpm: 5100, carga: 1, trava: 0, vel: 31, desliza: 1, solto: 0, agua: 0, ar: 1, dentro: 0, motor: .5, muro: .25, troca: -1, angulo: -.5, mao: 1, molhado: 1 });
   await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Opções" }).click(); await p.locator("#modal-body").getByText("Desligada", { exact: true }).click(); assert.equal((await guardado(p, "rali")).opc.voz, false); assert.deepEqual(erros, []);
 });
 

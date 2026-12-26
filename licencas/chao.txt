@@ -1,0 +1,31 @@
+O chão e os pneus (jogo Rali): de onde vêm
+==========================================
+
+Ficheiro: sons/rali-chao.mp3 (o índice está em js/data/rali-chao.js)
+
+São bocados de gravações verdadeiras, publicadas no Freesound por quem as fez e postas no domínio público
+com a CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.pt). A CC0 não obriga a dizer de quem são;
+diz-se na mesma, com um obrigado.
+
+A terra a rolar
+  https://freesound.org/s/784177/  loganzsound, estrada de gravilha ouvida de dentro de um carro
+
+As rodas a escavar
+  https://freesound.org/s/152657/  alexftw123, rodas a patinar em gravilha
+  https://freesound.org/s/637161/  kyles, travagem em gravilha
+  https://freesound.org/s/584323/  Vendarro, travagem brusca num caminho de gravilha
+  https://freesound.org/s/209965/  jrosin, um carro de rali a sair da estrada
+  https://freesound.org/s/784177/  loganzsound
+
+As pedras na chapa
+  https://freesound.org/s/367835/  shutup_outcast, pedras a bater numa placa de metal
+  https://freesound.org/s/637192/  kyles, pedras a bater por baixo do carro
+  https://freesound.org/s/784177/  loganzsound
+
+Os pneus a chiar no asfalto
+  https://freesound.org/s/71739/   audible-edge, uma curva comprida
+  https://freesound.org/s/76804/   audible-edge, uma curva com o travão de mão
+  https://freesound.org/s/71741/   audible-edge, outra curva com o travão de mão
+
+O que se fez: escolheram-se bocados, tiraram-se os graves dos motores, igualou-se o volume, juntaram-se e realçaram-se
+as pancadas. A aplicação toca-os aos pedaços, em sítios ao acaso, conforme a velocidade e a derrapagem.
