@@ -399,8 +399,8 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;borde
 .bj-aposta{display:grid;place-items:center;width:calc(var(--cw) * 1.5);height:calc(var(--cw) * 1.5);padding:6px;border-radius:50%;border:2px dashed rgba(246,244,236,.5);font-size:.86rem;font-weight:600;line-height:1.15;text-align:center}
 
 /* ===================== Blackjack ===================== */
-.bj-zone{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:calc(var(--cw) * 1.4 + 26px)}
-.bj-hands{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.bj-zone{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:calc(var(--cw) * 1.4 + 31px)}
+.bj-hands{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;min-height:calc(var(--cw) * 1.4 + 76px)}/* altura de uma mão com resultado: os botões não fogem do dedo */
 .bj-hands.two{gap:8px;flex-wrap:nowrap}
 .bj-hands.two .bj-cards{--cw:clamp(44px,11.5vw,66px)}
 .bj-hand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:12px;border:2px solid transparent}
@@ -576,6 +576,7 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .dv{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);min-width:0}
 .dv small{font-weight:700;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dv b{font-size:1.9rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.dv b.t{font-size:1.45rem;padding:4px 0}
 .dv b i{font-style:normal;font-size:.8rem;font-weight:700;color:var(--muted);margin-left:3px}
 .dv span{font-size:.8rem;color:var(--muted)}
 .dv.win{background:var(--yellow-soft);border-color:color-mix(in srgb,var(--yellow) 60%,var(--line))}
@@ -735,6 +736,7 @@ html.cb-lock,html.cb-lock body{overscroll-behavior:none;touch-action:none;overfl
 .am-junta .msg{margin:6px 0 0;min-height:1.4em;font-size:.92rem;text-align:left}
 .am-junta .msg:empty{display:none}
 .am-junta .msg.bom{color:var(--good)}
+.field.am-avisos{margin:14px 0 0;padding:10px 14px;border:0;border-radius:12px;background:var(--sunken)}
 .am-off{padding:9px 12px;margin-bottom:10px;border-radius:12px;background:var(--sunken)}
 .am-jogos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}
 .am-jogos button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border:0;border-radius:14px;background:var(--sunken);font-weight:550;font-size:.92rem}

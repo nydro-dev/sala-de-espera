@@ -479,6 +479,6 @@
       const k = lastDiff(), b = ranking.best("cobra", k); if (b) out.push({ text: "Recorde " + fmtNum(b.score) + " pts" });
       return out;
     },
-    help, mount, unmount, tick, onKey, save
+    help, mount, unmount, tick, onKey, save, esquece() { S = null; }
   });
 })();

@@ -4,6 +4,10 @@
    amigos que vierem a seguir (Sueca, Bisca) assentam em saoAmigos(). */
 import "../../js/logic/base.js";
 import "../../js/logic/fantasma.js";
+import "../../js/data/rali.js";
+import "../../js/logic/rali.js";
+import "../../js/data/onda.js";
+import "../../js/logic/onda.js";
 import { diasAtras, OCULTA } from "./comum.js";
 
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 30, PEDIDOS_DIA = 30;
@@ -11,15 +15,17 @@ export const DUELOS_PAR = 10, DUELOS_DIA = 60; /* duelos por acabar entre duas p
 export const DIAS_POR_JOGAR = 30;
 const DIARIOS = "'concelho','palavras','sudoku','minas','soli'";
 
-/* Jogos com duelo: dificuldades, forma do tabuleiro (semente, semente e primeira casa, ou a palavra) e se o tempo desempata. */
+/* Jogos com duelo: nome (para os avisos), dificuldades, forma do tabuleiro (semente, semente e primeira casa, ou a palavra) e se o tempo desempata. */
 const SEMENTE = /^[0-9a-z]{4}$/;
 export const DUELOS = {
-  sudoku: { modos: ["beginner", "easy", "medium", "hard", "evil"], tab: SEMENTE, tempo: true },
-  minas: { modos: ["beginner", "easy", "medium", "hard", "extreme"], tab: /^[0-9a-z]{4}\.\d{1,4}$/, tempo: true },
-  soli: { modos: ["d3"], tab: SEMENTE, tempo: true },
-  dobra: { modos: ["s3", "s4", "s5"], tab: SEMENTE, tempo: false },
-  cobra: { modos: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"], tab: SEMENTE, tempo: false },
-  palavras: { modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true }
+  sudoku: { nome: "Sudoku", modos: ["beginner", "easy", "medium", "hard", "evil"], tab: SEMENTE, tempo: true },
+  minas: { nome: "Minas", modos: ["beginner", "easy", "medium", "hard", "extreme"], tab: /^[0-9a-z]{4}\.\d{1,4}$/, tempo: true },
+  soli: { nome: "Solitário", modos: ["d3"], tab: SEMENTE, tempo: true },
+  dobra: { nome: "Dobra", modos: ["s3", "s4", "s5"], tab: SEMENTE, tempo: false },
+  cobra: { nome: "Elétrico", modos: ["lenta", "normal", "rapida", "lenta-livre", "normal-livre", "rapida-livre"], tab: SEMENTE, tempo: false },
+  palavras: { nome: "Palavras", modos: ["livre", "livre4", "livre6", "livre7"], tab: /^\p{L}{4,7}$/u, tempo: true },
+  rali: { nome: "Rali", modos: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], tab: SEMENTE, tempo: false },
+  onda: { nome: "Onda gigante", modos: ["enseada", "laje", "cabo", "farol", "canhao"], tab: SEMENTE, tempo: false }
 };
 
 /* Resultado de um duelo: { s: pontos, t: segundos, p: progresso, w: ganhou }. É o aparelho que o diz, como nos
@@ -29,6 +35,22 @@ export function lerResultado(r) {
   const n = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
   return n(r.s, 1e7) && n(r.t, 86400) && n(r.p, 1e6) ? { s: r.s, t: r.t, p: r.p, w: r.w ? 1 : 0 } : null;
 }
+
+/* No Rali e na Onda gigante não se acredita no aparelho: o registo tem os comandos, e o servidor repete-os. A passagem tem de chegar
+   à meta no tempo que o resultado diz (600 000 menos os milésimos, como no ranking), e a onda de dar os mesmos pontos. Nos outros jogos não há o que confirmar. */
+export function confirma(jogo, modo, res, f) {
+  if (jogo !== "rali" && jogo !== "onda") return true;
+  if (!lerFantasma(jogo, f)) return false;
+  if (jogo === "onda") {
+    const S = globalThis.SalaLogica.onda; S.usa(modo); const r = S.repetir({ log: f });
+    if (r.erro || !(r.pts > 0) || res.s !== r.pts) return false;
+    res.t = Math.round(r.ms / 1000); res.p = 0; res.w = 1; return true;
+  }
+  const R = globalThis.SalaLogica.rali; R.usa(modo); const r = R.repetir({ log: f });
+  if (r.erro || res.s !== 600000 - r.ms) return false;
+  res.t = Math.round(r.ms / 1000); res.p = 0; res.w = 1; return true;
+}
+export const NAO_CONFIRMA = "O resultado não bate certo com o que se jogou. Atualiza a app e tenta outra vez.";
 
 /* O registo de um jogo (js/logic/fantasma.js), ou null. Um registo que não presta não estraga o resultado: fica de fora. */
 export const lerFantasma = (jogo, f) => globalThis.SalaLogica.fantasma.valido(jogo, f) ? f : null;
@@ -75,21 +97,25 @@ function doMeuLado(r, id) {
 }
 
 /* Guarda o resultado de uma das partes (só o primeiro conta) e, com os dois lados jogados, fecha o duelo e soma-o
-   às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez). */
+   às contas entre os dois. Pode repetir-se sem contar duas vezes (a rede falha e o aparelho tenta outra vez).
+   Devolve { aviso }, false (o duelo já não existe) ou uma frase com o que está mal. "aviso" diz o que há de novo para o outro, ou null:
+   { para, jogo, acabou }. A quem foi desafiado não se avisa que o outro já jogou: já sabe do duelo. */
 export async function jogar(env, id, conta, res, f) {
   const DB = env.DB;
-  const d = await DB.prepare("SELECT de, para FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
+  const d = await DB.prepare("SELECT de, para, jogo, modo, de_s, para_s FROM duelos WHERE id = ?1 AND (de = ?2 OR para = ?2)").bind(id, conta).first();
   if (!d) return false;
   const l = d.de === conta ? "de" : "para";
+  if (d[l + "_s"] == null && !confirma(d.jogo, d.modo, res, f)) return NAO_CONFIRMA;
   const u = await DB.prepare("UPDATE duelos SET " + l + "_s = ?1, " + l + "_t = ?2, " + l + "_p = ?3, " + l + "_w = ?4 WHERE id = ?5 AND " + l + "_s IS NULL").bind(res.s, res.t, res.p, res.w, id).run();
   const r = await DB.prepare("SELECT * FROM duelos WHERE id = ?1").bind(id).first();
-  if (!r || r.venceu != null) return !!r;
-  if (r.de_s == null || r.para_s == null) { const g = u.meta.changes && lerFantasma(r.jogo, f); if (g) await poeFantasma(env, id, conta, g).run(); return true; }
+  if (!r) return false;
+  const nada = { aviso: null }, novo = acabou => ({ aviso: { para: l === "de" ? r.para : r.de, jogo: r.jogo, acabou } }); if (r.venceu != null) return nada;
+  if (r.de_s == null || r.para_s == null) { const g = u.meta.changes && lerFantasma(r.jogo, f); if (g) await poeFantasma(env, id, conta, g).run(); return u.meta.changes && l === "para" ? novo(false) : nada; }
   const v = globalThis.SalaLogica.compara({ s: r.de_s, t: r.de_t, p: r.de_p }, { s: r.para_s, t: r.para_t, p: r.para_p }, DUELOS[r.jogo].tempo);
   const soma = (a, b, x) => DB.prepare("UPDATE amigos SET v = v + ?3, d = d + ?4, e = e + ?5 WHERE de = ?1 AND para = ?2 AND EXISTS (SELECT 1 FROM duelos WHERE id = ?6 AND venceu IS NULL)").bind(a, b, x > 0 ? 1 : 0, x < 0 ? 1 : 0, x ? 0 : 1, id);
   /* Quem acaba em segundo vê logo o resultado; ao outro aparece como novidade. */
-  await DB.batch([soma(r.de, r.para, v), soma(r.para, r.de, -v),
+  const q = await DB.batch([soma(r.de, r.para, v), soma(r.para, r.de, -v),
     DB.prepare("UPDATE duelos SET venceu = ?1, acabou = ?2, visto_" + l + " = 1 WHERE id = ?3 AND venceu IS NULL").bind(v, new Date().toISOString().slice(0, 19).replace("T", " "), id),
     DB.prepare("DELETE FROM fantasmas WHERE duelo = ?1").bind(id)]);
-  return true;
+  return q[2].meta.changes ? novo(true) : nada; /* os dois a entregar ao mesmo tempo: só um fecha o duelo */
 }

@@ -179,7 +179,7 @@
     [["rl-undo", "Desfazer", undo], ["rl-clear", "Limpar", clear], ["rl-repeat", "Repetir", repeat], ["rl-spin", "Girar", spin]].forEach(([id, l, f]) => {
       const b = el("button", { class: "btn" + (id === "rl-spin" ? " primary" : ""), type: "button", id }, l); b.onclick = f; row1.appendChild(b);
     });
-    const bClose = el("button", { class: "btn ghost", type: "button" }, "Fechar a banca"); bClose.onclick = () => C.askClose();
+    const bClose = el("button", { class: "btn ghost", type: "button" }, "Fechar a banca"); bClose.onclick = () => { if (spinning) toast("Espera que a bola pare."); else C.askClose(); };
     const tip = el("p", { class: "hint" }, "Escolhe a ficha e toca na mesa para apostar. Fichas virtuais, sem valor.");
     const kb = el("p", { class: "hint for-mouse" }, "Teclado: <kbd>Espaço</kbd> girar, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfazer, <kbd>R</kbd> repetir.");
     c.controls.append(chips, row1, bClose, tip, kb);
@@ -268,7 +268,7 @@
       if (S.history.length) out.push({ text: "Último: " + S.history[0] });
       return out;
     },
-    help, mount, unmount, onKey, save,
+    help, mount, unmount, onKey, save, esquece() { S = null; },
     tick() { C.tick(); }
   });
 })();

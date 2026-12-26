@@ -1,18 +1,20 @@
 /* Sala de Espera — fantasmas dos duelos, sem ecrã: a forma do registo de um jogo e como se volta a ler.
    Corre no browser (js/fantasma.js, js/games/cobra.js) e no servidor (server/lib/amigos.js), que recusa o resto.
-   Há duas formas, em texto, com os números em base 36:
+   Há três formas, em texto, as duas primeiras com os números em base 36:
      "1:" e pontos "segundos desde o anterior . valor ;" (Sudoku, Minas, Solitário, Dobra e Palavras);
-     "2:" e troços "direção (U, D, L, R) casas", com "+" se no fim entrou um passageiro e "*" se foi o fadista (Elétrico).
+     "2:" e troços "direção (U, D, L, R) casas", com "+" se no fim entrou um passageiro e "*" se foi o fadista (Elétrico);
+     no Rali, os comandos da passagem, dois caracteres por passo (js/logic/rali.js): quem os lê repete-a;
+     na Onda gigante também, com um carácter por passo (js/logic/onda.js).
    Um registo vem de outro aparelho: nada aqui pode falhar, nem demorar, com um registo estragado. */
 (function (G) {
   "use strict";
   const L = G.SalaLogica;
-  const MAX = 8000, PONTOS = 600, PASSOS = 60000;
-  const F1 = /^1:(?:[0-9a-z]{1,4}\.[0-9a-z]{1,5};)+$/, F2 = /^2:(?:[UDLR][0-9a-z]{1,3}[+*]?)+$/;
+  const MAX = 8000, MAX_RALI = 36000, PONTOS = 600, PASSOS = 60000;
+  const F1 = /^1:(?:[0-9a-z]{1,4}\.[0-9a-z]{1,5};)+$/, F2 = /^2:(?:[UDLR][0-9a-z]{1,3}[+*]?)+$/, F3 = /^(?:[\w-]{2})+$/, F4 = /^[\w-]+$/;
   const DIR = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
 
   /* O registo serve para este jogo? */
-  const valido = (jogo, t) => typeof t === "string" && t.length <= MAX && (jogo === "cobra" ? F2 : F1).test(t);
+  const valido = (jogo, t) => typeof t === "string" && t.length <= (jogo === "rali" ? MAX_RALI : MAX) && (jogo === "rali" ? F3 : jogo === "onda" ? F4 : jogo === "cobra" ? F2 : F1).test(t);
 
   /* Pontos [segundo, valor], por ordem -> texto. Com demasiados pontos, tira um em cada dois (o último fica sempre). */
   function escreve(p) {

@@ -68,7 +68,6 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-vel em{order:-1;margin-right:4px;font:400 1.7rem/1 var(--num);color:var(--ocre)}
 .ra-vel span{grid-column:1/-1;width:100%;height:5px;margin-top:5px;border-radius:3px;overflow:hidden;background:rgba(8,15,36,.6)}
 .ra-vel span i{display:block;height:100%;background:linear-gradient(90deg,#63E896 45%,#FFD34D 75%,#FF5A48);transform-origin:0 50%}
-/* de pé, a velocidade fica por cima do volante, porque do outro lado está o travão de mão */
 .ra[data-lado="alto"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:calc(var(--e) + var(--bd));transform:none}
 .ra[data-lado="alto"][data-mao="direita"]:not([data-volante="inclinar"],[data-ajuda="facil"],[data-via="teclas"]) .ra-vel{left:auto;right:calc(var(--d) + var(--bd))}
 .ra[data-lado="largo"] .ra-vel{left:auto;right:calc(var(--d) + var(--bd));transform:none}
@@ -97,6 +96,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra .tomas{--m:#CBD6E8}
 .ra .ogiva{--m:#F0BC45}
 .ra .lobo{--m:#8FB8FF}
+.ra .amigo{--m:#FF9AD5}
 
 /* ---------- Comandos no vidro ----------
    --bd: folga dos lados; --ch: folga de baixo; --lw: volante; --sl e --sh: setas; --pl e --ph: pedais. */
@@ -131,17 +131,6 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-pedal.acel.on span{background:#1D7A3E}
 .ra[data-ajuda="manual"] .ra-pedal.acel{display:block}
 .ra[data-ajuda="manual"] .ra-pedal.trava{right:calc(var(--d) + var(--bd) + var(--pl) + 10px);height:calc(var(--ph) - 16px)}
-/* o travão de mão: de pé por cima do travão, deitado ao lado dele */
-.ra-mao{position:absolute;right:calc(var(--d) + var(--bd));bottom:calc(var(--ch) + var(--ph) + 12px);display:flex;align-items:center;justify-content:center;gap:4px;width:var(--pl);height:54px;border-radius:16px;background:rgba(8,15,36,.62);box-shadow:inset 0 0 0 2px rgba(246,244,236,.5);font-size:.92rem;font-weight:700}
-.ra-mao svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.ra-mao.on{background:var(--ocre);color:#0A1228;box-shadow:inset 0 0 0 2px #fff,0 0 26px rgba(233,174,43,.85)}
-.ra[data-ajuda="manual"] .ra-mao{right:calc(var(--d) + var(--bd) + var(--pl) + 10px);bottom:calc(var(--ch) + var(--ph) - 4px)}
-.ra[data-lado="largo"] .ra-mao{flex-direction:column;gap:1px;right:calc(var(--d) + var(--bd) + var(--pl) + 10px);bottom:var(--ch);width:64px;height:74px}
-.ra[data-lado="largo"][data-ajuda="manual"] .ra-mao{right:calc(var(--d) + var(--bd) + 2*var(--pl) + 20px)}
-.ra[data-mao="direita"] .ra-mao{right:auto;left:calc(var(--e) + var(--bd))}
-.ra[data-mao="direita"][data-lado="largo"] .ra-mao{left:calc(var(--e) + var(--bd) + var(--pl) + 10px)}
-.ra[data-mao="direita"][data-lado="largo"][data-ajuda="manual"] .ra-mao{left:calc(var(--e) + var(--bd) + 2*var(--pl) + 20px)}
-.ra[data-ajuda="facil"] .ra-mao,.ra[data-volante="inclinar"] .ra-toque .ra-mao{display:none}
 .ra[data-ajuda="facil"] .ra-pedal{opacity:.55}
 .ra[data-ajuda="facil"] .ra-pedal.on{opacity:1}
 /* durante a contagem, o acelerador chama pelo dedo */
@@ -214,10 +203,14 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-linha:disabled span{font-weight:500;font-size:.95rem}
 .ra-linha em{display:block;line-height:0}
 .ra-linha em svg{width:36px;height:15px;fill:currentColor}
-.ra-acoes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.ra-acoes .btn{grid-column:span 2;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
+.ra-acoes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.ra-acoes .btn{grid-column:span 4;gap:6px;padding:0 6px;background:rgba(246,244,236,.16);color:var(--papel);font-size:.95rem}
 .ra-acoes .btn.primary{grid-column:1/-1;min-height:54px;border-radius:27px;background:var(--ocre);color:#101B36;font-size:1.2rem}
-.ra-acoes .btn:nth-child(2):nth-last-child(2),.ra-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 3}
+.ra-acoes .btn:nth-child(2):nth-last-child(2),.ra-acoes .btn:nth-child(3):nth-last-child(1){grid-column:span 6}
+.ra-acoes .btn:nth-child(2):nth-last-child(1){grid-column:1/-1}
+/* com quatro botões pequenos, o desenho fica por cima do nome, para caberem lado a lado */
+.ra[data-lado] .ra-acoes.quatro .btn:not(.primary){grid-column:span 3;flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:4px 0 5px;border-radius:14px;font-size:.84rem;line-height:1.15}
+.ra[data-lado] .ra-acoes.quatro .btn:not(.primary) svg{width:19px;height:19px}
 
 .ra[data-modo="fim"] .ra-capa h3{font-size:3.3rem}
 

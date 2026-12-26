@@ -20,6 +20,6 @@
     desc: "A pares, contra o Zé Manel e o Avelino, ou com amigos.",
     art: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#17563F"/>' + naipeSVG("E", 12, 18, .22, "#F6F4EC") + naipeSVG("C", 25, 18, .22, "#E9AE2B") + "</svg>",
     meta: () => mesas.meta(["partida", "amigos"]),
-    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save
+    help, mount: mesas.mount, unmount: mesas.unmount, tick: mesas.tick, save: mesas.save, esquece: mesas.esquece
   });
 })();

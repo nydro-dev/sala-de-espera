@@ -58,6 +58,7 @@
     if (nova) { const f = row.querySelector(".dg"); if (f) f.focus({ preventScroll: true }); }
   }
   Sala.redesenhaDesafio = drawDaily;
+  Sala.noMenu = () => !active && !$("v-menu").hidden && !modal.isOpen;
   function shareDay(list, states) {
     const ds = daily.today();
     let total = 0;
@@ -72,7 +73,7 @@
   /* ---------- Menu ----------
      Um cartaz por jogo (js/cartazes.js), por esta ordem; um jogo sem lugar na lista vai para o fim,
      para nunca desaparecer. "Quanto tempo tens?" chega à frente os que cabem na espera e apaga os outros. */
-  const ORDEM = ["bolide", "rali", "fuga", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
+  const ORDEM = ["bolide", "rali", "onda", "fuga", "sudoku", "concelho", "sueca", "bisca", "domino", "cobra", "palavras", "minas", "soli", "dobra", "nata", "blackjack", "roleta"];
   const TEMPOS = [1, 5, 15];
   let tempo = 0;
   const cabe = g => !tempo || !Sala.cartazes[g.id] || Sala.cartazes[g.id].tempo.includes(tempo);
@@ -103,11 +104,12 @@
     t.ready.catch(() => {}); t.finished.then(fim, fim);
   }
   function drawMenu() {
-    drawDaily(); if (Sala.amigos) { Sala.amigos.menu(); Sala.amigos.atualiza(); }
+    drawDaily(); if (Sala.trofeus) Sala.trofeus.menu(); if (Sala.amigos) { Sala.amigos.menu(); Sala.amigos.atualiza(); } if (Sala.epoca) { Sala.epoca.menu(); Sala.epoca.atualiza(); }
     const box = $("m-cards"); box.innerHTML = "";
     games.filter(g => g.ready).sort((a, b) => lugar(a) - lugar(b)).forEach(g => box.appendChild(tile(g)));
     arruma();
   }
+  Sala.redesenhaMenu = drawMenu;
   /* Põe à frente os que cabem no tempo escolhido; cada cartaz desliza para o sítio novo. */
   function arruma() {
     const box = $("m-cards"), l = [...box.children], antes = new Map(l.map(b => [b, b.getBoundingClientRect()]));
@@ -223,7 +225,7 @@
       const falta = g.dados && Sala.traz(g.dados); if (falta) espera(falta, body.board, g, abreJogo); else abreJogo();
     } else {
       $("v-game").hidden = true; $("v-menu").hidden = false; document.title = "Sala de Espera";
-      drawMenu();
+      drawMenu(); if (Sala.progresso) Sala.progresso.agenda(900); /* o que se acabou de fazer vai para a conta */
       const t = saiuDe && document.querySelector('.mn-tile[data-g="' + saiuDe + '"]'); saiuDe = "";
       if (t) { if (menuY) t.focus({ preventScroll: true }); scrollTo(0, menuY); return; }
     }

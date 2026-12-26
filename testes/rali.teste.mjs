@@ -9,6 +9,7 @@ import "../js/data/rali.js";
 import "../js/logic/rali.js";
 import { VOZ } from "../js/data/rali-voz.js";
 import { frases, avisa, todas, FALAS } from "../js/rali/navegador.js";
+import { contorno, sinal } from "../js/rali/mapa.js";
 import { Motor, CAMPOS } from "../js/rali/motor.js";
 import { validar } from "../server/lib/validar.js";
 const B = globalThis.SalaLogica.rali, TROCOS = ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], emTodos = f => { for (const id of [...TROCOS].reverse()) { B.usa(id); f(B.ideal(), id); } };
@@ -44,12 +45,54 @@ test("a física só usa contas que dão os mesmos bits em todos os motores", () 
 test("quem se perde, bate ou fica parado consegue sempre voltar à estrada", () => {
   emTodos((P, id) => { for (const passos of [90, 200, 400]) for (const vol of [-1, 0, 1]) {
     const c = B.partida(); for (let k = 0; k < 900; k++) B.passo(c, B.piloto(c, .8)); for (let k = 0; k < passos; k++) B.passo(c, B.comando(vol, 1, 0)); const onde = [id, passos, vol].join(" "); assert.ok([c.x, c.z, c.y, c.v].every(Number.isFinite), onde);
-    B.passo(c, B.comando(0, 0, 0, 0, true)); const s = c.s; for (let k = 0; k < 600; k++) B.passo(c, B.piloto(c, .8)); assert.ok(c.s > s + 60 && c.piso !== B.MATO && !c.contra, onde + ": " + JSON.stringify([s, c.s, c.piso]));
+    B.passo(c, B.comando(0, 0, 0, true)); const s = c.s; for (let k = 0; k < 600; k++) B.passo(c, B.piloto(c, .8)); assert.ok(c.s > s + 60 && c.piso !== B.MATO && !c.contra, onde + ": " + JSON.stringify([s, c.s, c.piso]));
   } });
 });
 
+/* Rui, 25/12/2026: "hard to slow down and drift to Coners. When you hit a wall it's very wanky". */
+test("trava-se depressa, a traseira foge a pedido e o muro nem roda o carro de repente nem o prende", () => {
+  const P = B.usa("xisto"), anda = (v, ang, cmd, n) => { const c = B.novo(1000, 0, v), a = P.h[1000] + ang; c.h = a; c.vx = Math.cos(a) * v; c.vz = Math.sin(a) * v; let h = a, roda = 0, bate = 0, beta = 0; for (let k = 0; k < n; k++) { B.passo(c, cmd(k)); roda = Math.max(roda, Math.abs(c.h - h)); h = c.h; bate = Math.max(bate, c.bate); beta = Math.max(beta, Math.abs(c.beta)); } return { c, roda, bate, beta }; };
+  const reta = anda(40, 0, () => B.comando(0, 0, 1), 70).c; assert.ok(reta.v < 14 && reta.s < 1035, `travar: ${reta.v} m/s aos ${reta.s} m`);
+  const foge = anda(25, 0, k => B.comando(-1, k < 18 ? 0 : 1, k < 18 ? 1 : 0), 40); assert.ok(foge.beta > .5, "a traseira não foge: " + foge.beta);
+  for (const graus of [15, 30, 50, 70, 85, -40]) for (const v of [15, 30]) { const { c, roda, bate } = anda(v, graus / 57.3, () => B.comando(0, 1, 0), 240), onde = `${graus}° a ${v} m/s`; assert.ok(bate > 1, onde + ": não bateu"); assert.ok(roda < .062, `${onde}: rodou ${roda * 57.3}° num passo`); assert.ok(c.s > 1060 && c.v > 8, `${onde}: ficou preso, ${c.s} m a ${c.v} m/s`); }
+  /* a traseira que encosta ao muro de fora não acaba com a derrapagem nem com o andamento */
+  const s0 = P.notas.find(t => t.s > 690 && t.tipo === "curva").s + 14 | 0, lado = Math.sign(P.k[s0]), c = B.novo(s0, -lado * ((lado > 0 ? P.esq : P.dir)[s0] - 2.4), 24), h = P.h[s0]; c.vx = Math.cos(h - lado * .2) * 24; c.vz = Math.sin(h - lado * .2) * 24; c.h = h + lado * .32; c.vol = lado; c.solto = c.ac = 1; let toca = 0;
+  for (let k = 0; k < 48; k++) { B.passo(c, B.comando(lado * .9, 1, 0)); toca = Math.max(toca, c.bate); } assert.ok(toca > .5, "a traseira não chegou ao muro"); assert.ok(-lado * c.beta > .3 && c.v > 22, `a derrapagem acabou no muro: ${c.beta}, ${c.v} m/s`);
+});
+
+/* Rui, 25/12/2026: "The sliding in the rally game doesn't work properly", "Study the rally physics". Numa planície sem fim, para se ver a derrapagem inteira. */
+const planicie = f => { const P = B.usa("planalto"), guarda = {}; for (const k of ["x", "z", "y", "tx", "tz", "h", "k", "sobe", "lomba", "meia", "esq", "dir", "chao"]) guarda[k] = P[k].slice(); try { for (const k of ["z", "y", "tz", "h", "k", "sobe", "lomba"]) P[k].fill(0); P.tx.fill(1); for (const k of ["meia", "esq", "dir"]) P[k].fill(1e6); P.x.forEach((v, i) => { P.x[i] = i; }); f(P); } finally { for (const k in guarda) P[k].set(guarda[k]); } };
+const atravessado = c => { const a = c.h - Math.atan2(c.vz, c.vx); return Math.atan2(Math.sin(a), Math.cos(a)) * 57.3; };
+test("a derrapagem começa ao largar ou travar a virar, segura-se com o volante e o acelerador, acaba a direito e nunca é um pião", () => planicie(P => {
+  for (const [piso, de] of [[B.TERRA, 30], [B.ASFALTO, 24]]) { P.chao.fill(piso); for (const lado of [-1, 1]) for (const v of [17, 24, 32, 38]) for (const trava of [0, 1]) {
+    const c = B.novo(1500, 0, v), l = [], onde = `piso ${piso}, ${v} m/s, ${trava ? "a travar" : "a largar"}, lado ${lado}: `; for (let k = 0; k < 150; k++) { B.passo(c, B.comando(k < 96 ? lado : 0, k < 21 ? 0 : 1, k < 21 ? trava : 0)); l.push(lado * atravessado(c)); }
+    const mais = Math.max(...l), menos = Math.min(...l.slice(33, 96)), fim = Math.max(...l.slice(144).map(Math.abs)); assert.ok(mais > de && mais < 50, onde + "chegou a " + mais); assert.ok(menos > de * .85, onde + "não se segurou, " + menos); assert.ok(l[107] > l[95] * .7, onde + `acabou de repente, ${l[95]} e ${l[107]}`); assert.ok(fim < 5 && Math.min(...l) > -3, onde + "não acabou direita, " + fim); assert.ok(c.v > v * .95, onde + "saiu a " + c.v);
+  }
+  let sem = 7; const rnd = () => (sem = sem * 16807 % 2147483647) / 2147483647; for (const v of [8, 25, 45, 65]) for (let r = 0; r < 60; r++) { const c = B.novo(1500, 0, v); let m = null, falta = 0; for (let k = 0; k < 400; k++) { if (falta-- <= 0) { falta = 6 + rnd() * 50; const q = rnd(); m = [[-1, 1, 0, -.6, .6][Math.floor(rnd() * 5)], q < .5 ? 1 : 0, q > .75 ? 1 : 0]; } B.passo(c, B.comando(...m)); if (c.v > 7) assert.ok(Math.abs(atravessado(c)) < 55, `piso ${piso}, ${v} m/s: ${atravessado(c)}° com ${m}`); } } }
+}));
+
+/* Quem joga não é um piloto: trava e vira às cegas um instante, depois vira para onde a estrada vai, com 0,17 s de atraso, e levanta o pé quando vai depressa demais.
+   Antes, o carro endireitava-se de repente e cada curva saía em três ou quatro derrapagens pequenas. */
+test("uma pessoa com o polegar faz as curvas apertadas numa derrapagem comprida, sem ir ao muro", () => {
+  const lim = (v, a, b) => Math.min(b, Math.max(a, v)), volta = a => Math.atan2(Math.sin(a), Math.cos(a)), dura = []; let curvas = 0, muro = 0, torto = 0;
+  emTodos(P => {
+    const c = B.partida(), ns = P.notas.filter(n => n.tipo === "curva" && n.n <= 4 && n.ang >= 60); let j = 0;
+    for (let q = 0; !c.ms && q < 14000 && j < ns.length; q++) {
+      B.passo(c, B.piloto(c, .86)); const n = ns[j]; if (c.s <= n.s - 2) continue; j++; if (c.ar || c.s > n.s + 6) continue;
+      const g = { ...c }, olha = [], pressa = []; let gas = false, trava = false, desde = -1, bate = 0; curvas++;
+      for (let k = 0; k < 330 && g.s < n.s + n.ang * 1.1 + 25; k++) {
+        const i = Math.min(P.n - 1, g.i + Math.round(6 + g.v * .5)); olha.push(3.2 * volta(Math.atan2(P.z[i] - g.z, P.x[i] - g.x) - Math.atan2(g.vz, g.vx))); pressa.push(P.vi[Math.min(P.n - 1, g.i + Math.round(g.v * .3))] * .86 - g.v);
+        let vol = n.lado * .8, ac = 0, tr = 1; if (k >= 18) { const a = olha[k - 10], s = pressa[k - 13]; if (gas) gas = s >= -1 && Math.abs(a) <= 1.4; else gas = s > 1 && Math.abs(a) < 1.1; trava = trava ? s <= -1.5 : s < -5; vol = lim(a, -1, 1); ac = gas && !trava ? 1 : 0; tr = trava ? 1 : 0; }
+        B.passo(g, B.comando(vol, ac, tr)); const b = Math.abs(atravessado(g)); bate = Math.max(bate, g.bate); if (b > 15) { torto++; if (desde < 0) desde = k; } else if (b < 8 && desde >= 0) { dura.push((k - desde) / 60); desde = -1; }
+      } if (desde >= 0) dura.push(1); if (bate > 6) muro++;
+    }
+  });
+  dura.sort((a, b) => a - b); const r = `${curvas} curvas, ${dura.length} derrapagens de ${dura[dura.length >> 1]} s a meio, ${(torto / 60 / curvas).toFixed(2)} s atravessado por curva, ${muro} no muro`;
+  assert.ok(curvas > 60 && dura.length < curvas * 2 && dura[dura.length >> 1] > 1 && torto / 60 / curvas > 1.6 && muro < curvas * .08, r);
+});
+
 test("pôr o carro na estrada nunca compensa", () => {
-  emTodos((P, id) => { const c = B.partida(); let k = 0, ganha = 0; while (!c.ms && k++ < 18000) { const s = c.s; B.passo(c, k % 240 ? B.piloto(c, .8) : B.comando(0, 1, 0, 0, true)); if (k % 240 === 0) ganha = Math.max(ganha, c.s - s); } assert.ok(ganha < 3, `ganhou ${ganha} m, ${id}`); assert.ok(!c.ms || c.ms > P.pilotos[0].ms, id); });
+  emTodos((P, id) => { const c = B.partida(); let k = 0, ganha = 0; while (!c.ms && k++ < 18000) { const s = c.s; B.passo(c, k % 240 ? B.piloto(c, .8) : B.comando(0, 1, 0, true)); if (k % 240 === 0) ganha = Math.max(ganha, c.s - s); } assert.ok(ganha < 3, `ganhou ${ganha} m, ${id}`); assert.ok(!c.ms || c.ms > P.pilotos[0].ms, id); });
 });
 
 test("o servidor repete a passagem e recusa o que não bate certo", () => {
@@ -69,6 +112,12 @@ test("o navegador tem gravado tudo o que diz e acaba cada nota antes da curva", 
   });
 });
 
+test("as setas do navegador e o mapa viram para onde a estrada vira, em todas as curvas", () => {
+  const volta = a => Math.atan2(Math.sin(a), Math.cos(a)), risco = t => t.match(/d="M([^"]+)"/)[1].split("L").map(q => q.split(" ").map(Number)), viras = l => l.slice(2).map((c, i) => volta(Math.atan2(c[1] - l[i + 1][1], c[0] - l[i + 1][0]) - Math.atan2(l[i + 1][1] - l[i][1], l[i + 1][0] - l[i][0]))), soma = l => viras(l).reduce((a, b) => a + b, 0);
+  for (const id of TROCOS) { const P = B.usa(id), de40 = []; for (let i = 0; i <= P.meta; i += 40) de40.push([P.x[i], P.z[i]]); const e = viras(de40), m = viras(risco(contorno(P, 2000, 2000))); e.forEach((v, i) => assert.ok(Math.abs(volta(v - m[i])) < .1, `${id}, aos ${i * 40 + 40} m o mapa vira ${m[i]} e a estrada ${v}`));
+    for (const n of P.notas) { if (n.tipo !== "curva") continue; const l = []; for (let i = Math.round(n.s); i <= n.fim; i += 2) l.push([P.x[i], P.z[i]]); assert.equal(Math.sign(soma(l)), n.lado, `${id}, a estrada aos ${n.s} m`); assert.equal(Math.sign(soma(risco(sinal(n)))), n.lado, `${id}, a seta aos ${n.s} m`); } }
+});
+
 test("o motor não estala nem se cala com um número estragado", () => {
   const anda = o => { const m = new Motor(48000), e = new Float32Array(128), d = new Float32Array(128), v = { rpm: 6000, carga: 1, trava: 0, vel: 25, desliza: .2, solto: 1, agua: 0, ar: 0, dentro: 0, motor: 1, muro: 0, troca: 0, ...o }; let pico = 0, soma = 0, n = 0; for (let k = 0; k < 300; k++) { m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); if (k > 80) for (const q of e) { pico = Math.max(pico, Math.abs(q)); soma += q * q; n++; } } return { pico, forca: soma / n }; };
   for (const o of [{}, { dentro: 1 }, { rpm: 7600, desliza: 1 }, { carga: 0 }, { agua: 1, muro: 1 }, { ar: 1, rpm: 7700 }, { trava: 1, carga: 0 }]) { const r = anda(o); assert.ok(r.pico <= 1 && r.forca > 1e-6, JSON.stringify([o, r])); }
@@ -86,15 +135,15 @@ test("de pé: menu, contagem, uma passagem guardada, medalha, resultado, ranking
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="rali"]').waitFor(); assert.match(await p.locator('.mn-tile[data-g="rali"]').textContent(), /Prata/); assert.equal(await p.evaluate(() => document.documentElement.className.includes("ra-") || !!document.querySelector(".ra")), false); assert.deepEqual(erros, []);
 });
 
-test("deitado, com o que está guardado estragado: dois dedos, travão de mão, pausa, câmaras, teclado e rodar o ecrã", async () => {
+test("deitado, com o que está guardado estragado: dois dedos, pausa, câmaras, teclado e rodar o ecrã", async () => {
   const { p, c, erros } = await abre({ deitado: true, guardado: { rali: { opc: { ajuda: "normal", rival: "<b>", volante: 3 }, trocos: { xisto: "x", lua: { melhor: { ms: -4 }, medalha: "<i>" } }, troco: "../x", escala: -4 }, "rali:passagem:xisto": { log: "zz" } } }); assert.equal(await p.locator(".ra").getAttribute("data-lado"), "largo");
   await p.getByRole("button", { name: "Arrancar" }).click(); await avanca(p, 200, .8); await p.evaluate(() => { J().usa({}); J().avanca(0, 0); });
   const cdp = await c.newCDPSession(p), dedos = (type, l) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: l.map(([id, x, y]) => ({ id, x, y })) }), pede = () => p.evaluate(() => { for (let k = 0; k < 12; k++) J().pede(); return { ...J().pede() }; });
-  const [vx, vy, tx, ty, mx, my] = await p.evaluate(() => [".ra-leme", ".ra-pedal.trava", ".ra-mao"].flatMap(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
-  await dedos("touchStart", [[1, vx, vy]]); await dedos("touchMove", [[1, vx + 40, vy]]); let m = await pede(); assert.ok(m.vol > .3 && m.ac > 0, JSON.stringify(m)); await dedos("touchStart", [[1, vx + 40, vy], [2, tx, ty]]); m = await pede(); assert.deepEqual([m.tr, m.ac, m.tm], [1, 0, 0]); await dedos("touchMove", [[1, vx + 40, vy], [2, mx, my]]); m = await pede(); assert.deepEqual([m.tr, m.tm], [0, 1]); await dedos("touchEnd", []); m = await pede(); assert.deepEqual([m.tr, m.tm], [0, 0]);
+  const [vx, vy, tx, ty] = await p.evaluate(() => [".ra-leme", ".ra-pedal.trava"].flatMap(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
+  await dedos("touchStart", [[1, vx, vy]]); await dedos("touchMove", [[1, vx + 40, vy]]); let m = await pede(); assert.ok(m.vol > .3 && m.ac > 0, JSON.stringify(m)); await dedos("touchStart", [[1, vx + 40, vy], [2, tx, ty]]); m = await pede(); assert.deepEqual([m.tr, m.ac], [1, 0]); await dedos("touchEnd", []); m = await pede(); assert.equal(m.tr, 0);
   await p.keyboard.press("Escape"); assert.equal(await p.evaluate(() => J().modo), "pausa"); const s = await p.evaluate(() => J().C.s); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => J().C.s), s, "em pausa nada anda"); await p.getByRole("button", { name: "Continuar" }).click(); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 20000 });
   for (const q of ["capo", "cabina", "longe"]) { await p.keyboard.press("c"); assert.equal(await p.locator(".ra").getAttribute("data-camara"), q); assert.equal(await p.locator(".ra-vel").isVisible(), q !== "cabina", "na cabina a velocidade está no mostrador"); }
-  await p.keyboard.down("ArrowLeft"); await p.keyboard.down("Space"); m = await pede(); assert.ok(m.vol < -.2 && m.tm === 1); await p.keyboard.up("ArrowLeft"); await p.keyboard.up("Space");
+  await p.keyboard.down("ArrowLeft"); await p.keyboard.down("Space"); m = await pede(); assert.ok(m.vol < -.2 && m.tr === 1); await p.keyboard.up("ArrowLeft"); await p.keyboard.up("Space");
   await p.setViewportSize({ width: 375, height: 812 }); await p.locator('.ra[data-lado="alto"]').waitFor(); assert.ok(await p.evaluate(() => { const q = document.querySelector(".ra-tela"); return q.height > q.width && document.documentElement.scrollWidth <= innerWidth; })); assert.deepEqual(erros, []);
 });
 
@@ -103,20 +152,39 @@ test("carrega-se no que se vê: cada comando desenhado faz o que mostra, em todo
   for (const [width, height, top, right, bottom, left] of TELEMOVEIS) {
     await noEcra(p, cdp, [width, height, top, right, bottom, left]);
     for (const mao of ["esquerda", "direita"]) for (const volante of ["polegar", "botoes", "inclinar"]) for (const ajuda of ["manual", "normal", "facil"]) {
-      const l = await p.evaluate(o => { J().usa(o); return [...document.querySelectorAll(".ra-leme, .ra-setas b, .ra-pedal, .ra-mao, .ra-vel, .ra-mapa, .ra-bts, .ra-rel, .ra-dif, .ra-notas div")].map(n => { const r = n.getBoundingClientRect(); return { nome: n.className.replace(/ra-pedal | on| mau| quase| bom| grande/g, ""), x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w); }, { mao, volante, ajuda });
-      const onde = [width + "x" + height, mao, volante, ajuda].join(" "), pontos = [], dedo = l.filter(r => /leme|^[ed]$|trava|acel|mao/.test(r.nome));
+      const l = await p.evaluate(o => { J().usa(o); return [...document.querySelectorAll(".ra-leme, .ra-setas b, .ra-pedal, .ra-vel, .ra-mapa, .ra-bts, .ra-rel, .ra-dif, .ra-notas div")].map(n => { const r = n.getBoundingClientRect(); return { nome: n.className.replace(/ra-pedal | on| mau| quase| bom| grande/g, ""), x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w); }, { mao, volante, ajuda });
+      const onde = [width + "x" + height, mao, volante, ajuda].join(" "), pontos = [], dedo = l.filter(r => /leme|^[ed]$|trava|acel/.test(r.nome));
       for (const r of l) { if (r.x < left || r.y < top || r.x + r.w > width - right || r.y + r.h > height - bottom) faltas.push(onde + ": " + r.nome + " sai do ecrã"); for (const q of l) if (q !== r && r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h) faltas.push(onde + ": " + r.nome + " por cima de " + q.nome); }
       if (volante === "inclinar") { assert.deepEqual(dedo, [], onde + ": sem botões"); for (const y of [.3, .6, .95]) for (const x of [.04, .3, .48, .52, .7, .96]) pontos.push([ajuda === "manual" && x > .5 ? "acel" : "trava", width * x, height * y]); }
       else for (const r of dedo) if (r.nome === "ra-leme") pontos.push(["e", r.x + 16, r.y + r.h / 2], ["d", r.x + r.w - 16, r.y + r.h / 2]); else { assert.ok(r.w >= 44 && r.h >= 44, onde + ": " + r.nome + " pequeno demais"); for (const [fx, fy] of [[.5, .5], [.03, .03], [.97, .97]]) pontos.push([r.nome, r.x + r.w * fx, r.y + r.h * fy]); }
       const deu = await p.evaluate(l => l.map(([, x, y]) => { const n = document.elementFromPoint(x, y), vai = q => n.dispatchEvent(new PointerEvent(q, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true })); vai("pointerdown"); for (let k = 0; k < 20; k++) J().pede(); const m = { ...J().pede() }; vai("pointerup"); return m; }), pontos);
-      deu.forEach((m, k) => { const [nome, x, y] = pontos[k], fez = { e: m.vol < 0, d: m.vol > 0, trava: m.tr > .9 && m.ac < .1, acel: m.ac > .9 && m.tr < .1, "ra-mao": m.tm === 1 }[nome]; vistos[nome] = 1; if (!fez) faltas.push(onde + ": " + nome + " em " + Math.round(x) + "," + Math.round(y) + " deu " + JSON.stringify(m)); });
+      deu.forEach((m, k) => { const [nome, x, y] = pontos[k], fez = { e: m.vol < 0, d: m.vol > 0, trava: m.tr > .9 && m.ac < .1, acel: m.ac > .9 && m.tr < .1 }[nome]; vistos[nome] = 1; if (!fez) faltas.push(onde + ": " + nome + " em " + Math.round(x) + "," + Math.round(y) + " deu " + JSON.stringify(m)); });
     }
   }
-  assert.deepEqual([...new Set(faltas)], []); assert.deepEqual(Object.keys(vistos).sort(), ["acel", "d", "e", "ra-mao", "trava"]); assert.deepEqual(erros, []);
+  assert.deepEqual([...new Set(faltas)], []); assert.deepEqual(Object.keys(vistos).sort(), ["acel", "d", "e", "trava"]); assert.deepEqual(erros, []);
 });
 
+/* Onde a malha da serra, em quadrados de 5 m, fica por cima da estrada ou da berma: eram bicos de erva no meio do asfalto. */
+const bicos = () => {
+  const { s, P } = J(), q = {}, f = []; s.W.grupo.traverse(o => { if (o.meio) q[Math.floor(o.meio[0] / 60) + "," + Math.floor(o.meio[1] / 60)] = o.geometry.attributes.position.array; });
+  const serra = (x, z) => { const a = Math.floor(x / 60), b = Math.floor(z / 60), g = q[a + "," + b]; if (!g) return -1e9; const u = (x - a * 60) / 5, v = (z - b * 60) / 5, i = Math.min(11, Math.floor(u)), j = Math.min(11, Math.floor(v)), r = u - i, t = v - j, h = (i, j) => g[(j * 13 + i) * 3 + 1]; return r + t < 1 ? h(i, j) + (h(i + 1, j) - h(i, j)) * r + (h(i, j + 1) - h(i, j)) * t : h(i + 1, j + 1) + (h(i, j + 1) - h(i + 1, j + 1)) * (1 - r) + (h(i + 1, j) - h(i + 1, j + 1)) * (1 - t); };
+  for (let i = 5; i < P.n - 5; i += 2) for (const l of [-1, 1]) for (const d of [P.meia[i], (l > 0 ? P.dir : P.esq)[i] - .8, (l > 0 ? P.dir : P.esq)[i] - .1]) { const e = serra(P.x[i] - P.tz[i] * d * l, P.z[i] + P.tx[i] * d * l) - s.W.chao(i, d * l); if (e > .15) f.push(`${i} m, a ${(d * l).toFixed(1)} m do meio: ${e.toFixed(2)} m`); } return f.slice(0, 5);
+};
+/* As setas à beira das curvas apertadas, como as vê quem chega: pinta-se cada uma a sério, de 14 m antes, e vê-se nas riscas para que lado aponta (as de cima descem para a ponta, as de baixo sobem).
+   Tem de ser o lado para onde a estrada vai, e têm de se ler todas: estiveram ao contrário nos seis troços, e meio escondidas nos muros e nas casas, até à sala-v64. */
+const setas = () => {
+  const { s, P } = J(), B = SalaLogica.rali, SETA = 13, L = 64, A = 48, gl = s.r.getContext(), px = new Uint8Array(L * A * 4), cam = s.cam.clone(), l = [], volta = a => Math.atan2(Math.sin(a), Math.cos(a)), lidas = { d: 0, e: 0 }; let ao = 0; cam.clearViewOffset(); cam.aspect = L / A; cam.layers.set(5);
+  s.W.grupo.updateMatrixWorld(true); s.W.grupo.traverse(o => { const c = o.geometry && o.geometry.attributes.aC, q = c && o.geometry.attributes.position; if (c && c.itemSize === 4) for (let k = 0; k + 3 < c.count; k++) if (c.array[k * 4 + 3] === SETA) { o.layers.enable(5); l.push([0, 1, 2].map(e => (q.getComponent(k, e) + q.getComponent(k + 2, e)) / 2 + o.matrixWorld.elements[12 + e])); k += 3; } });
+  for (const [x, y, z] of l) {
+    let i = 0, m = 1e9; for (let j = 0; j < P.n; j++) { const d = (P.x[j] - x) ** 2 + (P.z[j] - z) ** 2; if (d < m) { m = d; i = j; } } let g = 0; for (let j = Math.max(0, i - 8); j < Math.min(P.n - 1, i + 8); j++) g += volta(P.h[j + 1] - P.h[j]);
+    const a = Math.max(2, i - 14), c = B.novo(Math.max(2, i - 20), 0, 9); window.pinta = false; s.salta(); s.desenha(c, 1 / 60, null, null, false, 0); cam.position.set(P.x[a], P.y[a] + 1.3, P.z[a]); cam.lookAt(x, y, z); cam.fov = 2 * Math.atan(.42 / Math.hypot(x - P.x[a], z - P.z[a])) * 57.3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), A / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.W.grupo.parent, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false;
+    let v = 0, t = 0; const G = (i, j) => px[((A - 1 - j) * L + i) * 4 + 1]; for (let j = 4; j < A - 4; j++) for (let i = 6; i < L - 6; i++) { const dx = G(i + 1, j) - G(i - 1, j), dy = G(i, j + 1) - G(i, j - 1); v += (j > A / 2 ? 1 : -1) * dx * dy; t += dx * dx; }
+    const para = v / (t || 1); if (Math.abs(para) < .25) continue; lidas[g > 0 ? "d" : "e"]++; if (para * g < 0) ao++;
+  } return { sinais: l.length, lidas, ao };
+};
 test("os seis troços montam-se e correm sem erros; no Montado chove só no fim, e quem pediu menos movimento não vê relâmpagos", async () => {
-  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); }
+  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); assert.deepEqual(await p.evaluate(bicos), [], id + ": a serra fura a estrada"); const q = await p.evaluate(setas); assert.ok(q.lidas.d > 1 && q.lidas.e > 1 && q.lidas.d + q.lidas.e === q.sinais && q.ao === 0, id + ": setas da estrada ao contrário ou escondidas, " + JSON.stringify(q)); }
   await p.evaluate(() => { location.hash = ""; }); await p.locator(".mn-tile").first().waitFor(); await p.evaluate(() => { location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 });
   for (const id of ["montado", "costa", "vinhas"]) {
     await escolhe(p, id); await p.getByRole("button", { name: "Arrancar" }).click(); const r = await p.evaluate(() => { const l = [], { s, P } = J(); let raio = 0; for (let k = 0; k < 90; k++) { J().avanca(150, .8); s.desenha(J().C, .5, null, null, false); raio = Math.max(raio, s.raio); if (J().modo !== "corre") break; l.push([J().C.s / P.L, s.chuva]); } return { l, raio }; });
@@ -126,7 +194,7 @@ test("os seis troços montam-se e correm sem erros; no Montado chove só no fim,
 });
 
 test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiros em todos os ecrãs", async () => {
-  const q = medalha => ({ medalha, melhor: { ms: 146543, parciais: [47000, 95000] } }), { p, c, erros } = await abre({ guardado: { rali: { trocos: { xisto: q("Bronze"), lua: q("Bronze"), planalto: q("Prata") } } } }), cdp = await c.newCDPSession(p), faltas = [];
+  const q = medalha => ({ medalha, melhor: { ms: 146543, parciais: [47000, 95000] } }), { p, c, erros } = await abre({ guardado: { "duelPass:off": true, rali: { trocos: { xisto: q("Bronze"), lua: q("Bronze"), planalto: q("Prata") } } } }), cdp = await c.newCDPSession(p), faltas = [];
   const percorre = async (fase, ve) => { for (const e of ECRAS) { const [width, height, top, right, bottom, left] = e; await noEcra(p, cdp, e); for (const x of await p.evaluate(ve, { x: left, y: top, X: width - right, Y: height - bottom, deitado: width > height })) faltas.push(`${fase} ${width}x${height}: ${x}`); } };
   const painel = e => {
     const f = [], q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth), r = n => n.getBoundingClientRect(), nome = n => (n.querySelector("span, b") || n).textContent || n.getAttribute("aria-label"), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -138,12 +206,40 @@ test("cabe tudo: o menu, a dica, as notas, a pausa e o resultado veem-se inteiro
   await percorre("corrida", e => {
     const f = [], dica = document.querySelector(".ra-dica"), dif = document.querySelector(".ra-dif"), r = n => n.getBoundingClientRect(), toca = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; dif.textContent = "+12.3"; dif.className = "ra-dif mau grande";
     for (const n of document.querySelectorAll(".ra-notas div")) n.querySelector("b").outerHTML = '<b class="t">Gancho</b>'; for (const b of document.querySelectorAll(".ra-notas b")) if (r(b).width > b.parentNode.clientWidth) f.push("a palavra não cabe no sinal");
-    for (const [volante, texto] of [["polegar", "Desliza o polegar para virar. Do outro lado tens o travão e o travão de mão: o carro acelera sozinho."], ["inclinar", "Inclina o telemóvel para virar. Carrega na metade esquerda do ecrã para travar e na direita para acelerar."]]) for (const mao of ["esquerda", "direita"]) {
+    for (const [volante, texto] of [["polegar", "Desliza o polegar para virar. Do outro lado tens os pedais. Larga o acelerador ou trava a virar, e a traseira foge."], ["inclinar", "Inclina o telemóvel para virar. Carrega na metade esquerda do ecrã para travar e na direita para acelerar."]]) for (const mao of ["esquerda", "direita"]) {
       J().usa({ volante, mao, ajuda: "manual" }); dica.textContent = texto; const b = r(dica); if (b.left < e.x || b.right > e.X) f.push("a dica sai do ecrã");
-      for (const n of document.querySelectorAll(".ra-rel, .ra-dif, .ra-notas div, .ra-mapa, .ra-vel, .ra-bts, .ra-leme, .ra-pedal, .ra-mao, .ra-metade span")) if (n.offsetWidth && toca(b, r(n))) f.push(`a dica (${volante}, ${mao}) tapa ${n.className}`);
+      for (const n of document.querySelectorAll(".ra-rel, .ra-dif, .ra-notas div, .ra-mapa, .ra-vel, .ra-bts, .ra-leme, .ra-pedal, .ra-metade span")) if (n.offsetWidth && toca(b, r(n))) f.push(`a dica (${volante}, ${mao}) tapa ${n.className}`);
     } for (const s of [".ra-rel", ".ra-bts", ".ra-notas .a"]) if (toca(r(dif), r(document.querySelector(s)))) f.push("a diferença por cima de " + s); return f;
   });
-  await p.evaluate(() => J().usa({ volante: "polegar", mao: "esquerda", ajuda: "manual" })); await p.keyboard.press("Escape"); await p.locator('.ra[data-modo="pausa"]').waitFor(); await percorre("pausa", painel); await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); }); await percorre("resultado", painel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+  await p.evaluate(() => J().usa({ volante: "polegar", mao: "esquerda", ajuda: "manual" })); await p.keyboard.press("Escape"); await p.locator('.ra[data-modo="pausa"]').waitFor(); await percorre("pausa", painel); await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); }); await percorre("resultado", painel); await p.evaluate(() => J().menu()); await percorre("menu com recorde", painel);
+  /* Num duelo, com a alcunha mais larga que há: na tabela acaba em reticências, por cima está inteira. */
+  await p.evaluate(() => { location.hash = "#/d/" + Sala.duelCode.encode("rali", { d: "montado", b: "0001", s: 440000, t: 160, p: 0, w: 1 }, "WWWWWWWWWWWWWWWW"); }); await p.locator('.ra[data-modo="menu"] .ra-linha.amigo').waitFor({ timeout: 90000 }); await percorre("duelo", painel);
+  await p.evaluate(() => { J().parte(); J().avanca(18000, .9); J().mostraFim(); Sala.modal.close(true); }); await percorre("fim do duelo", painel); assert.deepEqual(faltas.filter(f => !/W{16} com o texto cortado/.test(f)), []); assert.deepEqual(erros, []);
+});
+
+/* Rui, 25/12/2026: "fixes the jumps bug the model of the car when it lands and when it jumps". */
+test("nos saltos o carro sai e cai sem se enterrar, sem estalar e sem rodas soltas do chão", async () => {
+  const { p, erros } = await abre({}), mau = [];
+  for (const id of ["planalto", "xisto"]) { if (id !== "xisto") await escolhe(p, id);
+    mau.push(...await p.evaluate(() => {
+      const { s, parte, menu, troco } = J(), B = SalaLogica.rali, f = []; s.r.render = () => {}; parte(); menu(); s.muda("longe"); s.salta();
+      const c = B.partida(), k = s.eu; let a = null, voos = 0, voa = false; for (let n = 0; !c.ms && n < 12000; n++) {
+        let queda = 0; for (let j = 0; j < 2; j++) { B.passo(c, B.piloto(c, .94)); queda = Math.max(queda, c.queda); } s.desenha({ ...c, queda }, 1 / 60, null, null, false, 0);
+        const y = k.g.position.y - .02, q = 1.26 * Math.sin(k.m), frente = y + q - k.yf, tras = y - q - k.yt, ar = c.y - c.chao; if (ar > .5 && !voa) voos++; voa = ar > .5;
+        if (frente < -.001 || tras < -.001) f.push(`${troco} ${c.s.toFixed(0)} m: enterrado ${frente.toFixed(3)} ${tras.toFixed(3)}`); if (!ar && frente > .12 && tras > .12) f.push(`${troco} ${c.s.toFixed(0)} m: a pairar`);
+        if (a && Math.abs(k.m - a.m) * 57.3 > 1.6) f.push(`${troco} ${c.s.toFixed(0)} m: o nariz saltou ${((k.m - a.m) * 57.3).toFixed(1)}°`); if (a && Math.abs(y - c.y - a.y) > .08) f.push(`${troco} ${c.s.toFixed(0)} m: o carro saltou ${(y - c.y - a.y).toFixed(3)} m`); a = { m: k.m, y: y - c.y };
+      } if (!voos) f.push(troco + ": nenhum salto"); return f.slice(0, 6);
+    })); }
+  assert.deepEqual(mau, []); assert.deepEqual(erros, []);
+});
+
+/* Até à sala-v57 o carro escorregava 38° e o ecrã mostrava 14°, com as rodas da frente viradas para o lado errado. */
+test("o ecrã mostra a derrapagem verdadeira: o carro tão atravessado como na física e as rodas da frente viradas para onde ele vai", async () => {
+  const { p, erros } = await abre({}), r = await p.evaluate(() => {
+    const { s, parte, menu } = J(), B = SalaLogica.rali, o = []; s.r.render = () => {}; parte(); menu(); for (const cam of ["longe", "capo", "cabina"]) {
+      s.muda(cam); s.salta(); const c = B.partida(), k = s.eu; let torto = 0, vezes = 0, contra = 0, mais = 0; for (let n = 0; !c.ms && n < 12000; n++) { B.passo(c, B.piloto(c, .94)); s.desenha(c, 1 / 60, null, null, false, 0); const a = k.g.rotation.y + c.h; torto = Math.max(torto, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); mais = Math.max(mais, Math.abs(c.beta)); if (Math.abs(c.beta) > .45 && !c.ar) { vezes++; if (k.ang * c.beta > 0) contra++; } }
+      o.push({ cam, torto, vezes, contra: contra / vezes, mais }); } return o; });
+  for (const x of r) { assert.ok(x.torto < .001, JSON.stringify(x)); assert.ok(x.vezes > 60 && x.mais > .5, "os pilotos da casa quase não derrapam: " + JSON.stringify(x)); assert.ok(x.contra > .95, JSON.stringify(x)); } assert.deepEqual(erros, []);
 });
 
 /* Rui, 23/12/2026, sobre o Bólide: "the motion sickness, it's horrible. The screen shake when you go over something, or you slow down, or you brake." Aqui também não pode haver. */
@@ -153,9 +249,9 @@ test("a imagem não treme: nos seis troços e nas três câmaras, a travar, nas 
     mau.push(...await p.evaluate(() => {
       const { s, parte, menu, troco } = J(), B = SalaLogica.rali, f = []; s.r.render = () => {}; parte(); menu();
       for (const cam of ["longe", "capo", "cabina"]) {
-        const c = B.partida(), l = []; let antes = null, muda = null; s.muda(cam); s.salta();
-        for (let k = 0; !c.ms && k < 12000; k++) { B.passo(c, B.piloto(c, .88)); s.desenha(c, 1 / 60, null, null, false, 0); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]]; if (muda && k > 40) l.push([0, 1].map(q => Math.abs(d[q] - muda[q]) * 57.3 * innerHeight / s.cam.fov)); antes = agora; muda = d; }
-        const [h, v] = [0, 1].map(q => { const x = l.map(y => y[q]).sort((a, b) => a - b); return [x[Math.floor(x.length * .95)], x.at(-1)]; }); if (h[0] > .9 || h[1] > 5 || v[0] > .6 || v[1] > 3) f.push(`${troco} ${innerWidth} ${cam}: ${[...h, ...v].map(a => a.toFixed(2)).join(" ")}`);
+        const c = B.partida(), l = []; let antes = null, muda = null, baixo = 9; s.muda(cam); s.salta();
+        for (let k = 0; !c.ms && k < 12000; k++) { B.passo(c, B.piloto(c, .88)); s.desenha(c, 1 / 60, null, null, false, 0); if (cam !== "longe") baixo = Math.min(baixo, s.cam.position.y - B.altura(J().P, c.s)); const e = s.cam.matrixWorld.elements, agora = [Math.atan2(-e[10], -e[8]), Math.asin(-e[9])], d = antes && [Math.atan2(Math.sin(agora[0] - antes[0]), Math.cos(agora[0] - antes[0])), agora[1] - antes[1]]; if (muda && k > 40) l.push([0, 1].map(q => Math.abs(d[q] - muda[q]) * 57.3 * innerHeight / s.cam.fov)); antes = agora; muda = d; }
+        const [h, v] = [0, 1].map(q => { const x = l.map(y => y[q]).sort((a, b) => a - b); return [x[Math.floor(x.length * .95)], x.at(-1)]; }); if (h[0] > .9 || h[1] > 5 || v[0] > .6 || v[1] > 3) f.push(`${troco} ${innerWidth} ${cam}: ${[...h, ...v].map(a => a.toFixed(2)).join(" ")}`); if (baixo < .6) f.push(`${troco} ${innerWidth} ${cam}: a câmara passou a ${baixo.toFixed(2)} m da estrada`); /* num salto ficava por baixo dela */
       } return f;
     })); } }
   assert.deepEqual(mau, []); assert.deepEqual(erros, []);

@@ -194,5 +194,5 @@
     Sala.share({ title: "O meu painel", text: "O meu painel de azulejos de " + nomeMes(a, m).toLowerCase() + " na Sala de Espera. " + resumo(contas(a, m)) + "\n" + Sala.SITE }, blob);
   }
 
-  Sala.painel = { recolher, dia, partes, azulejo, painel, liso, abrir, coluna1, diasDe, data, PARTES, TODAS, completo, contas, resumo, nomeMes, marca };
+  Sala.painel = { esquece() { D = null; }, recolher, dia, partes, azulejo, painel, liso, abrir, coluna1, diasDe, data, PARTES, TODAS, completo, contas, resumo, nomeMes, marca };
 })();

@@ -233,7 +233,7 @@
       if (!S.j) mao(); else if (S.fim) { eu.fecho ? eu.repoe(S.j) : eu.trunfo(S.j.trunfo); pede(Math.max(...S.placar) >= ATE); } else { eu.repoe(S.j); corre(); }
     }
     return {
-      mount, save, unmount() { if (mesa) mesa.fim(); mesa = null; save(); }, tick() { if (S && S.j && !S.fim) S.tempo++; },
+      mount, save, esquece() { S = null; }, unmount() { if (mesa) mesa.fim(); mesa = null; save(); }, tick() { if (S && S.j && !S.fim) S.tempo++; },
       jogadores: () => N, troca(q) { novo(q); save(); },
       meta(difs) {
         if (!S) load(); const out = [], p = S.placar, g = difs.reduce((s, d) => { const x = ST.get(id, d); return x ? [s[0] + x.played, s[1] + x.won] : s; }, [0, 0]);
