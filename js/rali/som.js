@@ -56,7 +56,8 @@ export function som(ac) {
     },
     /* a cada imagem: e, o carro; cx, a caixa; troca, se mudou agora; dentro, se se conduz da cabina; motor, o volume escolhido; muro, o eco; molhado, a estrada */
     anda(e, cx, troca, dentro, motor, muro, molhado) {
-      if (!no) return; const solto = e.piso === 1 ? 0 : 1; dados.set([cx.rpm, e.ac * (e.tr > .1 ? 0 : 1), e.tr, e.v, lim((e.desliza - .08) * 1.1, 0, 1), solto, +(e.piso === 4), +!!e.ar, +dentro, motor, muro, troca, e.beta || 0, e.mao || 0, molhado || 0]); no.port.postMessage(dados);
+      if (!no) return; const solto = e.piso === 1 ? 0 : 1, patina = e.ac > .4 && !(e.tr > .1) && !e.ar ? lim((12 - e.v) / 7, 0, 1) * .9 : 0; /* a arrancar a fundo as rodas patinam: escavam a terra ou chiam no asfalto */
+      dados.set([cx.rpm, e.ac * (e.tr > .1 ? 0 : 1), e.tr, e.v, Math.max(patina, lim((e.desliza - .08) * 1.1, 0, 1)), solto, +(e.piso === 4), +!!e.ar, +dentro, motor, muro, troca, e.beta || 0, e.mao || 0, molhado || 0]); no.port.postMessage(dados);
       /* o caminho sacode quem vai a ler as notas, e a voz treme com ele */
       if (frase && voz) { passo = (passo + 1) % 1e6; const q = lim(e.v / 30, 0, 1.2) * (e.ar ? 0 : solto ? 1 : .3), t = passo * .1, n = (Math.sin(t * 5.3) + Math.sin(t * 7.9 + 1) + Math.random() * 1.4 - .7) * q; frase.playbackRate.value = 1 + n * .005; vai(fala.gain, FALA * voz * (1 - .05 * q + n * .04), .01); }
     },
