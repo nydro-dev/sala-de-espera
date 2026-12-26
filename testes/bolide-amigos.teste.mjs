@@ -13,12 +13,13 @@ const conta = n => ({ online: { alcunha: CONTAS[n], sessao: String(n).repeat(43)
 function servidor() {
   let t = 0, parado = false, anda = false, marca = 0, n = 0; const agora = () => parado ? t : Date.now();
   const s = {
-    sala: null, rede: true, ligacoes: [], versao: VERSAO, nova() { s.sala = new Sala({ agora, sorte: () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, bilhete: () => "bilhete-" + ++n, guarda() {}, relogio(on) { anda = on; }, acorda(h) { marca = h; }, apaga() { s.sala = null; } }); }, get t() { return agora(); },
+    sala: null, rede: true, ligacoes: [], versao: VERSAO, escritas: [], avaria: false, nova() { s.sala = new Sala({ agora, sorte: () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, bilhete: () => "bilhete-" + ++n, guarda() {}, relogio(on) { anda = on; }, acorda(h) { marca = h; }, apaga() { s.sala = null; } }); }, get t() { return agora(); },
     async api(r) {
       const q = r.request(), u = new URL(q.url()), { sala } = s, j = (json, status = 200) => r.fulfill({ status, json }); if (!s.rede) return r.abort(); if (!u.pathname.endsWith("/corrida")) return j({ eu: "eu", dia: HOJE, amigos: [], pedidos: [], enviados: [], duelos: [], mesas: [] }); const existe = c => !!sala && sala.existe && c === CODIGO, fechou = () => j({ erro: "Esta corrida já fechou." }, 404);
       if (q.method() === "GET") return existe(u.searchParams.get("codigo")) ? j(sala.resumo()) : fechou(); const b = q.postDataJSON(), c = +((/Bearer (\d)/.exec(q.headers().authorization) || [])[1] || 0);
       if (b.acao === "criar") { if (!c) return j({ erro: "Entra na tua conta." }, 401); s.nova(); return j(s.sala.cria(CODIGO, { nome: CONTAS[c], conta: c, opc: b.opc })); }
-      if (!existe(b.codigo)) return fechou(); const o = sala.entra({ nome: CONTAS[c] || b.nome, conta: c, bilhete: b.bilhete }); return o.erro ? j({ erro: o.erro === "cheia" ? "A sala já está cheia: cabem dez pessoas." : "Já não podes entrar nesta sala." }, o.erro === "cheia" ? 409 : 403) : j(o);
+      if (!existe(b.codigo)) return fechou(); if (b.acao === "conta") { const l = sala.porContar(0); s.escritas.push([b, !!q.headers().authorization, l.map(x => x.l)]); if (s.avaria) return j({ erro: "Não foi possível chegar à sala. Tenta outra vez." }, 503); if (l.length) sala.porContar(l.at(-1).r); return r.fulfill({ status: 204 }); }
+      const o = sala.entra({ nome: CONTAS[c] || b.nome, conta: c, bilhete: b.bilhete }); return o.erro ? j({ erro: o.erro === "cheia" ? "A sala já está cheia: cabem dez pessoas." : "Já não podes entrar nesta sala." }, o.erro === "cheia" ? 409 : 403) : j(o);
     },
     liga: p => p.routeWebSocket(/\/api\/corrida\?codigo=/, ws => {
       if (!s.rede) return void ws.close({ code: 1011 }); const L = { id: 0, ws, envia(d) { ws.send(typeof d === "string" ? d : d instanceof Uint8Array ? Buffer.from(d) : JSON.stringify(d)); }, fecha(c) { ws.close({ code: c }); } }; s.ligacoes.push(L);
@@ -63,6 +64,7 @@ test("dois telemóveis: abre-se a sala, entra-se pelo convite, corre-se ao mesmo
   await s.ate(async () => (await como(a)).modo === "fim" && (await como(b)).modo === "fim", "a chegada", 120, a, b); await s.anda(3400, a, b); assert.match((await acoes(b))[0], /^À espera que Rui comece outra\.$/); assert.deepEqual(await acoes(a), ["Outra corrida", "Voltar à sala", "Partilhar"]); await s.ate(() => s.sala.fase === "sala", "o fim da corrida", 40, a, b); await s.anda(1000, a, b);
   const l = await classe(a); assert.deepEqual(await classe(b), l); assert.equal(l.length, 4); assert.match(l[0], /^1 .+ 1:\d\d\.\d{3}$/); assert.deepEqual(s.sala.d.gente.map(g => g.p).sort((p, q) => q - p), l.map((q, j) => /Rui|Ana/.test(q) ? [25, 18, 15, 12][j] : 0).filter(Boolean)); const primeiro = /Ana/.test(l.find(q => /Rui|Ana/.test(q))) ? "Ana" : "Rui", ultimo = primeiro === "Ana" ? "Rui" : "Ana";
   for (const p of [a, b]) { const M = await guardado(p, "bolide"); assert.deepEqual([M.corridas, M.melhor || null, await guardado(p, "bolide:volta"), (await guardado(p, "rank")) || null], [{}, null, null, null], "não conta para medalhas, ranking nem para as corridas contra o computador"); }
+  assert.deepEqual(s.escritas, [[{ acao: "conta", codigo: CODIGO }, false, [[[7, primeiro === "Rui" ? 1 : 0]]]]], "quem manda pede ao site que escreva o resultado na época do mês, uma vez, sem dizer qual é");
 
   /* outra: quem ficou atrás parte à frente. A meio, quem manda sai, e a sala passa para quem fica. */
   await a.getByRole("button", { name: "Outra corrida" }).click(); await s.ate(async () => (await como(a)).modo === "partida" && (await como(b)).modo === "partida", "a segunda grelha", 20, a, b); assert.deepEqual((await como(b)).ordem.filter(q => /Rui|Ana/.test(q)), [ultimo, primeiro]);
@@ -123,6 +125,14 @@ test("a mesma conta em dois aparelhos: ou corre aqui outra pessoa, com outro nom
   /* e pelo link, no navegador: aqui já se está na app certa, não é preciso falar da outra */
   await p.locator(".bo-acoes").getByRole("button", { name: "Sair" }).click(); await caixa.getByRole("button", { name: "Sair", exact: true }).click(); s.daVera(); await p.evaluate(c => { location.hash = "#/corrida/" + c; }, CODIGO); await caixa.getByText("A tua conta já está nesta sala").waitFor(); assert.deepEqual(await caixa.locator(".modal-foot button").allTextContents(), ["Passar para aqui", "Entrar"]);
   assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+});
+
+test("para a época do mês, quem manda na sala avisa logo o site; se não o fizer, avisa outro telemóvel, e volta a tentar se falhar", async () => {
+  const s = servidor(), H = s.daVera(), eu = s.sala.entra({ nome: "Rui", conta: 7 }), { p, erros } = await abre({ api: s.api, antes: s.liga, guardado: { ...conta(7), "bolide:sala": { codigo: CODIGO, b: eu.bilhete, nome: "Rui", em: Date.parse(HOJE + "T10:00:00Z") }, bolide: { pedais: 2, vezes: 5, tipo: "amigos" } } }), acabou = async r => { s.sala.d.epoca.push({ r, em: 0, l: [[7, 1]] }); s.sala.todos(); await p.waitForFunction(n => J().Z.sala.epoca === n, s.sala.d.epoca.length); }, pedidos = async (ms, n) => { await s.anda(ms, p); await p.waitForTimeout(150); assert.equal(s.escritas.length, n); };
+  await p.locator(".bo-pessoa.eu").getByText("Rui").waitFor(); await s.para(p); for (let j = 0; j < 3; j++) s.sala.todos(); await pedidos(6000, 0);
+  await acabou(1); await pedidos(1800, 0); for (let j = 0; j < 3; j++) s.sala.todos(); await pedidos(3400, 1); assert.equal(s.sala.d.epoca.length, 0); await pedidos(6000, 1);
+  s.avaria = true; await acabou(2); await pedidos(5200, 2); assert.equal(s.sala.d.epoca.length, 1); s.avaria = false; s.sala.todos(); await pedidos(5200, 3); assert.equal(s.sala.d.epoca.length, 0);
+  s.sala.texto(H, { t: "sai" }); await p.waitForFunction(() => J().Z.sala.dono === J().Z.sala.eu); await acabou(3); await pedidos(100, 4); await pedidos(6000, 4); assert.deepEqual(erros.filter(e => !/503/.test(e)), []);
 });
 
 test("o ecrã não se apaga enquanto se espera pelos amigos, e só até se sair", async () => {

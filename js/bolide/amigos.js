@@ -17,7 +17,7 @@ const carro = c => { const { base, clara, viva } = EQUIPAS[c] || EQUIPAS.casa, f
 
 /* J: o que o jogo.js empresta. Devolve o que ele chama. */
 export function amigos(J) {
-  const { R: raiz, D, M, K, bt, poe, guarda } = J, visto = new Map(); let ws = null, sala = null, fim = false, tentou = 0, tLiga = 0, tPista = 0, ouvida = 0, perguntou = 0, horasEm = 0, vigia = agora(), quer = 0, ocupado = false, voltou = false, corrida = null, partida = null, tabela = null, feito = "", grelha = "", surda = false, falou = false, motivo = "";
+  const { R: raiz, D, M, K, bt, poe, guarda } = J, visto = new Map(); let ws = null, sala = null, fim = false, tentou = 0, tLiga = 0, tPista = 0, ouvida = 0, perguntou = 0, horasEm = 0, vigia = agora(), quer = 0, ocupado = false, voltou = false, corrida = null, partida = null, tabela = null, feito = "", grelha = "", surda = false, falou = false, aEscrever = false, motivo = "";
   /* corrida, partida e tabela: o que o servidor disse da corrida para que se foi chamado, enquanto o circuito não está pronto; falou: já chegou alguma coisa por esta ligação; motivo: por que não se está ligado, se não é só falta de rede ("noutro" sítio, app "velha") */
   const envia = d => { if (ws && ws.readyState === 1) ws.send(typeof d === "string" || d instanceof Uint8Array ? d : JSON.stringify(d)); }, eu = () => sala.eu, manda = () => !!sala && sala.dono === sala.eu, la = () => sala ? sala.gente.filter(g => g.l) : [], dono = () => (sala.gente.find(g => g.id === sala.dono) || {}).n || "quem abriu a sala";
   const ap = aparelho({ agora, envia, novas(t) { if (t === "toma") J.salta(); } }), minha = () => !!K.X && K.X.rede === ap && K.X === ap.R, aCorrer = () => !!ap.R && !ap.final && (minha() || !!K.F && K.F === ap.R); /* minha: o que está no ecrã é a corrida de agora */
@@ -54,7 +54,13 @@ export function amigos(J) {
     const antes = sala, t = agora(); sala = m; tentou = 0; voltou = false; vigia = t;
     /* quem chega anuncia-se; a quem só perdeu a ligação por um bocado, não */
     if (antes) for (const g of antes.gente) if (g.l) visto.set(g.id, t); for (const g of m.gente) { if (!g.l || g.id === m.eu) continue; const ha = t - visto.get(g.id); visto.set(g.id, t); if (!antes || ha < 6e4) continue; D.fala.textContent = g.n + " entrou na sala."; if (J.aqui()) sound.place(); else if (!(K.X && K.X.rede)) toast(g.n + " entrou na sala do Bólide.", 3500); }
-    if (J.aqui()) { fundo(); seguePista(); } J.acorda(); refaz();
+    if (J.aqui()) { fundo(); seguePista(); } J.acorda(); refaz(); escreve();
+  }
+  /* A sala tem corridas acabadas que ainda não estão na época do mês (sala.epoca): pede-se ao site que as vá lá buscar. Quem manda pede logo; os outros dão-lhe tempo, e só pedem se ainda for preciso.
+     Quem correu e quem ganhou sabe-o a sala: daqui não vai resultado nenhum. Se falhar, tenta-se outra vez com a próxima notícia da sala. */
+  async function escreve() {
+    if (aEscrever || !sala.epoca) return; aEscrever = true; if (!manda()) await new Promise(f => setTimeout(f, 2000 + Math.random() * 3000));
+    if (!fim && sala && sala.epoca) await OL.api("POST", "corrida", { acao: "conta", codigo: sala.codigo }); aEscrever = false;
   }
   function aplica(m) { const antes = ap.final; ap.aplica(m); if (m.fim && corrida && corrida.r === m.r) corrida = null; if (ap.final && !antes) { if (minha()) K.acabou(); if (J.aqui()) fundo(); } refaz(); }
   /* As horas do servidor: umas perguntas seguidas, e fica-se com a resposta mais rápida. */

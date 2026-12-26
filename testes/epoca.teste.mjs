@@ -85,7 +85,7 @@ test("numa época fechada só entra quem já era amigo; uma alcunha oculta não 
 let A; before(async () => { A = await arranca(); }); after(() => A.fim());
 const p = (id, alcunha, pontos, pos, mais = {}) => ({ id, alcunha, eu: id === 1, pontos, pos, dia: pontos ? { palavras: [pontos - 10, 9, 12] } : {}, duelos: pontos ? [10, 1, 3] : null, mesa: null, outros: null, ...mais });
 const mes = (m, fechada, gente, anterior = false) => ({ mes: m, fechada, anterior, gente });
-const DEZ = [p(2, "WWWWWWWWWWWWWWWW", 214, 1), p(1, "Ana", 180, 2), p(3, "Carla", 95, 3), p(4, "Dinis", 0, 4)];
+const DEZ = [p(2, "WWWWWWWWWWWWWWWW", 214, 1), p(1, "Ana", 180, 2, { dia: { palavras: [144, 9, 12] }, mesa: [6, 1, 1], corridas: [14, 2, 3], outros: [6, 2] }), p(3, "Carla", 95, 3), p(4, "Dinis", 0, 4)];
 /* O servidor a fingir: "tabelas" por mês. */
 const servidor = tabelas => async r => {
   const u = new URL(r.request().url()), j = (s, d) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(d) });
@@ -108,8 +108,10 @@ for (const [largura, tema] of [[320, "light"], [375, "dark"], [1280, "light"]]) 
   await q.locator("#m-epoca").waitFor(); assert.match(await q.locator("#m-epoca").getAttribute("aria-label"), /^Época de dezembro\. Faltam 9 dias\. Estás em 2\.º lugar de 4, com 180 pontos/);
   assert.ok(await cabe(q) <= 0, "o menu alarga"); await q.locator("#m-epoca").scrollIntoViewIfNeeded(); await foto(q, "ep-menu-" + largura);
   await q.locator("#m-epoca").click(); await q.locator(".ep-podio").waitFor(); assert.match(await q.locator(".ep-lousa>p").textContent(), /Estás a 34 pontos de W+\./); assert.ok(await cabe(q) <= 0, "a janela alarga"); await foto(q, "ep-janela-" + largura);
-  await q.locator(".ep-l li.eu button").click(); assert.match(await q.locator(".ep-l li.eu .ep-contas").textContent(), /Palavras9 ganhos em 12170Duelos1 ganho em 310/); assert.ok(await cabe(q) <= 0); await foto(q, "ep-contas-" + largura);
-  await q.locator(".ep-regras summary").click(); assert.ok(await cabe(q) <= 0); await q.locator(".ep-regras").scrollIntoViewIfNeeded(); await foto(q, "ep-regras-" + largura);
+  await q.locator(".ep-l li.eu button").click(); assert.match(await q.locator(".ep-l li.eu .ep-contas").textContent(), /^Palavras9 ganhos em 12144Duelos1 ganho em 310Cartas e Dominó1 ganha em 16Corridas de Bólide2 ganhas em 314Outros jogos2 vezes6$/); assert.ok(await cabe(q) <= 0); await foto(q, "ep-contas-" + largura);
+  assert.deepEqual(await q.locator(".ep-leg span").allTextContents(), ["Desafio e Fuga do dia", "Duelos", "Cartas e Dominó com amigos", "Corridas com amigos", "Outros jogos"]); assert.equal(new Set(await q.locator(".ep-leg i").evaluateAll(l => l.map(n => getComputedStyle(n).backgroundColor))).size, 5, "cada origem tem a sua cor"); assert.equal(await q.locator(".ep-l li.eu .ep-n u").count(), 5);
+  await q.evaluate(() => { Sala.share = d => { window.partilhado = d; }; }); await q.getByRole("button", { name: "Partilhar" }).click(); assert.deepEqual((await q.evaluate(() => window.partilhado.lines)).slice(0, 4), ["180 pontos", "Desafio e Fuga do dia: 144 pontos", "Corridas com amigos: 14 pontos", "Duelos: 10 pontos"], "na imagem cabem três origens: as que deram mais");
+  await q.locator(".ep-regras summary").click(); assert.match(await q.locator(".ep-regras").textContent(), /Corridas de Bólide com amigos: 6 por ficares à frente das outras pessoas e 2 por acabares atrás\./); assert.ok(await cabe(q) <= 0); await q.locator(".ep-regras").scrollIntoViewIfNeeded(); await foto(q, "ep-regras-" + largura);
   await q.getByRole("button", { name: "Jogar a Fuga do dia" }).click(); await q.waitForFunction(() => location.hash === "#/fuga/dia"); assert.deepEqual(erros.filter(e => !/WebGL/i.test(e)), []); await c.close();
 });
 

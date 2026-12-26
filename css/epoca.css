@@ -27,7 +27,10 @@
   .ep-q .am-az{width:46px;height:46px}
 }
 
-/* A janela. */
+/* A janela. De onde vêm os pontos: cinco cores que não se confundem umas com as outras, nem por quem é daltónico, medidas sobre cada fundo. */
+.ep{--dia:#1B558A;--duelos:#FA6443;--mesa:#28A191;--corridas:#9575E2;--outros:#88520C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ep{--dia:#67A0DA;--duelos:#CF3B18;--mesa:#137F5E;--corridas:#9B4DC8;--outros:#B29A48}}
+:root[data-theme="dark"] .ep{--dia:#67A0DA;--duelos:#CF3B18;--mesa:#137F5E;--corridas:#9B4DC8;--outros:#B29A48}
 .ep .pn-nav{margin-bottom:10px}
 .ep-lousa{padding:12px 14px 0;border-radius:12px;overflow:hidden;text-align:center;box-shadow:inset 0 3px 12px rgba(0,0,0,.45)}
 .ep-lousa>p{margin:0;padding-bottom:12px;font-size:1.02rem;font-weight:550;text-wrap:balance;overflow-wrap:anywhere}
@@ -52,12 +55,13 @@
 .ep-n b{display:block;font-size:1.05rem;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-n i{display:flex;gap:2px;height:8px;margin-top:4px}
 .ep-n u{height:100%;border-radius:2px;min-width:2px}
-.ep-n .dia,.ep-leg .dia{background:#3D6FD1}.ep-n .duelos,.ep-leg .duelos{background:#D4553C}.ep-n .mesa,.ep-leg .mesa{background:#3F9A73}.ep-n .outros,.ep-leg .outros{background:#A8740C}
+.ep :is(u,i).dia{background:var(--dia)}.ep :is(u,i).duelos{background:var(--duelos)}.ep :is(u,i).mesa{background:var(--mesa)}.ep :is(u,i).corridas{background:var(--corridas)}.ep :is(u,i).outros{background:var(--outros)}
 .ep-l strong{flex:none;font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 .ep-contas{padding:0 0 12px calc(2em + 60px)}
 .ep-contas ul{list-style:none;margin:0;padding:0}
 .ep-contas li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border:0;font-size:.95rem}
-.ep-contas small{display:inline-block;margin-left:8px;font-size:.86rem;color:var(--muted)}
+.ep-contas li>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.ep-contas small{font-size:.86rem;color:var(--muted)}
 .ep-contas b{font-variant-numeric:tabular-nums}
 .ep-contas p{margin:0;font-size:.95rem;color:var(--muted)}
 .ep-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:.86rem;color:var(--muted)}
