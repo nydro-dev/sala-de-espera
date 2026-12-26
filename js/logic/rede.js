@@ -90,12 +90,13 @@
   function doCarro(vez, b) { const u = new Uint8Array(2 + TAM); u[0] = CARRO; u[1] = vez; u.set(new Uint8Array(b.buffer, b.byteOffset, TAM), 2); return u; }
   /* do servidor: os carros de que há notícias. l: DataViews de TAM bytes */
   function deCarros(k, l) { const u = new Uint8Array(6 + l.length * TAM); u[0] = CARROS; u[1] = l.length; new DataView(u.buffer).setUint32(2, k); l.forEach((b, j) => u.set(new Uint8Array(b.buffer, b.byteOffset, TAM), 6 + j * TAM)); return u; }
-  function leCarros(v, agora) { const n = v.byteLength >= 6 ? v.getUint8(1) : 0, l = []; if (v.byteLength !== 6 + n * TAM) return l; for (let j = 0; j < n; j++) { const e = le(v, 6 + j * TAM, agora); if (e) l.push(e); } return l; }
-  /* do servidor: "o carro é outra vez teu", como está agora */
-  function toma(vez, b) { const u = doCarro(vez, b); u[0] = TOMA; return u; }
+  function leCarros(v) { const n = v.byteLength >= 6 ? v.getUint8(1) : 0, l = []; if (v.byteLength !== 6 + n * TAM) return l; for (let j = 0; j < n; j++) { const e = le(v, 6 + j * TAM, v.getUint32(2)); if (e) l.push(e); } return l; }
+  /* do servidor: "o carro é outra vez teu", como está agora, no passo k. O passo vai inteiro: quem esteve fora pode vir muito atrasado, e ainda não saber que horas são */
+  function toma(k, vez, b) { const u = deCarros(k, [b]); u[0] = TOMA; u[1] = vez; return u; }
+  const leToma = v => v.byteLength === 6 + TAM ? le(v, 6, v.getUint32(2)) : null;
   const pergunta = t => { const v = new DataView(new ArrayBuffer(9)); v.setUint8(0, HORA); v.setFloat64(1, t); return v.buffer; };
   const resposta = (t, la) => { const v = new DataView(new ArrayBuffer(17)); v.setUint8(0, HORA); v.setFloat64(1, t); v.setFloat64(9, la); return v.buffer; };
 
-  LG.rede = { VERSAO, TAM, IMUNE, SALTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, pergunta, resposta };
+  LG.rede = { VERSAO, TAM, IMUNE, SALTO, CARRO, HORA, CARROS, TOMA, dobra, escreve, le, poe, longe, sombra, acompanhado, horas, doCarro, deCarros, leCarros, toma, leToma, pergunta, resposta };
   if (typeof module !== "undefined" && module.exports) module.exports = LG.rede;
 })(typeof globalThis !== "undefined" ? globalThis : this);

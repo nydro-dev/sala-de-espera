@@ -60,7 +60,7 @@ export function corridas(J) {
   /* Quanto tempo há para andar nesta imagem. Contra o computador, o que passou. Com amigos, o que puser a corrida à hora do servidor: um desacerto pequeno desfaz-se aos poucos,
      sem se dar por ele; um grande (a app esteve escondida, a ligação mudou), ou depois de uma imagem que demorou, de uma vez. */
   function hora(X, sobra, dt) {
-    const ap = X.rede; if (!ap) return sobra + dt; if (!ap.t0 || !ap.horas.certo) return sobra; const a = ap.alvo() - X.k, e = a - (sobra + dt) / DT;
+    const ap = X.rede; if (!ap) return sobra + dt; if (!ap.t0 || !ap.horas.certo) return sobra; const a = ap.falta(), e = a - (sobra + dt) / DT;
     return dt > .09 || e > 15 || e < -15 ? Math.max(0, a) * DT : sobra + dt + lim(e * DT * .05, -.03 * dt, .03 * dt);
   }
 

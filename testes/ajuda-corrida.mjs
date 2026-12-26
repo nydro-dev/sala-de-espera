@@ -20,8 +20,8 @@ export function mundo(opc = {}, semente = 11) {
   /* Conduz como uma pessoa: decide de vez em quando, desvia-se um pouco da trajetória e só tem os pedais em cima ou em baixo. */
   const condutor = arte => { let vol = 0, alvo = 0, ac = 1, tr = 0, falta = 0, lado = (acaso() - .5) * 2; return c => { if (--falta <= 0) { falta = 8 + Math.floor(acaso() * 8); const P = B.pista(), a = B.frente(c), p = B.piloto(c, arte, Math.max(1.3 - P.meia[a], Math.min(P.meia[a] - 1.3, P.linha[a] + lado))); if (acaso() < .02) lado = (acaso() - .5) * 3; alvo = p.vol + (acaso() - .5) * .22; ac = p.tr > .1 ? 0 : p.ac > .4 ? 1 : 0; tr = p.tr > .3 ? 1 : 0; } vol += Math.max(-.12, Math.min(.12, alvo - vol)); return B.comando(vol, ac, tr); }; };
 
-  /* certo: não hesita nem se engana, e ganha aos carros do nível Fácil */
-  function pessoa(r, nome, { rede = "casa", arte = .86, abre = 300, certo = false }) {
+  /* certo: não hesita nem se engana, e ganha aos carros do nível Fácil; conduz: outra maneira de conduzir (do carro para o comando) */
+  function pessoa(r, nome, { rede = "casa", arte = .86, abre = 300, certo = false, conduz }) {
     const dif = acaso() * 1e5, RE = REDES[rede], p = { nome, id: r.id, b: r.bilhete, ve: true, abre, sala: null, tabela: null, fechou: 0, sobem: 0, descem: 0, bytes: 0, toma: 0, viu: [], L: null, liga, corta, diz, esconde, reabre };
     const novo = () => aparelho({ agora: () => t - dif, envia(d) { manda(typeof d === "string" ? d : Uint8Array.from(d)); }, novas() { p.toma++; } }); p.a = novo(); let sobe = null, guia = null;
     const manda = d => { p.sobem++; if (sobe) sobe(d); };
@@ -40,12 +40,12 @@ export function mundo(opc = {}, semente = 11) {
     function recebe(d) {
       if (typeof d !== "string") return p.a.bytes(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)); const q = JSON.parse(d);
       if (q.t === "sala") p.sala = q; else if (q.t === "partida") p.a.partida(q); else if (q.t === "tabela") { p.tabela = q; p.a.aplica(q); }
-      else if (q.t === "corrida") { if (p.a.cfg && p.a.cfg.r === q.r) return diz({ t: "pronto", r: q.r }); const tarde = p.sala.fase === "corre"; p.a.monta(q, p.id, tarde); guia = certo ? c => B.piloto(c, arte) : condutor(arte); p.viu = []; if (p.a.eu) depois(p.abre, () => { if (p.ve) diz({ t: "pronto", r: q.r, novo: tarde ? 1 : 0 }); }); }
+      else if (q.t === "corrida") { if (p.a.cfg && p.a.cfg.r === q.r) return diz({ t: "pronto", r: q.r }); const tarde = p.sala.fase === "corre"; p.a.monta(q, p.id, tarde); guia = conduz || (certo ? c => B.piloto(c, arte) : condutor(arte)); p.viu = []; if (p.a.eu) depois(p.abre, () => { if (p.ve) diz({ t: "pronto", r: q.r, novo: tarde ? 1 : 0 }); }); }
     }
     /* Desenha sessenta imagens por segundo, com soluços, e em cada uma dá os passos que faltam para ir à hora do servidor. */
     const quadro = () => {
       depois(16.67 + (acaso() < .01 ? acaso() * 60 : 0), quadro); const { a } = p, R = a.R; if (!p.ve || !R || !a.t0 || !a.horas.certo || a.alvo() < 0) return; a.larga(); B.usa(a.cfg.pista);
-      for (let f = Math.min(600, Math.floor(a.alvo()) - R.k); f > 0; f--) { const eu = a.eu; a.passo(eu && !eu.fim ? guia(eu.c) : undefined); R.avisos.length = 0; p.viu[R.k] = R.carros.map(k => [k.c.x, k.c.z]); const o = eu && m.sala.on.get(p.id), k = eu && m.sala.R && m.sala.R.carros[eu.n]; if (k && o && !k.auto && o.vez === a.vez) esta(eu, R.k); }
+      for (let f = Math.min(600, Math.floor(a.falta())); f > 0; f--) { const eu = a.eu; a.passo(eu && !eu.fim ? guia(eu.c) : undefined); R.avisos.length = 0; p.viu[R.k] = R.carros.map(k => [k.c.x, k.c.z]); const o = eu && m.sala.on.get(p.id), k = eu && m.sala.R && m.sala.R.carros[eu.n]; if (k && o && !k.auto && o.vez === a.vez) esta(eu, R.k); }
     }; depois(acaso() * 16, quadro); const pergunta = () => { if (p.ve && p.L) p.a.pergunta(); depois(2000, pergunta); }; pergunta(); liga(); gente.push(p); return p;
   }
   /* onde estava mesmo cada carro, em cada passo, segundo quem o conduzia */

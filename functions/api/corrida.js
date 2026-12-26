@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
 async function escreve(env, codigo, contar) {
   for (let ate = 0, k = 0; k < 5; k++) {
     const r = await contar(ate); if (!r.ok) return false; const l = await r.json(); if (!l.length) break; await tabelasAmigos(env);
-    await env.DB.prepare("INSERT INTO partidas (conta, mesa, mao, quando, ganhou) SELECT c.id, ?1, q.value ->> 1, q.value ->> 2, q.value ->> 3 FROM json_each(?2) q JOIN contas c ON c.id = q.value ->> 0 WHERE true ON CONFLICT DO NOTHING")
+    await env.DB.prepare("INSERT INTO partidas (conta, mesa, mao, quando, ganhou) SELECT c.id, ?1, q.value ->> '$[1]', q.value ->> '$[2]', q.value ->> '$[3]' FROM json_each(?2) q JOIN contas c ON c.id = q.value ->> '$[0]' WHERE true ON CONFLICT DO NOTHING")
       .bind(-1 - parseInt(codigo, 36), JSON.stringify(l.flatMap(c => c.l.map(([conta, ganhou]) => [conta, c.r, agora(c.em), ganhou])))).run();
     ate = l[l.length - 1].r;
   }

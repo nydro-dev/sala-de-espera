@@ -30,12 +30,34 @@ test("quem esconde a app não perde a corrida: o computador fica com o carro e d
   m.anda(9000); assert.ok(k.prog - de > 250, "o carro não parou: andou " + Math.round(k.prog - de) + " m"); ana.esconde(false); m.anda(700); assert.equal(k.auto, false); assert.equal(ana.toma, 1); assert.ok(Math.abs(ana.a.eu.prog - k.prog) < 25, "volta para onde o carro ia"); assert.equal(m.gente[0].sala.gente[1].f, 0); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m);
 });
 
+test("quem volta recebe o carro onde ele vai: o tempo que esteve fora não conta a dobrar", () => {
+  for (const [como, fora, rede, voltas] of [["esconde", 4, "casa", 3], ["esconde", 40, "movel", 1], ["esconde", 60, "ma", 3], ["fecha", 20, "casa", 3], ["fecha", 60, "movel", 3], ["esconde", 570, "casa", 10]]) {
+    const m = mundo({ voltas }), que = `${como} ${fora} s, ${rede}, ${voltas} voltas: `; m.entra("Rui", { arte: .9 }); const ana = m.entra("Ana", { rede, abre: 0 }); m.anda(1500); m.comeca(); m.segundos(20); if (como === "fecha") ana.corta(); else ana.esconde(true); m.anda(fora * 1000);
+    const k = m.carro(ana), de = k.prog; if (como === "fecha") ana.reabre(); else ana.esconde(false); m.anda(2000); assert.equal(k.auto, false, que + "é outra vez ela que conduz"); assert.ok(k.prog > de && k.prog - de < 200, que + "o carro andou " + Math.round(k.prog - de) + " m em dois segundos"); assert.ok(Math.abs(ana.a.eu.prog - k.prog) < 25, que + "e ela vê-o onde ele está");
+    assert.deepEqual([ana.a.eu.feitas, ana.a.eu.fim], [k.feitas, 0], que + "com as voltas que ele deu"); m.ate(() => m.sala.fase === "sala", que + "fim", 1000); m.anda(1000); igual(m);
+  }
+});
+
+test("quem reabre a app na última volta não vê voltas nem chegadas que não houve", () => {
+  for (const abre of [0, 120, 400]) {
+    const m = mundo({ voltas: 3 }); m.entra("Rui", { arte: .75 }); const ana = m.entra("Ana", { arte: .7, abre }), k = () => m.carro(ana); m.anda(1500); m.comeca(); m.ate(() => k().prog > m.sala.R.P.L * 2.4, "a última volta da Ana"); assert.equal(m.sala.R.vencedor, null); ana.reabre();
+    for (let j = 0; j < 3000; j++) { m.anda(1); const { R } = ana.a; if (!R) continue; assert.deepEqual([R.eu.fim, R.vencedor], [0, null], `ninguém acabou (abre ${abre}, ${j} ms)`); assert.ok(R.eu.feitas <= 2 && R.k < m.sala.R.k + 5, `${R.eu.feitas} voltas, passo ${R.k} (abre ${abre}, ${j} ms)`); }
+    assert.equal(k().auto, false); assert.ok(Math.abs(ana.a.eu.prog - k().prog) < 25); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m);
+  }
+});
+
 test("quem fica sem rede volta ao seu carro, com a ligação cortada, muda ou a app fechada", () => {
   for (const como of ["corta", "muda", "fecha"]) {
     const m = mundo({ carros: 4 }), [rui, , ze] = cheia(m, 3, ["casa", "movel"]); m.anda(1500); m.comeca(); m.segundos(30); const k = m.carro(ze);
     if (como === "muda") { const { L } = ze; ze.L = { id: 0, envia() {}, fecha() {} }; m.anda(4000); assert.ok(L.id, "a ligação não chegou a cair"); } else { ze.corta(); m.anda(4000); } assert.equal(k.auto, true, como + ": sem notícias, vai o computador"); if (como !== "muda") assert.equal(rui.sala.gente[2].l, 0);
     m.anda(4000); if (como === "fecha") ze.reabre(); else ze.liga(); m.anda(1500); assert.equal(k.auto, false, como); assert.ok(Math.abs(ze.a.eu.prog - k.prog) < 25, como + ": no sítio onde o carro vai"); assert.equal(rui.sala.gente[2].l, 1); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m);
   }
+});
+
+test("quem acaba a corrida sem rede não a acabou: volta a receber o carro onde ele vai, e corre o que falta", () => {
+  const m = mundo({ voltas: 10 }), rui = m.entra("Rui", { arte: .7 }), ana = m.entra("Ana", { arte: .97, certo: true }); m.anda(1500); m.comeca(); m.segundos(30); ana.corta(); m.ate(() => ana.a.eu.fim, "a chegada da Ana, só no telemóvel dela", 1000);
+  const k = m.carro(ana), n = k.feitas; assert.ok(n < 9 && !m.carro(rui).fim, `o computador ainda vai na volta ${n + 1}`); ana.liga(); m.anda(1500); assert.equal(k.auto, false); assert.deepEqual([ana.a.eu.fim, ana.a.eu.feitas, ana.a.R.vencedor], [0, n, null]);
+  m.ate(() => k.feitas > n, "mais uma volta"); m.anda(300); assert.deepEqual([k.fim, ana.a.eu.fim, ana.a.eu.feitas], [0, 0, n + 1]); m.ate(() => m.sala.fase === "sala", "fim", 1000); m.anda(1000); igual(m);
 });
 
 test("quem perde a ligação em cima da meta não perde a volta, quer volte logo quer só daí a um bocado", () => {
@@ -83,7 +105,16 @@ test("o que não pode ser não conta: carros que aparecem noutro sítio, voltas 
   m.comeca(); m.segundos(15); const k = m.carro(rui), de = k.prog, falso = new Uint8Array(2 + N.TAM), c = B.usa("barlavento") && B.novo(2000, 0, 60); N.escreve(new DataView(falso.buffer), 2, k.n, c, m.sala.R.k, 0, N.SALTO); falso[0] = N.CARRO; falso[1] = m.sala.on.get(rui.id).vez;
   rui.ve = false; m.anda(100); m.sala.bytes(rui.L, falso); m.anda(150); assert.ok(k.prog - de < 60, "ninguém salta um quilómetro: " + Math.round(k.prog - de)); N.escreve(new DataView(falso.buffer), 2, k.n, Object.assign(B.novo(k.prog, 0, 60), { vx: 400 }), m.sala.R.k, 0, N.SALTO); m.sala.bytes(rui.L, falso); m.anda(100); assert.ok(Math.hypot(k.c.vx, k.c.vz) < 100, "nem anda a mil à hora"); rui.ve = true;
   m.sala.texto(rui.L, { t: "volta", r: 1, n: 1, s: m.sala.R.t }); assert.equal(k.feitas, 0, "ninguém dá uma volta em quinze segundos"); for (const lixo of [new Uint8Array(0), new Uint8Array([9]), new Uint8Array([N.CARRO]), new Uint8Array(200).fill(255), new Uint8Array(2 + N.TAM).fill(255)]) m.sala.bytes(rui.L, lixo);
+  /* e quem deixou o carro ao computador recebe-o onde ele vai, não onde lhe apetecer: se disser que vai noutro sítio, ouve outra vez onde é */
+  const q = m.carro(ana), onde = q.prog, mente = () => { N.escreve(new DataView(falso.buffer), 2, q.n, B.novo(onde + 1500, 0, 60), m.sala.R.k, 0, N.SALTO); falso[1] = m.sala.on.get(ana.id).vez; m.sala.bytes(ana.L, falso); m.anda(100); return q.prog - onde; }; ana.ve = false; m.sala.texto(ana.L, { t: "fora" }); m.anda(3000); m.sala.texto(ana.L, { t: "aqui" });
+  assert.ok(mente() < 500, "ninguém volta um quilómetro mais à frente"); m.anda(400); const { toma } = ana; assert.ok(mente() < 600); assert.equal(ana.toma, toma + 1); ana.ve = true; m.anda(500); assert.equal(q.auto, false); assert.ok(Math.abs(ana.a.eu.prog - q.prog) < 25);
   for (const o of [{ t: "volta" }, { t: "volta", r: 1, n: 1, s: NaN }, { t: "cor", c: "__proto__" }, { t: "tira" }, { t: "pronto" }, { t: "nada" }, { t: "opc", voltas: { a: 1 } }]) m.sala.texto(rui.L, o); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m);
+});
+
+test("uma volta só conta se o carro a tiver dado: quem fica parado na grelha e diz que acabou não acaba", () => {
+  const parado = { conduz: () => B.comando(0, 0, 1) }; for (const pista of OPCOES.pista) {
+    const m = mundo({ pista }), rui = m.entra("Rui", parado); m.entra("Ana", parado); m.anda(1500); m.comeca(); const { P } = m.sala.R, s = Math.ceil(P.melhor * .85) + 1; m.segundos(s); rui.diz({ t: "volta", r: 1, n: 1, s }); m.anda(500); assert.deepEqual([m.carro(rui).feitas, m.carro(rui).fim, m.sala.fase], [0, 0, "corre"], pista);
+  }
 });
 
 test("quem recarrega a página a meio recebe logo o carro, no sítio onde ele vai", () => {
@@ -107,6 +138,13 @@ test("para a época do mês conta quem leva o carro até à meta, e ganha quem f
   m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); marta = m.entra("Marta", certinho(.9, 703)); m.anda(1500); m.comeca(); m.segundos(20); marta.diz({ t: "sai" }); m.ate(() => m.carro(rui).fim, "a chegada do Rui"); rui.diz({ t: "sai" }); m.ate(() => m.sala.fase === "sala", "fim"); assert.deepEqual(porEscrever(m), [[1, [[701, 1], [702, 0]]]]);
   /* sozinho não conta; e, na corrida a seguir, sim */
   m = mundo({ carros: 4 }); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); m.anda(1500); m.comeca(); m.segundos(20); ze.esconde(true); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); assert.deepEqual([porEscrever(m), rui.sala.epoca], [[], 0]); ze.esconde(false); m.anda(500); m.corrida(); assert.deepEqual(porEscrever(m), [[2, [[701, 1], [702, 0]]]]);
+  /* se o outro se for embora depois de meia volta, quem chega ao fim não fica sem os pontos; o que o computador andar por ele não conta */
+  const sai = (de, ate) => { m = mundo({ voltas: 3 }); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); m.anda(1500); m.comeca(); const { L } = m.sala.R.P, k = m.carro(ze); if (de) { m.ate(() => k.prog > L * de, "a pausa do Zé"); ze.esconde(true); m.ate(() => k.prog > L * (ate - .1), "o fim da pausa"); ze.esconde(false); } m.ate(() => k.prog > L * ate, "a saída do Zé"); ze.diz({ t: "sai" }); m.ate(() => m.sala.fase === "sala", "fim", 500); return porEscrever(m); };
+  assert.deepEqual(sai(0, .6), [[1, [[701, 1]]]]); assert.deepEqual(sai(0, .4), []); assert.deepEqual(sai(.1, 1.3), [], "conduziu dois décimos de volta"); assert.deepEqual(sai(.5, .8), [[1, [[701, 1]]]], "conduziu mais de meia volta, em duas vezes");
+  /* e quem ainda lá anda quando a corrida acaba também correu */
+  m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); m.entra("Zé", { conta: 702, conduz: c => c.dist < 3000 ? B.piloto(c, .8) : B.comando(0, 0, 1) }); m.anda(1500); m.comeca(); m.ate(() => m.sala.fase === "sala", "fim"); assert.deepEqual(porEscrever(m), [[1, [[701, 1]]]]);
+  /* não se ganha a dormir: com o computador ao volante quase até à meta, não conta */
+  m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); m.anda(1500); m.comeca(); m.segundos(5); rui.esconde(true); m.ate(() => m.carro(rui).prog > m.sala.R.P.L * .9, "a última reta"); rui.esconde(false); m.ate(() => m.sala.fase === "sala", "fim"); assert.ok(JSON.parse(m.sala.d.ultima).l.every(q => q[4] > 0 && !q[5]), "acabaram os dois, ao volante"); assert.deepEqual(porEscrever(m), []);
   /* só com gente sem conta não há nada que escrever */
   m = mundo(); m.entra("Rui", certinho(.94)); m.entra("Zé", certinho(.88)); m.anda(1500); m.corrida(); assert.deepEqual(porEscrever(m), []);
 });
@@ -128,6 +166,8 @@ test("se as contas da corrida ou o que vai pela rede mudarem, a VERSAO de js/log
       if (k % 30 === 0) for (const q of [...R.carros, vista]) { N.escreve(b, 0, q.n, q.c, R.k, q.cod || 0, 0); h.update(new Uint8Array(b.buffer)); h.update(new Uint8Array(Float64Array.of(q.c.x, q.c.z, q.c.h, q.prog).buffer)); }
     }
     assert.ok(Math.hypot(vista.c.x - ana.c.x, vista.c.z - ana.c.z) < 3, "a Ana vê-se onde vai");
+    /* e as mensagens: de que é feita cada uma */
+    for (const u of [N.doCarro(3, b), N.deCarros(R.k + 7e4, [b, b]), N.toma(R.k + 7e4, 3, b), N.pergunta(12.5), N.resposta(12.5, 1e6)]) h.update(new Uint8Array(u)); h.update(Sala.prototype.tabela.call({ R, cfg: { r: 1 } }));
   }
-  assert.equal(h.digest("hex").slice(0, 16), { 1: "995a599a3a24ef91" }[N.VERSAO], "As contas mudaram: sobe a VERSAO em js/logic/rede.js e escreve aqui a impressão digital nova, com esse número.");
+  assert.equal(h.digest("hex").slice(0, 16), { 1: "8d32ca25a843e618" }[N.VERSAO], "As contas mudaram: sobe a VERSAO em js/logic/rede.js e escreve aqui a impressão digital nova, com esse número.");
 });

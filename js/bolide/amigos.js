@@ -92,7 +92,7 @@ export function amigos(J) {
   }, 1000);
   function morta() { desliga(); perdeu(1006, true); }
   function escondido(h) {
-    if (h) return envia({ t: "fora" }); ap.horas.esquece(); vigia = agora(); if (!ws) { tentou = 0; return liga(); } acertaHoras(); envia({ t: "aqui" }); const w = ws, t = agora(); setTimeout(() => { if (ws === w && ouvida < t && !document.hidden) morta(); }, 3000); /* o telemóvel pode ter cortado a ligação sem dizer nada */
+    if (h) return envia({ t: "fora" }); ap.horas.esquece(); vigia = agora(); if (!ws) { tentou = 0; return liga(); } envia({ t: "aqui" }); acertaHoras(); const w = ws, t = agora(); setTimeout(() => { if (ws === w && ouvida < t && !document.hidden) morta(); }, 3000); /* o telemóvel pode ter cortado a ligação sem dizer nada */
   }
 
   /* ---------- Abrir, entrar e sair ---------- */

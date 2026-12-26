@@ -24,11 +24,11 @@ export async function onRequestPost({ request, env }) {
   const reserva = novoCodigo(); await tabelasAmigos(env);
   const [, r] = await DB.batch([ /* o número da conta: um a mais do que o último que se deu, mesmo que essa conta já não exista */
     DB.prepare("INSERT INTO numeros (nome, n) SELECT 'conta', 1 + COALESCE(MAX(id), 0) FROM contas WHERE true ON CONFLICT (nome) DO UPDATE SET n = MAX(n + 1, excluded.n)"),
-    DB.prepare("INSERT INTO contas (id, nome, alcunha, senha, reserva, criada, visto) SELECT n, ?1, ?2, ?3, ?4, ?5, ?5 FROM numeros WHERE nome = 'conta' ON CONFLICT (nome) DO NOTHING RETURNING id")
+    DB.prepare("INSERT INTO contas (id, nome, alcunha, senha, reserva, criada, visto) SELECT n, ?1, ?2, ?3, ?4, ?5, ?5 FROM numeros WHERE nome = 'conta' ON CONFLICT (nome) DO NOTHING")
       .bind(a.nome, a.alcunha, await resumoSenha(b.senha, iteracoes(env)), await resumo("reserva", reserva.replace(/-/g, "")), hoje())
   ]);
-  if (!r.results.length) return falha(409, OCUPADA); /* criada por outra pessoa entretanto */
-  const sessao = await novaSessao(env, r.results[0].id);
+  if (!r.meta.changes) return falha(409, OCUPADA); /* criada por outra pessoa entretanto */
+  const sessao = await novaSessao(env, r.meta.last_row_id);
   return json({ sessao, alcunha: a.alcunha, reserva }, 201);
 }
 
