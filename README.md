@@ -28,7 +28,7 @@ Cada jogo tem uma janela "Como jogar" e, exceto a Fuga do hospital, o Pastel de 
 ## Desafio do dia, estatísticas e partilha
 - **Desafio do dia** (no topo do menu): o concelho do dia, a palavra do dia, um Sudoku Médio, um campo de Minas Médio e um baralho de Solitário iguais para toda a gente nesse dia, gerados a partir da data. Só a primeira tentativa conta; depois dá para repetir sem contar (exceto o concelho e a palavra, que são um por dia). As Minas do dia começam com uma zona já aberta, e o Solitário do dia pode terminar-se a meio, ficando os pontos feitos.
 - **Estatísticas** por jogo e dificuldade, na janela do ranking: jogos, vitórias, sequência, melhor sequência e tempos (ou melhor pontuação e média, nos jogos só de pontos).
-- **A tua vitrina**, na parede do menu: uma peça por jogo, mais o desafio do dia, os duelos, a época com amigos e a Taça da Sala, que passam de bronze a prata, a ouro e a azulejo. Conta também o que já estava guardado no aparelho, e uma peça ganha não se perde. O casino tem uma peça só, sem níveis e fora da Taça; a época também não conta para a Taça.
+- **A tua vitrina**, na parede do menu: uma peça por jogo, mais o desafio do dia, os duelos, a época com amigos, o campeonato do Bólide e a Taça da Sala, que passam de bronze a prata, a ouro e a azulejo. Conta também o que já estava guardado no aparelho, e uma peça ganha não se perde. O casino tem uma peça só, sem níveis e fora da Taça; a época e o campeonato também não contam para a Taça.
 - **Partilhar resultado** no fim de cada jogo: imagem e texto para enviar a amigos (no telemóvel abre a folha de partilha; no computador dá para copiar ou guardar).
 
 ## Cartas com amigos

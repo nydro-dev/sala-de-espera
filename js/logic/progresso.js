@@ -20,7 +20,9 @@
   const COMUM = ["rank", "stats", "daily", "duelos", "painel", "passaporte", "trofeus", "vistos", "seenHelp", "statsSeeded", "senha", "casino", "bj", "rl", "minasDiff", "cobraPrefs", "settings"];
   const DO_APARELHO = ["online", "amigos", "fantasmas", "fantasma", "mesas", "epoca", "avisos", "visita", "sala3dLenta", "painelVisto", "painelAntigo", "duelPass", "migrated", "migr", "natal", "minasZoom"];
   const cabeca = k => k.split(":")[0];
-  function vai(k, jogos) { const c = cabeca(k); return !DO_APARELHO.includes(c) && k !== "duelos:meio" && !/:duelo$/.test(k) && (COMUM.includes(c) || jogos.includes(c)); }
+  /* O mesmo para chaves inteiras, de coisas que por si vão: o duelo a meio e o bilhete de uma sala de corridas (js/bolide/convite.js). */
+  const SO_ESTAS = ["duelos:meio", "bolide:sala"];
+  function vai(k, jogos) { const c = cabeca(k); return !DO_APARELHO.includes(c) && !SO_ESTAS.includes(k) && !/:duelo$/.test(k) && (COMUM.includes(c) || jogos.includes(c)); }
   /* Jogos guardados inteiros: um tabuleiro a meio não se mistura com outro. */
   const A_MEIO = ["sudoku", "minas", "soli", "dobra", "cobra", "sueca", "bisca", "domino", "cobraPrefs", "minasDiff"];
   /* Dentro de um jogo, o que depende do aparelho: não vai, e ao juntar fica o que ca estava. */
@@ -111,6 +113,11 @@
   }
   const concelho = (b, l, r, c) => Object.assign({}, r, l, { games: partidas(ob(b).games, l.games, r.games, c) });
   const nata = (b, l, r) => num(l.all) > num(r.all) || (l.all === r.all && num(l.last) > num(r.last)) ? l : r;
+  /* Um campeonato do Bólide (js/logic/campeonato.js) não se mistura com outro. Se um é a continuação do outro, vale o mais adiantado; um que já acabou, e já deu a sua taça, cede o lugar. */
+  function campeonato(l, r) {
+    const a = l.r, b = r.r, FIM = 6; if (!Array.isArray(a) || !Array.isArray(b)) return Array.isArray(b) ? r : l;
+    const n = Math.min(a.length, b.length), mesmo = l.nivel === r.nivel && l.voltas === r.voltas && igual(a.slice(0, n), b.slice(0, n)); return mesmo ? (a.length > b.length ? l : r) : a.length >= FIM && b.length < FIM ? r : l;
+  }
   /* Os outros jogos (Bólide, Rali, Onda gigante, Fuga e os que vierem): campo a campo, pelo nome. */
   function campos(b, l, r, c, k) {
     if (k === "medalha") return NIVEIS.indexOf(l) > NIVEIS.indexOf(r) ? l : r;
@@ -119,6 +126,8 @@
     if (k === "vezes" || k === "vitorias") return soma(b, l, r, c);
     if (k === "aberto" || k === "tubo") return maior(l, r);
     if (!eOb(l) || !eOb(r)) return eOb(r) ? r : l;
+    if (k === "camp") return campeonato(l, r);
+    if (k === "tacas") return porChave(b, l, r, c, (x, y, z) => menor(y, z)); /* o melhor lugar em que se acabou um campeonato, em cada nível */
     if (Array.isArray(l.e) && Array.isArray(r.e)) return l.d !== r.d ? (String(l.d) > String(r.d) ? l : r) : Object.assign({}, l, "total" in r ? (num(l.ms) && l.ms <= r.ms ? {} : r) : { ms: menor(l.ms, r.ms) }, { e: [0, 1, 2].map(i => +!!(l.e[i] || r.e[i])) });
     if ("ult" in l && "ult" in r && "n" in l) { const [ult, n] = seguidos([l.ult, l.n], [r.ult, r.n]); return Object.assign({}, r, { ult, n }); }
     if ("pos" in l || "pos" in r) { const [m, o] = num(l.pos) > 0 && !(num(r.pos) > 0 && (r.pos < l.pos || (r.pos === l.pos && num(r.de) >= num(l.de)))) ? [l, r] : [r, l]; return Object.assign({}, o, m, { vezes: soma(ob(b).vezes, l.vezes, r.vezes, c), vitorias: soma(ob(b).vitorias, l.vitorias, r.vitorias, c) }); }
