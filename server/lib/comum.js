@@ -5,7 +5,7 @@ export const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 export const falha = (status, erro) => json({ erro }, status);
 export const hoje = () => new Date().toISOString().slice(0, 10);
-export const agora = () => new Date().toISOString().slice(0, 19).replace("T", " ");
+export const agora = (t = Date.now()) => new Date(t).toISOString().slice(0, 19).replace("T", " ");
 
 /* Lê o corpo JSON com um limite de tamanho (os registos de jogadas mais longos andam pelas dezenas de KB). */
 export async function corpo(request, max = 300000) {
@@ -43,7 +43,8 @@ const TABELAS_AMIGOS = [
   "CREATE TABLE IF NOT EXISTS corridas (conta INTEGER NOT NULL, dia TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (conta, dia))",
   /* O progresso de cada conta (functions/api/progresso.js): dados no formato do código de js/backup.js; v sobe a cada escrita. */
   "CREATE TABLE IF NOT EXISTS progresso (conta INTEGER PRIMARY KEY, v INTEGER NOT NULL, dados TEXT NOT NULL, quando TEXT NOT NULL, desligado INTEGER NOT NULL DEFAULT 0)",
-  /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. */
+  /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. As corridas de Bólide com amigos também cá estão:
+     mesa é o código da sala em número negativo, e mao a corrida (functions/api/corrida.js). */
   "CREATE TABLE IF NOT EXISTS partidas (conta INTEGER NOT NULL, mesa INTEGER NOT NULL, mao INTEGER NOT NULL, quando TEXT NOT NULL, ganhou INTEGER NOT NULL, PRIMARY KEY (conta, mesa, mao))",
   /* Avisos no telemóvel (server/lib/avisos.js), um por sessão. Saem com ela, seja qual for a maneira como acaba (sair, mudar a palavra-passe, apagar a conta). */
   "CREATE TABLE IF NOT EXISTS avisos (sessao TEXT PRIMARY KEY REFERENCES sessoes (chave) ON DELETE CASCADE, destino TEXT NOT NULL UNIQUE, chave TEXT NOT NULL, segredo TEXT NOT NULL, quando TEXT NOT NULL)",

@@ -45,6 +45,7 @@ export class Corrida extends DurableObject {
     const o = await request.json();
     if (u.pathname === "/criar") return S.existe ? responde({ erro: "existe" }, 409) : responde(S.cria(o.codigo, o));
     if (u.pathname === "/entrar") { const r = S.existe ? S.entra(o) : { erro: "fechou" }; return responde(r, r.erro === "fechou" ? 404 : r.erro ? 409 : 200); }
+    if (u.pathname === "/contar") return S.existe ? responde(S.porContar(o.ate)) : responde({ erro: "fechou" }, 404);
     return responde({ erro: "?" }, 404);
   }
 

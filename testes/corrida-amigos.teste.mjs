@@ -30,13 +30,14 @@ const conta = async alcunha => { const senha = crypto.randomUUID(), { s, d } = a
 const cria = async (sessao, opc, ok = 200) => { const { s, d } = await pede("POST", "corrida", { acao: "criar", opc }, sessao); assert.equal(s, ok, JSON.stringify(d)); return d; };
 const entra = async (codigo, nome, ok = 200, o, sessao) => { const { s, d } = await pede("POST", "corrida", { acao: "entrar", codigo, nome, ...o }, sessao); assert.equal(s, ok, JSON.stringify(d)); return d; };
 const resumo = codigo => pede("GET", "corrida?codigo=" + codigo);
+const bd = q => JSON.parse(execFileSync(process.execPath, [W, "d1", "execute", "sala-de-espera", "--local", "--persist-to", estado, "--json", "--command", q, "-c", "wrangler.toml"], { env, cwd: dir, stdio: ["ignore", "pipe", "ignore"] }))[0].results;
 /* Uma ligação em direto. fecho: o código com que o servidor a fechou (1006: nem a abriu); ate(f): espera por uma mensagem de texto em que f dê verdade. */
 const abertas = new Set();
 function liga(codigo, ola, Origin = SITE) {
   const ws = new WebSocket(SITE.replace("http", "ws") + "/api/corrida?codigo=" + codigo, { headers: { Origin } }), chegou = [], olha = new Set(), l = { ws, chegou, sala: null, diz: d => ws.send(typeof d === "string" || d instanceof Uint8Array ? d : JSON.stringify(d)), bytes: () => {} }; ws.binaryType = "arraybuffer"; abertas.add(ws); ws.onerror = () => {};
   ws.onmessage = e => { if (typeof e.data !== "string") return l.bytes(e.data); const m = e.data === "." ? { t: "." } : JSON.parse(e.data); if (m.t === "sala") l.sala = m; chegou.push(m); for (const f of olha) f(m); };
   l.fecho = new Promise(r => { ws.onclose = e => { abertas.delete(ws); l.codigo = e.code; r(e.code); }; }); l.aberta = new Promise((r, e) => { ws.onopen = () => { if (ola) l.diz({ t: "ola", v: N.VERSAO, ...ola }); r(l); }; l.fecho.then(c => e(new Error("não abriu: " + c))); }); l.aberta.catch(() => {});
-  l.ate = (f, quem = "") => { const j = chegou.find(f); return j ? Promise.resolve(j) : new Promise((r, e) => { const g = m => { if (f(m)) { olha.delete(g); clearTimeout(t); r(m); } }, t = setTimeout(() => { olha.delete(g); e(new Error("não chegou: " + (quem || f) + "\n" + JSON.stringify(chegou.slice(-3)))); }, 8000); olha.add(g); }); }; return l;
+  l.ate = (f, quem = "", ms = 8000) => { const j = chegou.find(f); return j ? Promise.resolve(j) : new Promise((r, e) => { const g = m => { if (f(m)) { olha.delete(g); clearTimeout(t); r(m); } }, t = setTimeout(() => { olha.delete(g); e(new Error("não chegou: " + (quem || f) + "\n" + JSON.stringify(chegou.slice(-3)))); }, ms); olha.add(g); }); }; return l;
 }
 const naSala = async (codigo, q) => { const l = await liga(codigo, { b: q.bilhete }).aberta; await l.ate(m => m.t === "sala"); l.id = q.id; return l; };
 after(() => { for (const w of abertas) w.close(); });
@@ -76,6 +77,18 @@ test("cabem dez pessoas; quem sai volta ao seu lugar; quem foi retirado não vol
 
 test("quarenta salas por dia e por conta; apagar a conta leva esse registo", async () => {
   const c = await conta("Abre Muitas"); for (let j = 0; j < 40; j++) await cria(c.sessao, {}); assert.match((await cria(c.sessao, {}, 429)).erro, /muitas salas/); await cria((await conta("Outra Pessoa")).sessao, {});
-  const bd = q => JSON.parse(execFileSync(process.execPath, [W, "d1", "execute", "sala-de-espera", "--local", "--persist-to", estado, "--json", "--command", q, "-c", "wrangler.toml"], { env, cwd: dir, stdio: ["ignore", "pipe", "ignore"] }))[0].results; assert.deepEqual(bd("SELECT n FROM corridas ORDER BY n DESC LIMIT 1"), [{ n: 41 }]);
+  assert.deepEqual(bd("SELECT n FROM corridas ORDER BY n DESC LIMIT 1"), [{ n: 41 }]);
   assert.equal((await pede("DELETE", "conta", { senha: c.senha }, c.sessao)).s, 204); assert.equal(bd("SELECT n FROM corridas WHERE n > 40").length, 0);
+});
+
+/* Um aparelho sem ecrã (js/logic/aparelho.js), a conduzir à velocidade verdadeira. */
+function conduz(l, arte) {
+  const a = aparelho({ agora: () => performance.now(), envia: d => { if (l.ws.readyState === 1) l.ws.send(d); }, novas() {} }), anda = () => { const { R } = a; if (!R || !a.t0 || a.alvo() < 0) return; a.larga(); B.usa(a.cfg.pista); for (let f = Math.min(600, Math.floor(a.alvo()) - R.k); f > 0; f--) a.passo(a.eu.fim ? undefined : B.piloto(a.eu.c, arte)); R.avisos.length = 0; }, t = setInterval(anda, 16);
+  l.bytes = b => a.bytes(b); l.ws.addEventListener("close", () => clearInterval(t)); l.ws.addEventListener("message", e => { if (typeof e.data !== "string" || e.data === ".") return; const m = JSON.parse(e.data); if (m.t === "corrida") { a.monta(m, l.id); l.diz({ t: "pronto", r: m.r }); } else if (m.t === "partida") a.partida(m); else if (m.t === "tabela") a.aplica(m); }); for (let k = 0; k < 5; k++) a.pergunta(); return a;
+}
+test("uma corrida inteira: a classificação é a mesma nos dois, e os pontos chegam uma vez à época de cada um", async () => {
+  const contas = [await conta("Vai À Frente"), await conta("Vai Atrás")], s = await cria(contas[0].sessao, { pista: "tropico", voltas: 1, carros: 0 }), l = [await naSala(s.codigo, s), await naSala(s.codigo, await entra(s.codigo, "", 200, {}, contas[1].sessao))], a = l.map((q, j) => conduz(q, .97 - .05 * j)), minha = async c => (await pede("GET", "epoca", null, c.sessao)).d.gente.find(x => x.eu), escreve = () => pede("POST", "corrida", { acao: "conta", codigo: s.codigo });
+  assert.equal((await escreve()).s, 204, "ainda não há nada para escrever"); await l[0].ate(m => m.t === "sala" && m.gente.length === 2); l[0].diz({ t: "comeca" }); const fim = await Promise.all(l.map(q => q.ate(m => m.t === "tabela" && m.fim, "o fim da corrida", 130e3))); assert.deepEqual(fim[1], fim[0]); assert.deepEqual(fim[0].l.map(q => [q[0], q[1], q[4] / 1000]), a.map(q => [q.eu.n, 1, Math.round(q.eu.fim * 1000) / 1000]), "com os tempos que cada um mediu");
+  await Promise.all(l.map(q => q.ate(m => m.t === "sala" && m.epoca === 1, "há uma corrida por escrever"))); assert.deepEqual((await Promise.all(contas.map(minha))).map(x => x.pontos), [0, 0]); assert.deepEqual((await Promise.all([escreve(), escreve()])).map(r => r.s), [204, 204], "os dois telemóveis podem pedir ao mesmo tempo"); await l[1].ate(m => m.t === "sala" && m.r === 1 && m.fase === "sala" && m.epoca === 0, "já está escrita");
+  assert.deepEqual((await Promise.all(contas.map(minha))).map(x => [x.pontos, x.corridas, x.mesa]), [[6, [6, 1, 1], null], [2, [2, 0, 1], null]]); assert.equal((await pede("DELETE", "conta", { senha: contas[1].senha }, contas[1].sessao)).s, 204); assert.deepEqual(bd("SELECT mesa < 0 AS corrida, mao, ganhou FROM partidas"), [{ corrida: 1, mao: 1, ganhou: 1 }], "apagar a conta leva as corridas dela"); for (const q of l) q.ws.close();
 });

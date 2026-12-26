@@ -2,11 +2,11 @@
    O servidor (server/lib/epoca.js) faz as contas com estes números, e a app (js/epoca.js) explica-os. Os pontos de cada pessoa são os mesmos
    seja quem for a ver a tabela: só muda com quem ela se compara. O casino fica de fora, de propósito.
      Desafio do dia e Fuga do dia: 5 a 10 por jogo ganho, conforme o resultado, e 2 por acabar sem ganhar.
-     Duelos com amigos e partidas de cartas ou Dominó à mesa com alguém: contam as três melhores de cada dia.
+     Duelos com amigos, partidas de cartas ou Dominó à mesa com alguém e corridas de Bólide com amigos: de cada um, contam as três melhores de cada dia.
      Outros jogos do ranking online: 3 por cada jogo diferente, uma vez por dia. */
 (function (G) {
   "use strict";
-  const L = G.SalaLogica, INICIO = "2026-12", PERDEU = 2, POR_DIA = 3, DUELO = { v: 6, e: 3, d: 2 }, MESA = { v: 6, d: 2 }, OUTRO = 3;
+  const L = G.SalaLogica, INICIO = "2026-12", PERDEU = 2, POR_DIA = 3, DUELO = { v: 6, e: 3, d: 2 }, MESA = { v: 6, d: 2 }, CORRIDA = { v: 6, d: 2 }, OUTRO = 3; /* CORRIDA: v a quem ficar à frente das outras pessoas, d a quem acabar atrás */
   /* Resultado mínimo (o que o servidor calculou) para 10, 9, 8, 7 e 6 pontos; uma vitória abaixo disso vale 5.
      Sudoku: até 6, 10, 16, 22 e 28 minutos sem erros. Minas: até 2:24, 3:12, 4:00, 6:09 e 8:53. Ganhar o Solitário já é difícil: vale sempre 10. */
   const DIA = {
@@ -29,5 +29,5 @@
     l.forEach((x, i) => { x.pos = i && l[i - 1].pontos === x.pontos ? l[i - 1].pos : i + 1; });
     return l;
   }
-  L.epoca = { INICIO, PERDEU, POR_DIA, DUELO, MESA, OUTRO, DIA, FUGA, OUTROS, MES, soma, dias, fechada, lugares };
+  L.epoca = { INICIO, PERDEU, POR_DIA, DUELO, MESA, CORRIDA, OUTRO, DIA, FUGA, OUTROS, MES, soma, dias, fechada, lugares };
 })(typeof globalThis !== "undefined" ? globalThis : self);

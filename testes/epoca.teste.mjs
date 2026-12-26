@@ -6,6 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { arranca, pagina } from "./ajuda.mjs";
 import { tabela, podeVer, E } from "../server/lib/epoca.js";
 import { tabelasAmigos, apagarContaSQL, limpar } from "../server/lib/comum.js";
+import { onRequestPost as corrida } from "../functions/api/corrida.js";
+import { mundo } from "./ajuda-corrida.mjs";
 
 /* ---------- As contas ---------- */
 const db = new DatabaseSync(":memory:"); for (const f of ["online", "moderacao"]) db.exec(fs.readFileSync("server/" + f + ".sql", "utf8"));
@@ -51,6 +53,23 @@ test("duelos, mesas e outros jogos têm um máximo por dia, e a soma e os lugare
   dia(3, "palavras", ESTE + "-05", 1000); dia(4, "palavras", ESTE + "-05", 1000);
   t = await ver(1); assert.deepEqual(t.de.Carla.outros, [9, 3]); assert.deepEqual(t.gente.map(x => [x.alcunha, x.pos, x.pontos, x.eu]), [["Carla", 1, 37, false], ["Ana", 2, 21, true], ["Bento", 3, 13, false]], "o Dinis só é amigo do Bento");
   assert.equal((await ver(2)).de.Ana.pontos, 21, "os pontos são os mesmos em todas as tabelas"); assert.equal((await ver(3)).gente.length, 2);
+});
+
+test("as corridas com amigos contam à parte das mesas, também com as três melhores de cada dia", async () => {
+  limpa(); amigo(1, 2, "2020-01-01 00:00:00"); const d = ESTE + "-05 10:00:0", partida = (...l) => db.prepare("INSERT INTO partidas VALUES (?, ?, ?, ?, ?)").run(...l);
+  for (let i = 0; i < 5; i++) { partida(1, -77, i, d + i, i % 2); partida(1, 77, i, d + i, 1); } partida(2, -77, 1, d + 1, 0);
+  const { Ana, Bento } = (await ver(1)).de; assert.deepEqual([Ana.corridas, Ana.mesa, Ana.pontos], [[14, 2, 3], [18, 3, 3], 32]); assert.deepEqual([Bento.corridas, Bento.mesa, Bento.pontos], [[2, 0, 1], null, 2]);
+});
+
+/* O pedido da app, a sala a sério (corridas/sala.js, com telemóveis a fingir) e a base. O caminho entre eles na Cloudflare está em corrida-amigos.teste.mjs. */
+test("o resultado de uma corrida vem da sala, seja quem for a pedir, e escreve-se uma só vez", async () => {
+  limpa(); amigo(1, 2, "2020-01-01 00:00:00"); const m = mundo(), p = (nome, arte, conta) => m.entra(nome, { arte, conta, certo: true }); p("Ana", .94, 1); p("Apagada", .91, 99); p("Bento", .88, 2); m.anda(1500); m.corrida(); m.sala.d.epoca[0].em = Date.parse(ESTE + "-05T23:59:58Z");
+  let avaria = false; const salas = { idFromName: c => c, get: c => ({ fetch: async (url, o) => c === "7KQ2M9X" && url.endsWith("/contar") ? Response.json(m.sala.porContar(JSON.parse(o.body).ate)) : Response.json({ erro: "fechou" }, { status: 404 }) }) };
+  const pede = async o => (await corrida({ request: new Request("https://sala.example/api/corrida", { method: "POST", body: JSON.stringify({ acao: "conta", codigo: "7KQ2M9X", ...o }) }), env: { CORRIDAS: salas, DB: { ...env.DB, prepare: s => { if (avaria) throw new Error("sem base"); return env.DB.prepare(s); } } } })).status, linhas = () => db.prepare("SELECT conta, mesa < 0 AS corrida, mao, quando, ganhou FROM partidas ORDER BY conta").all().map(r => Object.values(r));
+  assert.deepEqual([await pede({ codigo: "ZZZZZZZ" }), await pede({ codigo: "<b>" }), await pede({ codigo: null }), linhas().length], [404, 404, 404, 0]);
+  avaria = true; console.error = ((antes) => () => { console.error = antes; })(console.error); assert.equal(await pede(), 503); avaria = false; assert.equal(m.sala.porContar(0).length, 1, "o que não se escreveu continua à espera na sala");
+  assert.equal(await pede({ r: 9, l: [[2, 1]], conta: 2, ganhou: 1 }), 204); const certo = [[1, 1, 1, ESTE + "-05 23:59:58", 1], [2, 1, 1, ESTE + "-05 23:59:58", 0]]; assert.deepEqual(linhas(), certo, "o que vem no pedido não interessa, e uma conta apagada não volta a existir"); assert.equal(m.sala.porContar(0).length, 0);
+  assert.equal(await pede(), 204); m.sala.d.epoca.push({ r: 1, em: Date.now(), l: [[2, 1]] }); assert.equal(await pede(), 204); assert.deepEqual(linhas(), certo, "a mesma corrida não se escreve duas vezes"); const { Ana, Bento } = (await ver(1)).de; assert.deepEqual([Ana.corridas, Bento.corridas], [[6, 1, 1], [2, 0, 1]]);
 });
 
 test("numa época fechada só entra quem já era amigo; uma alcunha oculta não sai; apagar a conta leva tudo", async () => {

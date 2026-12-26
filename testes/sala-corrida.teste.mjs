@@ -97,6 +97,28 @@ test("o que chega da corrida não mexe no circuito em que se anda a treinar", ()
   const m = mundo({ carros: 4 }), [, ana] = cheia(m, 2, ["casa"]); m.anda(1500); m.comeca(); m.segundos(8); const ouve = ana.a.bytes; let n = 0; ana.a.bytes = b => { B.usa("linha"); ouve(b); assert.equal(B.pista().id, "linha"); n++; }; m.anda(2000); assert.ok(n > 10);
 });
 
+/* A época do mês (server/lib/epoca.js): a sala guarda quem acabou cada corrida até o site o escrever. Cada linha: [conta, ficou à frente das outras pessoas?]. */
+const porEscrever = m => m.sala.porContar(0).map(q => [q.r, [...q.l].sort((a, b) => a[0] - b[0])]), certinho = (arte, conta) => ({ arte, conta, certo: true });
+test("para a época do mês conta quem leva o carro até à meta, e ganha quem ficar à frente das outras pessoas", () => {
+  /* a Ana, sem conta, é a primeira das pessoas; a Marta deixou o carro ao computador a meio; a Inês só ficou sem rede nos últimos segundos */
+  let m = mundo({ carros: 8 }), ze = m.entra("Zé", certinho(.9, 702)), rui = m.entra("Rui", certinho(.84, 701)), marta = m.entra("Marta", certinho(.92, 703)), ines = m.entra("Inês", certinho(.87, 704)); m.entra("Ana", certinho(.94)); m.anda(1500); m.comeca(); m.segundos(20); marta.esconde(true);
+  const { P } = m.sala.R, k = m.carro(ines); m.ate(() => k.c.voltas === 1 && P.L - k.c.dist < 300, "a meta da Inês"); ines.corta(); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); assert.ok(igual(m).find(q => q[0] === m.sala.cfg.gente.findIndex(g => g.n === "Marta") + m.sala.cfg.lugar - 1)[4] > 0, "o carro da Marta chegou, sem ela"); assert.deepEqual(porEscrever(m), [[1, [[701, 0], [702, 0], [704, 0]]]]);
+  /* quem ganha e sai logo não perde os pontos; quem desiste não os tem */
+  m = mundo(); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); marta = m.entra("Marta", certinho(.9, 703)); m.anda(1500); m.comeca(); m.segundos(20); marta.diz({ t: "sai" }); m.ate(() => m.carro(rui).fim, "a chegada do Rui"); rui.diz({ t: "sai" }); m.ate(() => m.sala.fase === "sala", "fim"); assert.deepEqual(porEscrever(m), [[1, [[701, 1], [702, 0]]]]);
+  /* sozinho não conta; e, na corrida a seguir, sim */
+  m = mundo({ carros: 4 }); rui = m.entra("Rui", certinho(.94, 701)); ze = m.entra("Zé", certinho(.88, 702)); m.anda(1500); m.comeca(); m.segundos(20); ze.esconde(true); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); assert.deepEqual([porEscrever(m), rui.sala.epoca], [[], 0]); ze.esconde(false); m.anda(500); m.corrida(); assert.deepEqual(porEscrever(m), [[2, [[701, 1], [702, 0]]]]);
+  /* só com gente sem conta não há nada que escrever */
+  m = mundo(); m.entra("Rui", certinho(.94)); m.entra("Zé", certinho(.88)); m.anda(1500); m.corrida(); assert.deepEqual(porEscrever(m), []);
+});
+
+test("o resultado espera na sala até estar escrito na época, mesmo que ela adormeça, e os telemóveis só sabem que falta escrevê-lo", () => {
+  const m = mundo(), rui = m.entra("Rui", certinho(.94, 70123)), ze = m.entra("Zé", certinho(.88, 70456)), ouviu = []; for (const p of [rui, ze]) { const { L } = p, { envia } = L; L.envia = d => { ouviu.push(typeof d === "string" ? d : d instanceof Uint8Array ? "" : JSON.stringify(d)); envia(d); }; } m.anda(1500); m.corrida(); const fim = m.t;
+  const [q] = m.sala.porContar(0); assert.ok(q.em <= fim && q.em > fim - 5000, "a hora é a do fim da corrida"); assert.deepEqual([rui.sala.epoca, ze.sala.epoca], [1, 1]); assert.ok(ouviu.length > 20 && !ouviu.some(d => /70123|70456/.test(d)), "as contas não saem do servidor"); m.adormece(); assert.equal(m.sala.porContar(0).length, 1);
+  m.corrida(); assert.deepEqual(m.sala.porContar(0).map(q => q.r), [1, 2]); assert.deepEqual(m.sala.porContar(1).map(q => q.r), [2], "o que já está escrito esquece-se"); assert.equal(m.sala.porContar(2).length, 0); m.anda(300); assert.deepEqual([rui.sala.epoca, ze.sala.epoca, JSON.parse(m.disco.d).epoca], [0, 0, []]);
+  /* se nunca ninguém vier escrever, a lista não cresce sem fim */
+  for (let j = 0; j < 40; j++) m.sala.d.epoca.push({ r: 3 + j, em: m.t, l: [[1, 1]] }); m.sala.d.r = 50; m.corrida(); const l = m.sala.porContar(0); assert.ok(l.length <= 20 && l[l.length - 1].r === 51, "ficam as últimas: " + l.length);
+});
+
 /* As contas da corrida têm de ser as mesmas em todos os aparelhos. Quem tem uma versão antiga da app não pode correr com quem tem a nova: a sala recusa-a (código 4006) e a app pede para ser atualizada. Um circuito novo também conta, porque a app antiga não o tem. */
 test("se as contas da corrida ou o que vai pela rede mudarem, a VERSAO de js/logic/rede.js tem de subir", () => {
   const h = createHash("sha256"); for (const pista of OPCOES.pista) for (const nivel of ["facil", "extremo"]) {

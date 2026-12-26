@@ -2,8 +2,9 @@
    GET ?codigo=          - de quem é a sala e quem lá está (sem sessão, para mostrar a quem abre o convite)
    GET ?codigo=, Upgrade - a ligação em direto (WebSocket). O bilhete vai na primeira mensagem, nunca no endereço.
    POST { acao, ... }    - criar { opc, cor } (com conta) | entrar { codigo, nome, cor, bilhete }; respondem { codigo, id, bilhete }
+                           conta { codigo }: há corridas acabadas para escrever na época do mês; não responde nada
    Para abrir uma sala é preciso conta; para entrar basta o código e um nome. Quem tem conta entra com a alcunha. */
-import { json, falha, corpo, hoje, contaDoPedido, tabelasAmigos, alcunhaNova, moderada, PROIBIDA, OCULTA, SEM_SESSAO } from "../../server/lib/comum.js";
+import { json, falha, corpo, hoje, agora, contaDoPedido, tabelasAmigos, alcunhaNova, moderada, PROIBIDA, OCULTA, SEM_SESSAO } from "../../server/lib/comum.js";
 import { novoCodigoMesa } from "../../server/lib/mesas.js";
 
 const SALAS_DIA = 40; /* salas novas por conta e por dia */
@@ -24,9 +25,22 @@ export async function onRequestGet({ request, env }) {
   } catch (e) { return avariou(e); }
 }
 
+/* As corridas acabadas passam da sala para a época do mês (server/lib/epoca.js). O pedido só diz qual é a sala: quem correu e quem ganhou é ela que sabe. Enquanto não estiver tudo escrito, a sala não se
+   esquece de nada, e a mesma corrida escrita duas vezes fica igual. Só entram contas que ainda existam. contar(ate): esquece até essa corrida e devolve as que faltam. */
+async function escreve(env, codigo, contar) {
+  for (let ate = 0, k = 0; k < 5; k++) {
+    const r = await contar(ate); if (!r.ok) return false; const l = await r.json(); if (!l.length) break; await tabelasAmigos(env);
+    await env.DB.prepare("INSERT INTO partidas (conta, mesa, mao, quando, ganhou) SELECT c.id, ?1, q.value ->> 1, q.value ->> 2, q.value ->> 3 FROM json_each(?2) q JOIN contas c ON c.id = q.value ->> 0 WHERE true ON CONFLICT DO NOTHING")
+      .bind(-1 - parseInt(codigo, 36), JSON.stringify(l.flatMap(c => c.l.map(([conta, ganhou]) => [conta, c.r, agora(c.em), ganhou])))).run();
+    ate = l[l.length - 1].r;
+  }
+  return true;
+}
+
 export async function onRequestPost({ request, env }) {
-  const b = await corpo(request, 1000); if (!b || typeof b !== "object") return falha(400, NAO);
-  const c = await contaDoPedido(request, env), pede = (codigo, onde, o) => sala(env, codigo, request).fetch("https://sala/" + onde, { method: "POST", body: JSON.stringify(o) }), alcunha = c && (c.oculta ? OCULTA : c.alcunha), cor = typeof b.cor === "string" ? b.cor : "";
+  const b = await corpo(request, 1000); if (!b || typeof b !== "object") return falha(400, NAO); const pede = (codigo, onde, o) => sala(env, codigo, request).fetch("https://sala/" + onde, { method: "POST", body: JSON.stringify(o) });
+  if (b.acao === "conta") { const codigo = normCorrida(b.codigo); try { return codigo && await escreve(env, codigo, ate => pede(codigo, "contar", { ate })) ? new Response(null, { status: 204 }) : falha(404, FECHOU); } catch (e) { return avariou(e); } }
+  const c = await contaDoPedido(request, env), alcunha = c && (c.oculta ? OCULTA : c.alcunha), cor = typeof b.cor === "string" ? b.cor : "";
   try {
     if (b.acao === "criar") {
       if (!c) return falha(401, SEM_SESSAO); await tabelasAmigos(env);

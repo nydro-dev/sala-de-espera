@@ -19,13 +19,14 @@ const PREPARA = 20 * SEG, AVISO = .7 * SEG, LUZ1 = .9 * SEG, LUZ = .6 * SEG; /* 
 const CALADO = 2.5 * SEG, DONO = 60 * SEG, FORA = 5 * 60 * SEG, NUNCA = 20 * SEG, VAZIA = 10 * 60 * SEG, VELHA = 12 * 3600 * SEG; /* sem notícias, o computador pega no carro; quem manda e saiu passa a vez; quem saiu perde o lugar (há de poder ir mandar o convite aos amigos e voltar); quem o pediu e nunca se ligou; sala sem ninguém; idade máxima */
 const prazo = g => g.visto ? FORA : NUNCA;
 const RESTO = 25, ATRASO = 150; /* segundos de corrida a dar aos carros do computador depois de acabarem as pessoas, e a toda a gente depois de haver vencedor */
+const LARGOU = 10, EPOCA = 20; /* para a época do mês: segundos com o computador ao volante que se perdoam a quem perde a ligação mesmo antes da meta; e quantas corridas podem esperar que o site as escreva */
 const opcoes = (o, antes) => { const r = Object.assign({}, antes); for (const k in OPCOES) if (o && OPCOES[k].includes(o[k])) r[k] = o[k]; return r; };
 export const DE_ORIGEM = { pista: "barlavento", voltas: 3, nivel: "medio", carros: 6, partida: "meio" };
 
 /* x: { agora(), sorte() de 0 a 1, bilhete(), guarda(dados), acorda(ms ou 0), relogio(ligado), apaga() }. d: o que ficou guardado, se a sala já existia. */
 export class Sala {
   constructor(x, d) {
-    this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, criador: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [] }; /* vazia: desde quando não há ninguém ligado */
+    this.x = x; this.d = d || { codigo: "", criada: x.agora(), vazia: x.agora(), dono: 0, criador: 0, opc: Object.assign({}, DE_ORIGEM), gente: [], prox: 1, r: 0, ordem: [], ultima: null, tirados: [], epoca: [] }; /* vazia: desde quando não há ninguém ligado; epoca: os resultados por escrever, [{ r, em (ms), l: [[conta, 1 se ganhou]] }] */
     this.on = new Map(); /* id da pessoa -> { L, fora, ouvida, pronto, vez } */ this.fase = "sala"; this.R = null; this.cfg = null;
   }
   get existe() { return !!this.d.codigo; }
@@ -84,7 +85,7 @@ export class Sala {
 
   /* ---------- Mensagens ---------- */
   manda(x) { const s = typeof x === "string" || x instanceof Uint8Array ? x : JSON.stringify(x); for (const o of this.on.values()) if (o.L) o.L.envia(s); }
-  estado() { const d = this.d; return { t: "sala", codigo: d.codigo, fase: this.fase, dono: d.dono, opc: d.opc, r: d.r, gente: d.gente.filter(g => g.visto).map(g => { const o = this.ligada(g.id); return { id: g.id, n: g.n, c: g.c, p: g.p, l: o ? 1 : 0, f: o && o.fora ? 1 : 0 }; }) }; }
+  estado() { const d = this.d; return { t: "sala", codigo: d.codigo, fase: this.fase, dono: d.dono, opc: d.opc, r: d.r, epoca: d.epoca.length, gente: d.gente.filter(g => g.visto).map(g => { const o = this.ligada(g.id); return { id: g.id, n: g.n, c: g.c, p: g.p, l: o ? 1 : 0, f: o && o.fora ? 1 : 0 }; }) }; }
   todos() { const e = this.estado(); for (const [id, o] of this.on) if (o.L) o.L.envia(Object.assign({ eu: id }, e)); }
   texto(L, m) {
     const id = L.id, o = this.on.get(id), g = this.pessoa(id); if (!o || !g) return; o.ouvida = this.x.agora(); const d = this.d, dono = d.dono === id;
@@ -102,7 +103,7 @@ export class Sala {
     if (tipo === N.HORA && v.byteLength === 9) { L.envia(new Uint8Array(N.resposta(v.getFloat64(1), this.x.agora()))); return; }
     if (tipo !== N.CARRO || v.byteLength !== 2 + N.TAM || !o || !this.R || this.fase !== "corre") return; const k = this.carroDe(id); if (!k) return;
     if (v.getUint8(1) !== (o.vez & 255)) { if (k.auto && !o.fora) this.entrega(id); return; } /* de antes de o computador lhe ter pegado no carro */ o.ouvida = this.x.agora();
-    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - 180 || !this.podeSer(k, e)) return; if (k.auto) { k.auto = false; k.longe = N.longe(k, false); this.mudou = true; }
+    B.usa(this.cfg.pista); const e = N.le(v, 2, this.R.k); if (!e || e.q > this.R.k + 30 || e.q < this.R.k - 180 || !this.podeSer(k, e)) return; if (k.auto) { k.auto = false; if (!k.fim) k.so = Infinity; k.longe = N.longe(k, false); this.mudou = true; }
     e.n = k.n; k.longe.chega(e); const c = new DataView(new ArrayBuffer(N.TAM)); for (let j = 0; j < N.TAM; j++) c.setUint8(j, v.getUint8(2 + j)); c.setUint8(0, k.n); this.novas.set(k.n, c);
   }
   /* Ninguém aparece cem metros mais à frente de um momento para o outro: o que não pode ser não conta. */
@@ -123,14 +124,14 @@ export class Sala {
   parte() {
     const agora = this.x.agora(), R = this.R = Sala.monta(this.cfg), segura = 700 + this.x.sorte() * 1300; this.t0 = Math.round(agora + AVISO + LUZ1 + LUZ * 4 + segura); this.partida = JSON.stringify({ t: "partida", r: this.cfg.r, t0: this.t0, segura: Math.round(segura) });
     this.novas = new Map(); this.sombras = R.carros.map(k => N.sombra(k.n)); this.fimGente = 0; this.mudou = false; this.fase = "corre";
-    for (const k of R.gente) { const o = this.on.get(k.quem.id), pronto = o && o.L && !o.fora && o.pronto === this.cfg.r; if (o) { o.vez = 1; o.ouvida = this.t0; } k.auto = !pronto; if (pronto) k.longe = N.longe(k, false); }
+    for (const k of R.gente) { const o = this.on.get(k.quem.id), pronto = o && o.L && !o.fora && o.pronto === this.cfg.r; if (o) { o.vez = 1; o.ouvida = this.t0; } k.auto = !pronto; k.so = pronto ? Infinity : 0; k.conta = (this.pessoa(k.quem.id) || {}).conta || 0; if (pronto) k.longe = N.longe(k, false); } /* so: a partir de que segundo o carro vai sozinho (nunca: Infinity) */
     this.guarda(); this.manda(this.partida); this.todos(); this.x.relogio(true);
   }
 
   /* ---------- A corrida ---------- */
   carroDe(id) { return this.R && this.R.gente.find(k => k.quem.id === id) || null; }
   /* O computador pega no carro de quem se calou ou saiu do ecrã. Se a ligação caiu em cima da meta, a notícia dessa volta já não vem: conta-se à hora a que daqui se viu o carro passar. */
-  assume(k) { if (!k || k.auto) return; if (!k.fim && k.c.voltas - 1 > k.feitas) this.deuVolta(k, this.R.t - k.c.t); k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
+  assume(k) { if (!k || k.auto) return; if (!k.fim && k.c.voltas - 1 > k.feitas) this.deuVolta(k, this.R.t - k.c.t); if (!k.fim) k.so = this.R.t; k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
   /* E devolve-o: o aparelho fica a saber onde ele está, e o computador só o larga quando chegar a primeira notícia de quem o conduz. */
   entrega(id) {
     const k = this.carroDe(id), o = this.ligada(id); if (!k || !o || !k.auto || o.pronto !== this.cfg.r) return; const t = this.x.agora(); if (o.dada && t - o.dada < 400) return; o.dada = t;
@@ -159,7 +160,16 @@ export class Sala {
   tabela(fim) { const R = this.R, ms = t => Math.round(t * SEG); return JSON.stringify({ t: "tabela", r: this.cfg.r, fim: fim ? 1 : 0, l: R.ordem.map(k => [k.n, k.feitas, ms(k.tVolta), ms(k.melhor), ms(k.fim), k.auto ? 1 : 0]) }); }
   termina() {
     const R = this.R, d = this.d; this.x.relogio(false); this.fase = "sala";
-    if (R) { this.acerta(); const t = this.tabela(true); d.ultima = t; if (R.vencedor) { d.ordem = R.ordem.filter(k => k.gente).map(k => k.quem.id); for (const k of R.gente) { const g = this.pessoa(k.quem.id); if (g && k.fim) g.p += PONTOS[k.pos - 1] || 0; } } this.manda(t); }
+    if (R) { this.acerta(); const t = this.tabela(true); d.ultima = t; if (R.vencedor) { d.ordem = R.ordem.filter(k => k.gente).map(k => k.quem.id); for (const k of R.gente) { const g = this.pessoa(k.quem.id); if (g && k.fim) g.p += PONTOS[k.pos - 1] || 0; } } this.manda(t); this.paraEpoca(); }
     this.R = null; this.arruma(); this.guarda(); this.todos();
   }
+
+  /* ---------- A época do mês ----------
+     Conta quem levou o carro até à meta, se mais alguém o tiver feito, e ganha quem ficou à frente das outras pessoas. Quem não tem conta também é gente, mas não tem onde guardar pontos. */
+  paraEpoca() {
+    const { d, R } = this, l = R.ordem.filter(k => k.gente && k.fim && k.fim - k.so < LARGOU).map((k, j) => [k.conta, j ? 0 : 1]), contas = l.filter(([c]) => c);
+    if (l.length > 1 && contas.length) d.epoca = d.epoca.concat({ r: this.cfg.r, em: this.x.agora(), l: contas }).slice(-EPOCA);
+  }
+  /* O site (functions/api/corrida.js) vem cá buscar o que falta escrever. ate: até essa corrida já está escrito, e pode esquecer-se. */
+  porContar(ate) { const { d } = this, falta = d.epoca.filter(q => !(q.r <= ate)); if (falta.length < d.epoca.length) { d.epoca = falta; this.guarda(); this.todos(); } return falta; }
 }
