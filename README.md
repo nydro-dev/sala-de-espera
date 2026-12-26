@@ -63,7 +63,7 @@ Quem quiser liga os **Avisos dos duelos** em Amigos ou nas Definições, em cada
 
 É Web Push normal, sem bibliotecas (`server/lib/avisos.js`): cada mensagem vai cifrada para o aparelho (RFC 8291) e assinada (VAPID, RFC 8292). O par de chaves do servidor faz-se sozinho no primeiro uso e fica na tabela `avisos_chaves`; se for apagado, cada aparelho volta a inscrever-se da próxima vez que confirmar a inscrição (ao abrir a app, uma vez por semana). O servidor só manda pedidos aos serviços de avisos da Apple, da Google, da Mozilla e da Microsoft. Cada inscrição está presa a uma sessão e desaparece com ela.
 
-As tabelas (`amigos`, `convites`, `duelos`, `fantasmas`, `partidas`, `avisos`, `avisos_chaves` e as das mesas) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
+As tabelas (`amigos`, `convites`, `duelos`, `fantasmas`, `progresso`, `corridas`, `partidas`, `numeros`, `avisos`, `avisos_chaves` e as das mesas) criam-se sozinhas no primeiro pedido (`server/lib/comum.js`).
 
 ## Época com amigos (com conta)
 Uma tabela por mês, com todos os jogos, entre cada pessoa e os amigos da lista. Está na ardósia do menu e em Amigos. Os pontos de cada um são os mesmos em todas as tabelas.
