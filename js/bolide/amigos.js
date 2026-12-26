@@ -48,7 +48,7 @@ export function amigos(J) {
   /* ---------- O que chega ---------- */
   function texto(t) {
     if (t === ".") return; let m = null; try { m = JSON.parse(t); } catch (e) { return; }
-    if (m.t === "sala") chegouSala(m); else if (m.t === "corrida") chama(m); else if (m.t === "partida") { partida = m; ap.partida(m); } else if (m.t === "tabela") { tabela = m; aplica(m); }
+    if (m.t === "sala") chegouSala(m); else if (m.t === "corrida") chama(m); else if (m.t === "partida") { partida = m; ap.partida(m); } else if (m.t === "tabela") { tabela = m; aplica(m); } else if (m.t === "perdida") perdida(m.r);
   }
   function chegouSala(m) {
     const antes = sala, t = agora(); sala = m; tentou = 0; voltou = false; vigia = t;
@@ -63,6 +63,11 @@ export function amigos(J) {
     if (!fim && sala && sala.epoca) await OL.api("POST", "corrida", { acao: "conta", codigo: sala.codigo }); aEscrever = false;
   }
   function aplica(m) { const antes = ap.final; ap.aplica(m); if (m.fim && corrida && corrida.r === m.r) corrida = null; if (ap.final && !antes) { if (minha()) K.acabou(); if (J.aqui()) fundo(); } refaz(); }
+  /* A corrida em que se andava já não chega ao fim: o servidor recomeçou a meio, ou ficaram todos sem rede antes de partir. Volta-se à sala. */
+  function perdida(r) {
+    if (corrida && corrida.r === r) corrida = partida = tabela = null; if (!ap.cfg || ap.cfg.r !== r || ap.final) return; const X = minha(), corria = !!ap.eu; surda = false; ap.larguei(); if (X) J.menu(); else { if (J.aqui()) fundo(); refaz(true); }
+    if (corria) toast("A corrida ficou a meio, por uma falha na ligação. Podem começar outra.", 5000);
+  }
   /* As horas do servidor: umas perguntas seguidas, e fica-se com a resposta mais rápida. */
   function acertaHoras() { horasEm = agora(); for (let j = 0; j < 5; j++) setTimeout(() => { if (!fim) ap.pergunta(); }, j * 120); }
 

@@ -13,7 +13,7 @@ const conta = n => ({ online: { alcunha: CONTAS[n], sessao: String(n).repeat(43)
 function servidor() {
   let t = 0, parado = false, anda = false, marca = 0, n = 0; const agora = () => parado ? t : Date.now();
   const s = {
-    sala: null, rede: true, ligacoes: [], versao: VERSAO, escritas: [], avaria: false, nova() { s.sala = new Sala({ agora, sorte: () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, bilhete: () => "bilhete-" + ++n, guarda() {}, relogio(on) { anda = on; }, acorda(h) { marca = h; }, apaga() { s.sala = null; } }); }, get t() { return agora(); },
+    sala: null, rede: true, ligacoes: [], versao: VERSAO, escritas: [], avaria: false, nova(d) { s.sala = new Sala({ agora, sorte: () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, bilhete: () => "bilhete-" + ++n, guarda() {}, relogio(on) { anda = on; }, acorda(h) { marca = h; }, apaga() { s.sala = null; } }, d); }, get t() { return agora(); },
     async api(r) {
       const q = r.request(), u = new URL(q.url()), { sala } = s, j = (json, status = 200) => r.fulfill({ status, json }); if (!s.rede) return r.abort(); if (!u.pathname.endsWith("/corrida")) return j({ eu: "eu", dia: HOJE, amigos: [], pedidos: [], enviados: [], duelos: [], mesas: [] }); const existe = c => !!sala && sala.existe && c === CODIGO, fechou = () => j({ erro: "Esta corrida já fechou." }, 404);
       if (q.method() === "GET") return existe(u.searchParams.get("codigo")) ? j(sala.resumo()) : fechou(); const b = q.postDataJSON(), c = +((/Bearer (\d)/.exec(q.headers().authorization) || [])[1] || 0);
@@ -28,6 +28,8 @@ function servidor() {
     }),
     /* gente a fingir, para encher a sala: não conduz nem ouve */
     povoa(nomes) { for (const nome of nomes) s.sala.liga({ id: 0, envia() {}, fecha() {} }, s.sala.entra({ nome }).bilhete); s.sala.todos(); },
+    /* O servidor recomeça: só sabe o que tinha guardado, e as ligações caem todas. */
+    recomeca() { const d = JSON.parse(JSON.stringify(s.sala.d)); s.sala = null; anda = false; for (const L of s.ligacoes.splice(0)) L.ws.close({ code: 1012 }); s.nova(d); s.sala.confere(); },
     /* uma sala aberta pela Vera, que manda nela: quem está na página é convidado */
     daVera(opc = {}) { s.nova(); const L = { id: 0, envia() {}, fecha() {} }; s.sala.liga(L, s.sala.cria(CODIGO, { nome: CONTAS[8], conta: 8, opc: { voltas: 1, ...opc } }).bilhete); return L; },
     /* Daqui para a frente só o teste faz andar o tempo. */
@@ -154,6 +156,12 @@ test("a corrida pode começar sem se ter tocado em nada: o som e a inclinação 
   await p.locator(".bo-pessoa.eu").getByText("Rui").waitFor(); s.sala.texto(H, { t: "comeca" }); await p.locator('.bo[data-modo="partida"]').waitFor({ timeout: 60000 }); await som("suspended"); assert.deepEqual(await volante(), ["inclinar", false]);
   await p.touchscreen.tap(180, 300); await som("running"); await p.waitForTimeout(250); assert.deepEqual(await volante(), ["inclinar", true]); assert.equal(await p.evaluate(() => perguntas), 1, "pergunta-se uma vez só");
   await p.evaluate(() => Sala.audio().suspend()); await som("suspended"); await p.keyboard.press("ArrowUp"); await som("running"); assert.deepEqual(erros, []);
+});
+
+test("se o servidor recomeçar a meio da corrida, ou ainda na grelha, volta-se à sala a saber porquê, e pode-se começar outra", async () => {
+  const s = servidor(), { p, erros } = await abre({ api: s.api, antes: s.liga, guardado: { ...conta(7), bolide: { pedais: 2, vezes: 5, tipo: "amigos", sala: { voltas: 3, carros: 4, nivel: "facil", partida: "frente" } } } }), ana = { id: 0, envia() {}, fecha() {} }; await p.getByRole("button", { name: "Abrir uma sala" }).click(); await p.locator(".bo-convite").waitFor(); s.povoa(["Ana"]); await p.locator(".bo-pessoa").nth(1).waitFor(); await s.para(p);
+  const modo = async () => (await como(p)).modo, comeca = async () => { await p.getByRole("button", { name: "Começar" }).click(); await s.ate(async () => await modo() === "partida", "a grelha", 20, p); }, cai = async quando => { s.recomeca(); s.sala.liga(ana, s.sala.d.gente[1].b); await s.ate(async () => await modo() === "menu", "a sala, " + quando, 6, p); assert.equal(await p.locator("#toasts, .toast").getByText("A corrida ficou a meio, por uma falha na ligação. Podem começar outra.").count(), 1, quando); assert.deepEqual(await acoes(p), ["Começar", "Corrida", "Opções", "Sair"], quando); assert.deepEqual(await p.locator(".bo-pessoa b").allTextContents(), ["Rui", "Ana"]); await s.anda(6000, p); };
+  await comeca(); await s.ate(async () => await modo() === "corre", "a partida", 30, p); await s.anda(4000, p); await cai("a correr"); await comeca(); await cai("na grelha"); await comeca(); await s.ate(async () => await modo() === "corre", "a partida", 30, p); await s.anda(2000, p); const q = await como(p); assert.ok(q.t > 1.5 && q.carros.length === 4); assert.equal(s.sala.cfg.r, 3); assert.deepEqual(erros, []);
 });
 
 test("cabe tudo na corrida com amigos: a pausa e o resultado, em todos os ecrãs, a mandar e à espera", async () => {

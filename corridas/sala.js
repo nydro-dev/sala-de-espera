@@ -57,10 +57,13 @@ export class Sala {
   liga(L, bilhete) {
     const g = this.d.gente.find(q => q.b === bilhete); if (!g) return false; const antes = this.on.get(g.id); if (antes && antes.L && antes.L !== L) { const v = antes.L; antes.L = null; v.id = 0; v.fecha(4001, "noutro sitio"); }
     L.id = g.id; const o = antes || { vez: 0, pronto: 0 }; Object.assign(o, { L, fora: false, ouvida: this.x.agora() }); this.on.set(g.id, o); g.saiu = 0; g.visto = true; if (g.conta && g.conta === this.d.criador) this.d.dono = g.id; else if (this.semDono()) this.passaDono(); this.guarda(); this.todos();
-    if (this.fase !== "sala") { L.envia(this.cfg); if (this.fase === "corre") { L.envia(this.partida); L.envia(this.tabela()); } } else if (this.d.ultima) L.envia(this.d.ultima); return true;
+    if (this.fase !== "sala") { L.envia(this.cfg); if (this.fase === "corre") { L.envia(this.partida); L.envia(this.tabela()); } } else if (this.d.ultima) L.envia(this.d.ultima); else if (this.d.r) L.envia({ t: "perdida", r: this.d.r }); return true; /* perdida: a última corrida não chegou ao fim, porque o servidor recomeçou a meio ou ficaram todos sem ligação antes de partir */
   }
-  /* A Cloudflare adormece uma sala parada e guarda as ligações: ao acordar, voltam a pôr-se no sítio, sem ninguém dar por isso. */
-  retoma(L, id) { if (!this.pessoa(id)) return false; L.id = id; this.on.set(id, { L, vez: 0, pronto: 0, fora: false, ouvida: this.x.agora() }); return true; }
+  /* A Cloudflare adormece uma sala parada e guarda as ligações, mesmo que entretanto saia uma versão nova disto: ao acordar, voltam a pôr-se no sítio, sem ninguém dar por isso.
+     a: o que se guardou com a ligação, { id, v (a VERSAO da app) }. Se já não servir, devolve o código com que se fecha. */
+  retoma(L, a) { if (!a || !this.pessoa(a.id)) return 4004; if (a.v !== N.VERSAO) return 4006; L.id = a.id; this.on.set(a.id, { L, vez: 0, pronto: 0, fora: false, ouvida: this.x.agora() }); return 0; }
+  /* Depois disso, quem devia ter ligação e não tem saiu agora: o servidor recomeçou, ou ela caiu enquanto a sala dormia. */
+  confere() { const t = this.x.agora(), l = this.d.gente.filter(g => !g.saiu && !this.ligada(g.id)); if (!l.length) return; for (const g of l) g.saiu = t; if (!this.alguem) this.d.vazia = t; this.guarda(); this.todos(); }
   desliga(L) {
     const o = L.id && this.on.get(L.id); if (!o || o.L !== L) return; o.L = null; const g = this.pessoa(L.id); if (g) g.saiu = this.x.agora(); if (!this.alguem) this.d.vazia = this.x.agora();
     this.guarda(); this.todos(); if (this.fase === "prepara") this.vePronto();

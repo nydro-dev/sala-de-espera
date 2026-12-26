@@ -18,7 +18,7 @@ export class Corrida extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(".", ".")); /* à espera na sala, cada aparelho pergunta de vez em quando se ainda há ligação: responde a Cloudflare, sem acordar isto */
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get("sala"); this.hora = await ctx.storage.getAlarm(); this.sala = this.nova(d);
-      for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(), L = this.linha(ws); if (!a || !a.id || !this.sala.retoma(L, a.id)) L.fecha(4004, "fechou"); }
+      for (const ws of ctx.getWebSockets()) { const L = this.linha(ws), c = this.sala.retoma(L, ws.deserializeAttachment()); if (c) L.fecha(c, c === 4006 ? "versao" : "fechou"); } this.sala.confere();
     });
   }
   nova(d) {
@@ -60,7 +60,7 @@ export class Corrida extends DurableObject {
     if (typeof m !== "string") { if (L.id) S.bytes(L, m); return; }
     let o = null; try { o = JSON.parse(m); } catch (e) {} if (!o || typeof o !== "object" || typeof o.t !== "string") return;
     if (L.id) return S.texto(L, o); if (o.t !== "ola") return;
-    if (o.v !== VERSAO) return L.fecha(4006, "versao"); if (S.existe && typeof o.b === "string" && S.liga(L, o.b)) ws.serializeAttachment({ id: L.id }); else L.fecha(4004, "fechou");
+    if (o.v !== VERSAO) return L.fecha(o.v > VERSAO ? 1013 : 4006, "versao"); /* 1013: a app é mais nova do que esta sala, que ainda acaba uma corrida com a versão antiga (code_update_strategy); é ir tentando */ if (S.existe && typeof o.b === "string" && S.liga(L, o.b)) ws.serializeAttachment({ id: L.id, v: VERSAO }); else L.fecha(4004, "fechou");
   }
   webSocketClose(ws, codigo) { const L = this.linha(ws); this.L.delete(ws); L.foi = true; this.sala.desliga(L); try { ws.close(codigo === 1005 || codigo === 1006 || codigo === 1015 ? 1000 : codigo, ""); } catch (e) {} }
   webSocketError(ws) { this.webSocketClose(ws, 1011); }

@@ -10,6 +10,11 @@ preview_urls = false
 name = "CORRIDAS"
 class_name = "Corrida"
 
+# Cada vez que se publica o site publica-se também isto. Uma versão nova não corta as corridas que vão a meio: cada sala só muda quando adormece, uns segundos depois de ficar parada, ou ao fim de uma hora (sem isto, cinco minutos).
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 3600
+
 [exports.Corrida]
 type = "durable-object"
 storage = "sqlite"

@@ -99,6 +99,20 @@ test("a sala parada adormece e acorda sem ninguém dar por isso", () => {
   const m = mundo({ carros: 4 }), [rui, ana] = cheia(m, 2, ["casa"]); m.anda(1500); m.corrida(); const antes = JSON.stringify(m.sala.estado()); m.adormece(); assert.equal(JSON.stringify(m.sala.estado()), antes); ana.diz({ t: "cor", c: "oscar" }); m.anda(300); assert.equal(rui.sala.gente[1].c, "oscar"); m.corrida(); igual(m); assert.equal(m.sala.d.r, 2);
 });
 
+test("se o servidor recomeçar a meio de uma corrida, essa perde-se e a sala fica: sabem-no todos, e podem começar outra", () => {
+  const m = mundo({ carros: 4 }), [rui, ana, ze] = cheia(m, 3, ["casa"]), pontos = () => m.sala.estado().gente.map(p => [p.n, p.p, p.l]); m.anda(1500); m.corrida(); const antes = pontos(); m.comeca(); m.segundos(20); m.recomeca(); assert.equal(m.sala.fase, "sala"); rui.liga(); ana.liga(); m.anda(1000);
+  assert.deepEqual([rui.perdida, ana.perdida], [2, 2], "a segunda corrida já não acaba"); assert.deepEqual(pontos(), antes.map(([n, p]) => [n, p, n === "Zé" ? 0 : 1]), "ficam os pontos da primeira");
+  /* quem não volta perde o lugar, como quem sai; e a sala segue como se nada fosse */
+  m.anda(6 * 60e3); assert.deepEqual(pontos().map(q => q[0]), ["Rui", "Ana"]); m.corrida(); igual(m); rui.corta(); m.anda(500); rui.liga(); m.anda(500); assert.equal(rui.perdida, 2, "esta acabou"); assert.equal(ze.L, null);
+  /* o mesmo se recomeçar enquanto se abre a pista; e se ninguém voltar, apaga-se tudo */
+  const n = mundo(), [zita] = cheia(n, 2, ["casa"]); n.anda(1500); zita.abre = 5000; zita.diz({ t: "comeca" }); n.anda(1000); assert.equal(n.sala.fase, "prepara"); n.recomeca(); zita.liga(); n.anda(1000); assert.deepEqual([n.sala.fase, zita.perdida], ["sala", 1]); n.recomeca(); n.anda(11 * 60e3); assert.equal(n.disco.apagada, true);
+});
+
+test("uma ligação só passa de uma versão do servidor para a outra se a app puder correr com ela", () => {
+  const m = mundo(), [rui] = cheia(m, 2, ["casa"]); m.anda(1500); const { L, id } = rui, retoma = a => new Sala({ agora: () => m.t, guarda() {}, acorda() {} }, JSON.parse(m.disco.d)).retoma(L, a);
+  assert.deepEqual([{ id, v: N.VERSAO }, { id, v: N.VERSAO - 1 }, { id }, { id: 99, v: N.VERSAO }, null].map(retoma), [0, 4006, 4006, 4004, 4004]);
+});
+
 test("cabem dez: numa sala cheia, quem chega fica com o lugar de quem saiu há mais tempo, mas nunca a meio de uma corrida", () => {
   const m = mundo(), g = cheia(m, 10, ["casa"]); assert.equal(MAX, 10); assert.equal(CORES.length, 10); assert.deepEqual(Object.keys(EQUIPAS).sort(), [...CORES].sort()); m.anda(1500); assert.equal(new Set(m.sala.estado().gente.map(p => p.c)).size, 10, "cada um com a sua pintura"); assert.deepEqual(m.entra("Vera"), { erro: "cheia" }); assert.equal(m.sala.resumo().cheia, true);
   g[4].corta(); m.anda(1000); g[2].corta(); m.anda(1000); m.comeca(); assert.deepEqual(m.entra("Vera"), { erro: "cheia" }); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(500); const vera = m.entra("Vera"); m.anda(500); assert.deepEqual(vera.sala.gente.map(p => p.n), ["Rui", "Ana", "Zé", "Marta", "Inês", "João", "Sofia", "Nuno", "Rita", "Vera"]);
