@@ -14,6 +14,7 @@ https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_PT/tug%C3%A3o/medium
 O modelo foi treinado com gravações em domínio público (CC0), partindo de uma voz inglesa do mesmo projeto:
 https://github.com/OHF-Voice/voice-datasets
 
-O que se fez: escolheu-se a leitura mais clara de cada frase e deu-se-lhe o som de um intercomunicador de capacete.
+O que se fez: escolheu-se a leitura mais clara de cada frase, tirou-se o eco da sala onde a voz original foi gravada e
+deu-se-lhe o som de um intercomunicador de capacete (a banda e o aperto do microfone, e a viseira mesmo à frente da boca).
 
-O som do motor, da terra e do público não é gravado: a aplicação calcula-o enquanto se joga.
+O som do motor e do público não é gravado: a aplicação calcula-o enquanto se joga. O chão e os pneus estão em chao.txt.
