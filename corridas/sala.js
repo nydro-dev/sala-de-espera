@@ -129,8 +129,8 @@ export class Sala {
 
   /* ---------- A corrida ---------- */
   carroDe(id) { return this.R && this.R.gente.find(k => k.quem.id === id) || null; }
-  /* O computador pega no carro de quem se calou ou saiu do ecrã. */
-  assume(k) { if (!k || k.auto) return; k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
+  /* O computador pega no carro de quem se calou ou saiu do ecrã. Se a ligação caiu em cima da meta, a notícia dessa volta já não vem: conta-se à hora a que daqui se viu o carro passar. */
+  assume(k) { if (!k || k.auto) return; if (!k.fim && k.c.voltas - 1 > k.feitas) this.deuVolta(k, this.R.t - k.c.t); k.auto = true; k.longe = null; k.reage = k.preso = 0; k.alvo = null; const o = this.on.get(k.quem.id); if (o) o.vez = o.vez % 255 + 1; this.mudou = true; }
   /* E devolve-o: o aparelho fica a saber onde ele está, e o computador só o larga quando chegar a primeira notícia de quem o conduz. */
   entrega(id) {
     const k = this.carroDe(id), o = this.ligada(id); if (!k || !o || !k.auto || o.pronto !== this.cfg.r) return; const t = this.x.agora(); if (o.dada && t - o.dada < 400) return; o.dada = t;
@@ -138,8 +138,9 @@ export class Sala {
   }
   passou(id, m) {
     const k = this.carroDe(id), R = this.R; if (!k || this.fase !== "corre" || m.r !== this.cfg.r || k.auto || k.fim || m.n !== k.feitas + 1 || typeof m.s !== "number") return;
-    if (!(m.s < R.t + 1 && m.s > R.t - 5) || m.s - k.tVolta < R.P.melhor * .85) return; C.volta(R, k, m.s); this.mudou = true;
+    if (m.s < R.t + 1 && m.s > R.t - 5) this.deuVolta(k, m.s);
   }
+  deuVolta(k, s) { if (s - k.tVolta < this.R.P.melhor * .85) return; C.volta(this.R, k, s); this.mudou = true; } /* depressa de mais, não foi uma volta */
   tique() {
     const R = this.R; if (this.fase !== "corre" || !R) return; const agora = this.x.agora(), alvo = Math.floor((agora - this.t0) * 60 / SEG), novas = this.novas; if (alvo <= 0) return; B.usa(this.cfg.pista);
     for (const k of R.gente) if (!k.auto) { const o = this.on.get(k.quem.id); if (!o || !o.L && agora - (this.pessoa(k.quem.id) || {}).saiu > CALADO || agora - o.ouvida > CALADO) this.assume(k); }

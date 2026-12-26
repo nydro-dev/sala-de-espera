@@ -7,21 +7,23 @@
 
   /* x: { agora(), envia(texto ou bytes), novas(tipo, dados) } */
   function aparelho(x) {
-    const horas = N.horas(); let cfg = null, R = null, eu = null, t0 = 0, segura = 0, vez = 1, so = null, forca = false, confirmado = false, final = false, dados = null;
+    const horas = N.horas(); let cfg = null, R = null, eu = null, t0 = 0, segura = 0, vez = 1, so = null, forca = false, confirmado = false, final = false, dados = null, metas = []; /* metas: a que horas de corrida acabou cada volta */
     const la = () => x.agora() + horas.dif, alvo = () => t0 ? (la() - t0) * 60 / SEG : -1e9; /* alvo: em que passo a corrida deve ir agora */
 
     /* A corrida que o servidor mandou preparar: a mesma grelha em todos os aparelhos, porque sai da mesma semente. meu: o id de quem joga aqui (se não entra nesta corrida, só vê).
        novo: já ia a meio quando se abriu a página, e o que este aparelho disser do seu carro não conta até o servidor lho entregar. */
     function monta(c, meu, novo) {
-      if (cfg && cfg.r === c.r) return R; cfg = c; t0 = 0; vez = novo ? 0 : 1; forca = false; confirmado = final = false; dados = null; B.usa(c.pista);
+      if (cfg && cfg.r === c.r) return R; cfg = c; t0 = 0; vez = novo ? 0 : 1; forca = false; confirmado = final = false; dados = null; metas = []; B.usa(c.pista);
       R = C.nova({ nivel: c.nivel, voltas: c.voltas, semente: c.semente, lugar: c.lugar, rivais: c.rivais, gente: c.gente.map(g => ({ id: g.id, nome: g.n, curto: g.n, c: g.c })), meu }); eu = R.eu; so = eu ? N.sombra(eu.n) : null;
       for (const k of R.carros) if (k !== eu) k.longe = N.longe(k, true); return R;
     }
     function larga() { if (R && R.fase === "grelha") C.larga(R); }
 
+    /* Diz ao servidor que se acabou a volta n. */
+    const conta = n => x.envia(JSON.stringify({ t: "volta", r: cfg.r, n, s: metas[n] }));
     /* Um passo, com o comando de quem joga (sem ele, o carro guia-se sozinho). Manda o que os outros precisam de saber, até a corrida acabar para todos. */
     function passo(m) {
-      const n = eu ? eu.feitas : 0; C.passo(R, m); if (!eu || final) return; if (eu.feitas > n) x.envia(JSON.stringify({ t: "volta", r: cfg.r, n: eu.feitas, s: Math.round(eu.tVolta * SEG) / SEG }));
+      const n = eu ? eu.feitas : 0; C.passo(R, m); if (!eu || final) return; if (eu.feitas > n) { metas[eu.feitas] = Math.round(eu.tVolta * SEG) / SEG; conta(eu.feitas); }
       if (so.passo(R, eu, eu.cod, N.acompanhado(R, eu), eu.salto || forca)) { forca = false; x.envia(N.doCarro(vez, so.bytes)); }
     }
 
@@ -35,10 +37,10 @@
       }
     }
     function partida(m) { if (!cfg || m.r !== cfg.r) return; t0 = m.t0; segura = m.segura; }
-    /* A classificação do servidor. Do carro daqui, só conta o que cá ainda não se sabe: a última volta pode ainda ir a caminho. */
+    /* A classificação do servidor. Do carro daqui, só conta o que cá ainda não se sabe: a última volta pode ainda ir a caminho, ou ter-se perdido porque a ligação caiu em cima da meta. Por isso diz-se outra vez; repetida, não faz nada. */
     function aplica(m, tudo) {
       if (!R || m.r !== cfg.r) return; dados = m; let v = null, mais = null; for (const [n, feitas, passou, melhor, fim, auto] of m.l) {
-        const k = R.carros[n]; if (!k) continue; const antes = k.fim; k.auto = !!auto; if (k !== eu || tudo || feitas > k.feitas || fim && !k.fim) { k.feitas = feitas; k.tVolta = passou / SEG; k.melhor = melhor / SEG; k.fim = fim / SEG; } if (k === eu && fim) { confirmado = true; k.fim = fim / SEG; }
+        const k = R.carros[n]; if (!k) continue; const antes = k.fim; k.auto = !!auto; if (k === eu && !tudo && !m.fim) for (let j = feitas + 1; j <= k.feitas; j++) if (metas[j]) conta(j); if (k !== eu || tudo || feitas > k.feitas || fim && !k.fim) { k.feitas = feitas; k.tVolta = passou / SEG; k.melhor = melhor / SEG; k.fim = fim / SEG; } if (k === eu && fim) { confirmado = true; k.fim = fim / SEG; }
         if (k.fim && !antes) R.avisos.push({ tipo: "fim", a: k }); if (k.fim && k.feitas >= R.voltas && (!v || k.fim < v.fim)) v = k; if (k.melhor && (!mais || k.melhor < mais.melhor)) mais = k;
       }
       if (v) R.vencedor = v; if (mais) R.melhor = { quem: mais, tempo: mais.melhor, volta: 0 }; if (m.fim) { final = true; m.l.forEach(([n], j) => { const k = R.carros[n]; if (k) { R.ordem[j] = k; k.pos = j + 1; } }); R.fase = "fim"; } else C.ordena(R);

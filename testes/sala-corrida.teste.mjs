@@ -38,6 +38,15 @@ test("quem fica sem rede volta ao seu carro, com a ligação cortada, muda ou a 
   }
 });
 
+test("quem perde a ligação em cima da meta não perde a volta, quer volte logo quer só daí a um bocado", () => {
+  for (const [voltas, como, fora, falta] of [[1, "corta", 900, 1.5], [1, "corta", 900, .3], [1, "corta", 5000, 1.5], [1, "corta", 5000, .3], [1, "muda", 5000, .3], [1, "esconde", 5000, .3], [3, "corta", 900, .3], [3, "corta", 5000, .3]]) {
+    const m = mundo({ carros: 4, voltas }), que = `${como} a ${falta} s da meta, ${fora} ms, ${voltas} voltas: `; m.entra("Rui", { arte: .94, certo: true }); const ze = m.entra("Zé", { arte: .9, certo: true, rede: "movel" }); m.anda(1500); m.comeca(); m.segundos(20);
+    const { R } = m.sala, k = m.carro(ze); m.ate(() => k.c.voltas === 1 && (R.P.L - k.c.dist) / Math.hypot(k.c.vx, k.c.vz) < falta, "a meta"); const hora = R.t + falta; if (como === "corta") ze.corta(); else if (como === "muda") ze.L = { id: 0, envia() {}, fecha() {} }; else ze.esconde(true);
+    m.anda(fora); if (como === "esconde") ze.esconde(false); else ze.liga(); m.anda(1500); assert.equal(k.feitas, 1, que + "a volta conta"); assert.ok(Math.abs(k.tVolta - hora) < .4, que + `à hora a que lá passou (${k.tVolta.toFixed(2)}, e não ${hora.toFixed(2)})`); if (fora < 2000) assert.ok(Math.abs(k.tVolta - ze.a.eu.tVolta) < .002, que + "com o tempo que o telemóvel mediu");
+    assert.equal(ze.a.eu.feitas, 1, que + "e o telemóvel sabe-o"); m.ate(() => m.sala.fase === "sala", que + "fim", 400); m.anda(1000); const l = igual(m).find(q => q[0] === ze.a.eu.n); assert.ok(l[1] === voltas && l[4] > 0, que + "chega ao fim com as voltas todas");
+  }
+});
+
 test("quem manda sai: a sala passa para outra pessoa, a corrida acaba e, com a mesma conta, volta a mandar", () => {
   const m = mundo(), rui = m.entra("Rui", { conta: 7 }), ana = m.entra("Ana", { arte: .8 }), ze = m.entra("Zé", { arte: .82 }); m.anda(1500); m.comeca(); m.segundos(20); rui.diz({ t: "sai" }); m.anda(500); assert.equal(rui.fechou, 4000); assert.equal(ana.sala.dono, ana.id); assert.deepEqual(ana.sala.gente.map(g => g.n), ["Ana", "Zé"]);
   m.anda(3000); assert.equal(m.sala.R.gente.length, 3, "o carro continua na pista"); assert.equal(m.sala.R.gente.find(k => k.quem.nome === "Rui").auto, true); m.ate(() => m.sala.fase === "sala", "fim"); m.anda(1000); igual(m); const volta = m.entra("Rui", { conta: 7 }); m.anda(500); assert.equal(volta.sala.dono, volta.id);
