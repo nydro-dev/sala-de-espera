@@ -1,7 +1,7 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v66 → sala-v67).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v67 → sala-v68).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v67", CONTEUDO = "";
+const VERSION = "sala-v68", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
@@ -14,7 +14,7 @@ const CORE = [
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
-  "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js",
+  "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/bolide/campeonato.js", "js/bolide/amigos.js", "js/bolide/convite.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/logic/campeonato.js", "js/logic/rede.js", "js/logic/aparelho.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js", "js/data/circuito-tropico.js", "js/data/circuito-tropico-mapa.js", "js/bolide/cenario-tropico.js",
   "js/games/rali.js", "css/rali.css", "js/rali/jogo.js", "js/rali/cena.js", "js/rali/serra.js", "js/rali/noite.js", "js/rali/carro.js", "js/rali/mapa.js", "js/rali/navegador.js", "js/rali/som.js", "js/rali/motor.js", "js/logic/rali.js", "js/data/rali.js", "js/data/rali-voz.js", "sons/rali-navegador.mp3",
   "js/games/onda.js", "css/onda.css", "js/onda/jogo.js", "js/onda/cena.js", "js/onda/mar.js", "js/onda/luz.js", "js/onda/lugar.js", "js/onda/surfista.js", "js/onda/som.js", "js/logic/onda.js", "js/data/onda.js",
   "js/games/fuga.js", "css/fuga.css", "js/logic/fuga.js", "js/data/fuga-niveis.js", "js/logic/fuga-dia.js", "js/data/fuga-dias.js", "js/fuga/jogo.js", "js/fuga/cena.js", "js/fuga/obra.js", "js/fuga/gente.js", "js/fuga/som.js",

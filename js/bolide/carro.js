@@ -158,24 +158,31 @@ function volante(tinta) {
 const braco = tinta => new Peca().casca([[0, .036], [-.0495, .037], [-.0505, .041], [-.1045, .0425], [-.1055, .038], [-.1275, .0385], [-.1285, .0385], [-.3, .043], [-.5, .046], [-1, .058]].map(([x, r]) => ({ x, y: 0, z: 0, a: r, s: r, d: r, e: 2 })), 14, p => p[0] > -.05 ? [46, 56, 84] : p[0] > -.105 ? tinta.viva : p[0] > -.128 ? tinta.clara : [15, 28, 70], TECIDO, {}).geo();
 
 /* ---------- O material ---------- */
-let letras = null;
+const MARCAS = { base: [1, 0, 0], clara: [2, 0, 0], viva: [3, 0, 0] }; let letras = null;
 /* As letras e a senha da pintura, em três máscaras: vermelho a tinta, verde o papel da senha, azul os dois riscos. A senha é a do logótipo. */
 function folha(alt) { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 1024; c.height = alt; x.fillStyle = "#000"; x.fillRect(0, 0, 1024, alt); x.textAlign = "center"; x.textBaseline = "alphabetic"; return x; }
 const textura = x => { const t = new T.CanvasTexture(x.canvas); t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
 function senha(x, cx, cy, n) {
   x.save(); x.translate(cx, cy); x.scale(2.32, 2.32); x.translate(-50, -50); let d = "M26 16.5"; const p = "h1.5a2.5 2.5 0 0 0 5 0h1.5", q = "h-1.5a2.5 2.5 0 0 0 -5 0h-1.5"; for (let j = 0; j < 6; j++) d += p; d += "v67"; for (let j = 0; j < 6; j++) d += q; x.fillStyle = "#0f0"; x.fill(new Path2D(d + "z")); x.strokeStyle = "#0ff"; x.lineWidth = 2.8; x.stroke(new Path2D("M32 26.5H68M32 73.5H68")); x.fillStyle = "#ff0"; x.font = (n > 9 ? 44 : 52) + "px Cartaz, Georgia, serif"; x.fillText(n, 50, n > 9 ? 65 : 68); x.restore();
 }
-function letra() {
-  if (letras) return letras; const x = folha(512);
+/* Um texto ao meio de uma faixa: estica-se até max vezes, ou encolhe-se, para a encher sem sair dela. */
+function linha(x, txt, x0, y, larg, alt, tipo, corpo, max) { x.save(); x.beginPath(); x.rect(x0, y, larg, alt); x.clip(); x.fillStyle = "#f00"; x.font = tipo.replace("$", corpo); const w = x.measureText(txt).width; x.translate(x0 + larg / 2, y + alt * .5 + corpo * .35); x.scale(Math.min(max, larg * .953125 / w), 1); x.fillText(txt, 0, 0); x.restore(); }
+const NA_ASA = "800 $px Jost, sans-serif";
+/* A folha do carro de quem joga. q: { senha, equipa, tipo, curto }, numa corrida com amigos: a equipa que escolheu nos flancos e o nome dele na asa de trás, como o veem os outros (folhaDe). */
+function letra(q) {
+  if (!q && letras) return letras; const x = folha(512);
   const escreve = (txt, cx, y, larg, tipo, estica, cor) => { x.save(); x.fillStyle = cor; let t = 170; x.font = tipo.replace("$", t); t = t * larg / estica / x.measureText(txt).width; x.font = tipo.replace("$", t.toFixed(1)); x.translate(cx, y); x.scale(estica, 1); x.fillText(txt, 0, 0); x.restore(); };
-  escreve("Sala de Espera", 512, 114, 980, "$px Cartaz, Georgia, serif", 1, "#f00"); escreve("SALA DE ESPERA", 512, 272, 920, "$px Cartaz, Georgia, serif", 1.02, "#f00"); senha(x, 100, 426, "1");
-  return letras = textura(x);
+  if (q && q.senha > 1) linha(x, q.equipa, 0, 0, 1024, 160, q.tipo, 132, 1.3); else escreve("Sala de Espera", 512, 114, 980, "$px Cartaz, Georgia, serif", 1, "#f00");
+  if (q) linha(x, q.curto.toUpperCase(), 0, 165, 1024, 160, NA_ASA, 165, 1.95); else escreve("SALA DE ESPERA", 512, 272, 920, "$px Cartaz, Georgia, serif", 1.02, "#f00"); senha(x, 100, 426, String(q ? q.senha : 1));
+  return q ? textura(x) : letras = textura(x);
 }
-/* A folha dos adversários: nove senhas, os nomes das equipas para os flancos e os dos pilotos para a asa de trás (ver SENHA, NOME e ASA). l: [{ senha, equipa, tipo, curto }] */
-export function folhaDe(l) {
-  const x = folha(1024), linha = (txt, j, y, alt, tipo, corpo, max) => { x.save(); x.beginPath(); x.rect(j % 2 * 512, y, 512, alt); x.clip(); x.fillStyle = "#f00"; x.font = tipo.replace("$", corpo); const w = x.measureText(txt).width; x.translate(j % 2 * 512 + 256, y + alt * .5 + corpo * .35); x.scale(Math.min(max, 488 / w), 1); x.fillText(txt, 0, 0); x.restore(); };
-  l.forEach((q, j) => { senha(x, j % 5 * 204 + 100, (j / 5 | 0) * 182 + 91, String(q.senha)); linha(q.equipa, j, 364 + (j / 2 | 0) * 72, 72, q.tipo, 66, 1.3); linha(q.curto.toUpperCase(), j, 724 + (j / 2 | 0) * 60, 60, "800 $px Jost, sans-serif", 62, 2.6); }); return textura(x);
+/* A folha dos outros carros: dez senhas, os nomes das equipas para os flancos e os de quem os conduz para a asa de trás (ver SENHA, NOME e ASA). l: [{ senha, equipa, tipo, curto }]; velha: a folha a escrever de novo */
+export function folhaDe(l, velha) {
+  const x = velha ? velha.image.getContext("2d") : folha(1024); if (velha) { x.fillStyle = "#000"; x.fillRect(0, 0, 1024, 1024); velha.needsUpdate = true; }
+  l.forEach((q, j) => { const x0 = j % 2 * 512; senha(x, j % 5 * 204 + 100, (j / 5 | 0) * 182 + 91, String(q.senha)); linha(x, q.equipa, x0, 364 + (j / 2 | 0) * 72, 512, 72, q.tipo, 66, 1.3); linha(x, q.curto.toUpperCase(), x0, 724 + (j / 2 | 0) * 60, 512, 60, NA_ASA, 62, 2.6); }); return velha || textura(x);
 }
+/* As cores da equipa vão na forma do carro por marcas (MARCAS), e a placa gráfica troca-as pelas de cada um. */
+const TROCA = (b, c, v) => `int marca = aCor.g + aCor.b < .001 ? int(aCor.r * 255. + .5) : 0; vec3 cor = marca == 1 ? ${b} : marca == 2 ? ${c} : marca == 3 ? ${v} : aCor.rgb;`, um = c => new T.Vector3(...c.map(v => v / 255));
 const linear = c => new T.Vector3(...c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }));
 /* Vários carros de uma vez: cada um traz, por instância, onde está (iX, iY e iZ são as linhas da matriz), como mexe as peças (iMov: ângulo das rodas, volante, asas, qual é),
    o que se vê nele (iEst: rodas a girar, travões em brasa, luz de trás) e as três cores da equipa. A placa gráfica roda as rodas e abre as asas. */
@@ -187,7 +194,7 @@ const VERTICES = /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; at
         if (peca == 1 || peca == 2) { vec2 e = peca == 1 ? vec2(${EF}) : vec2(${ET}); float a = iMov.z * (peca == 1 ? .34 : .84); p.xy = e + gira(p.xy - e, a); n.xy = gira(n.xy, a); }
         else if (peca > 2) { vec3 e = vec3(peca < 5 ? ${EIXO} : -${EIXO}, ${RODA}, peca == 3 ? .83 : peca == 4 ? -.83 : 0.); p -= e; p.xy = gira(p.xy, -iMov.x); n.xy = gira(n.xy, -iMov.x); if (peca < 5) { p.xz = gira(p.xz, iMov.y); n.xz = gira(n.xz, iMov.y); } p += e; }
         vec4 w = vec4(p, 1.); vP = vec3(dot(iX, w), dot(iY, w), dot(iZ, w)); vN = vec3(dot(iX.xyz, n), dot(iY.xyz, n), dot(iZ.xyz, n));
-        int marca = aCor.g + aCor.b < .001 ? int(aCor.r * 255. + .5) : 0; vC = marca == 1 ? iBase.rgb : marca == 2 ? iClara.rgb : marca == 3 ? iViva.rgb : aCor.rgb; uBase = clara(iBase.rgb); uClara = clara(iClara.rgb); uViva = clara(iViva.rgb);
+        ${TROCA("iBase.rgb", "iClara.rgb", "iViva.rgb")} vC = cor; uBase = clara(iBase.rgb); uClara = clara(iClara.rgb); uViva = clara(iViva.rgb);
         vec2 q = (vP.xz - uSombraT.xy) * uSombraT.zw; vS = texture2D(uSombra, q).r; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
       }`;
 /* O que muda no resto da pintura: de onde vêm as cores e o estado, e onde está na folha das letras a senha, o nome no flanco e o que se lê na asa de trás. */
@@ -206,9 +213,9 @@ const UM = /* glsl */`uniform vec3 uBase, uClara, uViva; uniform float uGira, uT
 `;
 export function materialCarro(tex, tinta = PINTURAS.casa, folha = null) {
   return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uDecal: { value: tex }, uGira: { value: 0 }, uTrava: { value: 0 }, uLuzes: { value: 0 }, uAltura: U.uCarroY, uAlfa: { value: 1 }, uLetra: { value: folha || letra() }, uBase: { value: linear(tinta.base) }, uClara: { value: linear(tinta.clara) }, uViva: { value: linear(tinta.viva) } }),
-    vertexShader: folha ? VERTICES : /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; attribute vec4 aCor; attribute vec2 aUv; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
-      void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vL = position; vN = mat3(modelMatrix) * normal; vC = aCor.rgb; vM = aCor.a * 255.; vU = aUv; vec2 q = (p.xz - uSombraT.xy) * uSombraT.zw; vS = texture2D(uSombra, q).r; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    uniforms: Object.assign({}, U, { uDecal: { value: tex }, uGira: { value: 0 }, uTrava: { value: 0 }, uLuzes: { value: 0 }, uAltura: U.uCarroY, uAlfa: { value: 1 }, uLetra: { value: folha || letra() }, uBase: { value: linear(tinta.base) }, uClara: { value: linear(tinta.clara) }, uViva: { value: linear(tinta.viva) }, uCorB: { value: um(tinta.base) }, uCorC: { value: um(tinta.clara) }, uCorV: { value: um(tinta.viva) } }),
+    vertexShader: folha ? VERTICES : /* glsl */`uniform sampler2D uSombra; uniform vec4 uSombraT; uniform vec3 uCorB, uCorC, uCorV; attribute vec4 aCor; attribute vec2 aUv; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
+      void main() { ${TROCA("uCorB", "uCorC", "uCorV")} vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vL = position; vN = mat3(modelMatrix) * normal; vC = cor; vM = aCor.a * 255.; vU = aUv; vec2 q = (p.xz - uSombraT.xy) * uSombraT.zw; vS = texture2D(uSombra, q).r; gl_Position = projectionMatrix * viewMatrix * p; }`,
     fragmentShader: LUZ + (folha ? VARIOS : UM) + /* glsl */`uniform sampler2D uDecal, uLetra; varying vec3 vP, vN, vL, vC; varying vec2 vU; varying float vS; flat varying float vM;
       float azul(vec2 p) { /* azulejo: flor de quatro pétalas, cantos e a junta */
         vec2 f = fract(p) - .5, a = abs(f); float r = length(f), t = atan(f.y, f.x), w = fwidth(p.x) + fwidth(p.y) + 1e-3, pet = .3 + .12 * cos(t * 4.), l = smoothstep(w, -w, abs(r - pet) - .028); l = max(l, smoothstep(w, -w, r - .085)); vec2 k = .5 - a; float c = length(k); l = max(l, smoothstep(w, -w, abs(c - .2) - .026)); l = max(l, smoothstep(w, -w, c - .08)); return mix(l, .32, smoothstep(.25, .7, w)); }
@@ -266,13 +273,12 @@ export function materialCarro(tex, tinta = PINTURAS.casa, folha = null) {
 /* O fantasma: o mesmo carro numa só cor, meio transparente (por amostras, para as peças não se verem umas através das outras), que se apaga ao pé da câmara. */
 const materialFantasma = cor => new T.ShaderMaterial({
   uniforms: Object.assign({}, U, { uCor: { value: new T.Vector3(...cor) }, uForca: { value: 1 } }), alphaToCoverage: true,
-  vertexShader: `attribute vec4 aCor; varying vec3 vP, vN; varying float vC; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; vC = dot(aCor.rgb, vec3(.33)); gl_Position = projectionMatrix * viewMatrix * p; }`,
+  vertexShader: `attribute vec4 aCor; varying vec3 vP, vN; varying float vC; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; ${TROCA(...["base", "clara", "viva"].map(k => "vec3(" + PINTURAS.casa[k].map(v => (v / 255).toFixed(8)).join() + ")"))} vC = dot(cor, vec3(.33)); gl_Position = projectionMatrix * viewMatrix * p; }`,
   fragmentShader: LUZ + `uniform vec3 uCor; uniform float uForca; varying vec3 vP, vN; varying float vC; void main() { vec3 V = normalize(vP - cameraPosition), N = normalize(vN); float f = pow(1. - abs(dot(V, N)), 2.), l = distance(vP, cameraPosition), a = mix(.58, 1., f) * smoothstep(3.5, 9., l) * uForca; if (a < .1) discard; vec3 c = uCor * uCor * (.22 + .5 * vC + f * 1.5) * (uCorSol * .3 * max(dot(N, uSol), 0.) + uCeu * .8 + .25); gl_FragColor = vec4(fim(neblina(c, vP)), a); }`
 });
 
 /* ---------- O carro inteiro numa só malha, para os adversários ----------
-   A peça a que cada ponto pertence vai com o material (material + 16 × peça) e as cores da equipa vão por marcas, trocadas na placa gráfica pelas de cada carro. */
-const MARCAS = { base: [1, 0, 0], clara: [2, 0, 0], viva: [3, 0, 0] };
+   A peça a que cada ponto pertence vai com o material (material + 16 × peça). */
 export function inteiro(q) {
   const F = corpo(MARCAS, q), rf = roda(.3, MARCAS, q), rt = roda(.4, MARCAS, q), l = [[F.frente, 0, 0, 0, 0, 1], [F.tras, 0, 0, 0, 0, 1], [F.pilar, 0, 0, 0, 0, 1], [piloto(MARCAS, q), 0, 0, 0, 0, 1], [F.abreF, 1, EF[0], EF[1], 0, 1], [F.abreT, 2, ET[0], ET[1], 0, 1], [rf, 3, EIXO, RODA, .83, 1], [rf, 4, EIXO, RODA, -.83, -1], [rt, 5, -EIXO, RODA, .79, 1], [rt, 5, -EIXO, RODA, -.79, -1]];
   let nv = 0, ni = 0; for (const [g] of l) { nv += g.attributes.position.count; ni += g.index.count; }
@@ -286,11 +292,11 @@ export function inteiro(q) {
 
 /* ---------- Montagem ---------- */
 let formas = null;
-const tudo = () => formas || (formas = Object.assign(corpo(PINTURAS.casa), { piloto: piloto(PINTURAS.casa), rf: roda(.3, PINTURAS.casa), rt: roda(.4, PINTURAS.casa), volante: volante(PINTURAS.casa), braco: braco(PINTURAS.casa) }));
+const tudo = () => formas || (formas = Object.assign(corpo(MARCAS), { piloto: piloto(MARCAS), rf: roda(.3, MARCAS), rt: roda(.4, MARCAS), volante: volante(MARCAS), braco: braco(MARCAS) }));
 export function carro(o = {}) {
   const F = tudo(), g = new T.Group(), corpoG = new T.Group(), mat = o.fantasma ? materialFantasma(o.fantasma) : materialCarro(o.painel), matR = o.fantasma ? mat : materialCarro(null); g.add(corpoG);
   const frente = new T.Mesh(F.frente, mat), tras = new T.Mesh(F.tras, mat), pil = new T.Mesh(F.piloto, mat), pilar = new T.Mesh(F.pilar, mat), abreF = new T.Mesh(F.abreF, mat), abreT = new T.Mesh(F.abreT, mat); abreF.position.set(EF[0], EF[1], 0); abreT.position.set(ET[0], ET[1], 0); corpoG.add(frente, tras, pil, pilar, abreF, abreT); let vol = null, matP = null; const bracos = [];
-  if (!o.fantasma) { vol = new T.Group(); vol.v = new T.Mesh(F.volante, mat); vol.add(vol.v); vol.position.set(.335, .63, 0); vol.rotation.z = -.34; corpoG.add(vol); for (const s of [-1, 1]) { const m = new T.Mesh(F.braco, mat); m.lado = s; corpoG.add(m); bracos.push(m); } matP = materialCarro(o.painel); matP.transparent = true; matP.uniforms.uAlfa.value = .38; }
+  if (!o.fantasma) { vol = new T.Group(); vol.v = new T.Mesh(F.volante, mat); vol.add(vol.v); vol.position.set(.335, .63, 0); vol.rotation.z = -.34; corpoG.add(vol); for (const s of [-1, 1]) { const m = new T.Mesh(F.braco, mat); m.lado = s; corpoG.add(m); bracos.push(m); } matP = materialCarro(o.painel); matP.transparent = true; matP.uniforms.uAlfa.value = .38; for (const m of [matR, matP]) for (const k of ["uLetra", "uBase", "uClara", "uViva", "uCorB", "uCorC", "uCorV"]) m.uniforms[k] = mat.uniforms[k]; }
   const rodas = [[EIXO, .83, 0, F.rf], [EIXO, -.83, 1, F.rf], [-EIXO, .79, 0, F.rt], [-EIXO, -.79, 1, F.rt]].map(([x, z, e, geo], j) => { const eixo = new T.Group(), r = new T.Mesh(geo, matR); eixo.position.set(x, RODA, z); if (e) eixo.rotation.y = Math.PI; eixo.add(r); g.add(eixo); return { eixo, r, frente: j < 2, sinal: e ? 1 : -1, base: e ? Math.PI : 0 }; });
   let ang = 0; const mao = new T.Vector3(), dir = new T.Vector3(), eixoX = new T.Vector3(-1, 0, 0), cz = Math.cos(-.34), sz = Math.sin(-.34);
   /* O volante roda, as mãos vão com ele e os braços esticam-se até aos cotovelos */
@@ -298,7 +304,9 @@ export function carro(o = {}) {
   /* Na cabina esconde-se o que está atrás dos olhos; o pilar do halo fica transparente, como o vemos com os dois olhos, e na câmara do halo não se vê. */
   const cabina = (sim, halo) => { pilar.visible = !halo; pil.visible = !sim; tras.visible = true; vol.visible = sim; for (const b of bracos) b.visible = sim; pilar.material = sim ? matP : mat; };
   if (!o.fantasma) { vira(0); cabina(false); }
-  return { g, corpo: corpoG, frente, tras, piloto: pil, rodas, mat, matR, vira, cabina,
+  /* Outra pintura (uma equipa de rivais.js, com o nome de quem conduz em curto), ou a da casa. */
+  const pinta = q => { const u = mat.uniforms, t = q || PINTURAS.casa, antes = u.uLetra.value; u.uLetra.value = letra(q); if (antes !== letras) antes.dispose(); for (const [k, c] of [["B", t.base], ["C", t.clara], ["V", t.viva]]) { u["uCor" + k].value = um(c); u[{ B: "uBase", C: "uClara", V: "uViva" }[k]].value = linear(c); } };
+  return { g, corpo: corpoG, frente, tras, piloto: pil, rodas, mat, matR, vira, cabina, pinta,
     /* roda: metros andados; rodasA: ângulo das rodas da frente (direita positiva); adorna: rolar e mergulhar */
     /* abre: 0 asas fechadas, 1 abertas (as lâminas deitam-se ao vento e deixam passar o ar) */
     asas(abre) { abreT.rotation.z = .84 * abre; abreF.rotation.z = .34 * abre; },

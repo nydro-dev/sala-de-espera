@@ -1,7 +1,7 @@
 /* Conta do ranking online (Fase 8; alcunha + palavra-passe desde a Fase 8.1), sem email.
    POST cria (pede a confirmação de 13 anos ou mais) e devolve a sessão e o código de reserva, que só aparece
    esta vez; GET diz que conta é; PATCH muda a alcunha; DELETE apaga a conta e tudo o que tem (pede a palavra-passe). */
-import { json, falha, hoje, corpo, novoCodigo, resumo, resumoSenha, iteracoes, validaSenha, novaSessao, contaDoPedido, alcunhaNova, podeCriarConta, conferirComLimite, apagarConta, moderada, PROIBIDA, SEM_SESSAO } from "../../server/lib/comum.js";
+import { json, falha, hoje, corpo, novoCodigo, resumo, resumoSenha, iteracoes, validaSenha, novaSessao, contaDoPedido, tabelasAmigos, alcunhaNova, podeCriarConta, conferirComLimite, apagarConta, moderada, PROIBIDA, SEM_SESSAO } from "../../server/lib/comum.js";
 
 const MAX_POR_DIA = 1000; /* contas novas por dia, no total: protege a quota gratuita de escritas e o CPU */
 const OCUPADA = "Essa alcunha já tem dono. Escolhe outra.";
@@ -21,9 +21,12 @@ export async function onRequestPost({ request, env }) {
   if (q[0].results[0].n >= MAX_POR_DIA) return falha(429, "Hoje já foram criadas muitas contas. Tenta amanhã.");
   if (q[1].results.length) return falha(409, OCUPADA);
   if (!await podeCriarConta(request, env)) return falha(429, "Já foram criadas muitas contas a partir desta ligação. Tenta daqui a uma hora.");
-  const reserva = novoCodigo();
-  const r = await DB.prepare("INSERT INTO contas (nome, alcunha, senha, reserva, criada, visto) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT (nome) DO NOTHING")
-    .bind(a.nome, a.alcunha, await resumoSenha(b.senha, iteracoes(env)), await resumo("reserva", reserva.replace(/-/g, "")), hoje()).run();
+  const reserva = novoCodigo(); await tabelasAmigos(env);
+  const [, r] = await DB.batch([ /* o número da conta: um a mais do que o último que se deu, mesmo que essa conta já não exista */
+    DB.prepare("INSERT INTO numeros (nome, n) SELECT 'conta', 1 + COALESCE(MAX(id), 0) FROM contas WHERE true ON CONFLICT (nome) DO UPDATE SET n = MAX(n + 1, excluded.n)"),
+    DB.prepare("INSERT INTO contas (id, nome, alcunha, senha, reserva, criada, visto) SELECT n, ?1, ?2, ?3, ?4, ?5, ?5 FROM numeros WHERE nome = 'conta' ON CONFLICT (nome) DO NOTHING")
+      .bind(a.nome, a.alcunha, await resumoSenha(b.senha, iteracoes(env)), await resumo("reserva", reserva.replace(/-/g, "")), hoje())
+  ]);
   if (!r.meta.changes) return falha(409, OCUPADA); /* criada por outra pessoa entretanto */
   const sessao = await novaSessao(env, r.meta.last_row_id);
   return json({ sessao, alcunha: a.alcunha, reserva }, 201);

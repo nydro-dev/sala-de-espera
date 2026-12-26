@@ -1,0 +1,20 @@
+# Bólide, corridas com amigos: o Worker das salas (index.js). Publica-se antes do site (scripts/publicar.sh), que lhe chega por CORRIDAS (../wrangler.toml).
+name = "saladeespera-corridas"
+main = "index.js"
+compatibility_date = "2026-10-01"
+# Sem endereço na internet: só o site lá chega.
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "CORRIDAS"
+class_name = "Corrida"
+
+# Cada vez que se publica o site publica-se também isto. Uma versão nova não corta as corridas que vão a meio: cada sala só muda quando adormece, uns segundos depois de ficar parada, ou ao fim de uma hora (sem isto, cinco minutos).
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 3600
+
+[exports.Corrida]
+type = "durable-object"
+storage = "sqlite"

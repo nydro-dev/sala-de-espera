@@ -1,9 +1,8 @@
 /* Bólide — o Circuito da Linha: o que lá há e onde (as duas bancadas da reta, as boxes, a torre, as bancadas do monte de dentro, as pontes,
    o pinhal ao longo da reta e as casas à volta). Os números são metros a contar da meta; o lado é 0 à esquerda e 1 à direita. */
-import * as T from "../vendor/three.js";
 import mapa from "../data/circuito-linha-mapa.js";
 import { solta } from "./terreno.js";
-import { Obra, onde, COR, LISO, CHAPA, VIDRO, MURO, BOXES, DEGRAU, TALUDE } from "./mundo.js";
+import { Obra, onde, COR, LISO, CHAPA, VIDRO, MURO, BOXES, DEGRAU, TALUDE, tampa, trelica } from "./mundo.js";
 
 export default {
   mapa,
@@ -63,8 +62,6 @@ function obras({ P, alt, S, poe, bancos, senta, somb, portico, casas, carros, ca
     poe(o);
   }
   function parques() { carros([0, 2, 3].map(i => solta(mapa.parque[i])), 114.4 * G, .17); } /* os três parques por trás das bancadas; o outro grande é o terreiro de asfalto no meio do gancho */
-  /* A cobertura direita de um edifício de planta qualquer (os pontos no sentido em que a área é positiva) */
-  function tampa(o, p, y, cor) { const f = new T.Shape(); p.forEach((q, i) => f[i ? "lineTo" : "moveTo"](q[0], -q[1])); const g = new T.ShapeGeometry(f), v = g.attributes.position.array, k = o.p.length / 3; for (let i = 0; i < v.length; i += 3) { o.p.push(v[i], y, -v[i + 1]); o.n.push(0, 127, 0, 0); o.c.push(...cor, LISO); o.u.push(v[i], v[i + 1]); } for (const q of g.index.array) o.i.push(q + k); g.dispose(); }
   /* As bancadas do monte de dentro: degraus de betão que sobem a encosta, viradas para fora. Cada uma vai de um ponto ao outro da frente, com a encosta à direita. */
   function monte() {
     const o = new Obra(), g = new Obra(); let k = 0;
@@ -80,12 +77,6 @@ function obras({ P, alt, S, poe, bancos, senta, somb, portico, casas, carros, ca
         somb.push([[f(-h, fundo - 1), f(h, fundo - 1), f(h, fundo), f(-h, fundo)], sobe, true]); k++;
       }
     poe(o); senta(g);
-  }
-  /* Uma viga em treliça entre dois sítios à mesma altura: banzos, montantes e diagonais, dos dois lados do tabuleiro */
-  function trelica(o, f, L, w, y, h, cor) {
-    const barra = (u0, y0, u1, y1, z) => { const e = .07; o.face(f(u0 - e, z, y0), f(u0 + e, z, y0), f(u1 + e, z, y1), f(u1 - e, z, y1), cor); };
-    for (const z of [-w, w]) { o.caixa(f, -L, L, z - .09, z + .09, y - .25, y + .05, cor).caixa(f, -L, L, z - .07, z + .07, y + h - .14, y + h, cor); const n = Math.max(2, Math.round(2 * L / (h * 1.15))), d = 2 * L / n; for (let j = 0; j <= n; j++) { const u = -L + j * d; barra(u, y, u, y + h, z); if (j < n) barra(j % 2 ? u : u + d, y, j % 2 ? u + d : u, y + h, z); } }
-    o.caixa(f, -L, L, -w, w, y - .12, y, [150, 152, 150], LISO, { baixo: COR.cinza });
   }
   /* As duas pontes de peões: a de ferro, à saída da segunda curva, e a de betão com rampas, a meio da reta interior */
   function pontes() {

@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { bancada, guardado, cores, noEcra, ECRAS } from "./ajuda-bolide.mjs";
+import { bancada, guardado, cores, ecras, cabeNoPainel, avanca, acaba } from "./ajuda-bolide.mjs";
 import "../js/data/circuito-barlavento.js";
 import "../js/data/circuito-linha.js";
+import "../js/data/circuito-tropico.js";
 import "../js/logic/bolide.js";
 import "../js/logic/corrida.js";
 import { Pelotao, VOZ, VOZES } from "../js/bolide/motor.js";
@@ -20,7 +21,7 @@ function corre(o, m, f = R => R.fase === "fim") {
     for (const k of outros) { if (k.c.piso === 3) r.fora++; if (R.t > 4 && k.c.v < 4) r.parados++; }
   } return r;
 }
-const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }, retrato = R => JSON.stringify([R.t, R.ordem.map(k => k.quem.id), R.carros.map(k => [k.c.x, k.c.z, k.c.h, k.c.v, k.prog])]);
+const emTodos = f => { for (const id of ["linha", "tropico", "barlavento"]) f(B.usa(id), id); }, retrato = R => JSON.stringify([R.t, R.ordem.map(k => k.quem.id), R.carros.map(k => [k.c.x, k.c.z, k.c.h, k.c.v, k.prog])]);
 
 test("as corridas só usam contas que dão os mesmos bits em todos os motores: a mesma semente dá sempre a mesma corrida", () => {
   const t = fs.readFileSync("js/logic/corrida.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""); assert.doesNotMatch(t, /\*\*|Date|performance|random|Math\.(?!abs|ceil|floor|max|min|round|sqrt)\w+/);
@@ -82,6 +83,10 @@ test("quem leva voltas de atraso acaba quando passa a meta, atrás de quem as de
   B.usa("linha"); const { R } = corre({ nivel: "extremo", voltas: 3, carros: 4, lugar: 1, semente: 5 }, (R, c) => { const m = B.piloto(c, .6); return c.v > 34 ? B.comando(m.vol, 0, m.tr) : m; }); assert.equal(R.fase, "fim"); assert.deepEqual([R.eu.pos, R.eu.feitas < 3, R.eu.fim > R.vencedor.fim], [4, true, true]);
 });
 
+test("uma cópia da corrida acaba exatamente como a verdadeira, e não lhe mexe", () => {
+  emTodos((P, id) => { const o = { nivel: "medio", voltas: 1, carros: 10, lugar: 3, semente: 91 }, { R } = corre(o, (R, c) => B.piloto(c, .9), R => R.eu.fim > 0), F = LC.copia(R), antes = retrato(R); assert.equal(retrato(F), antes); assert.equal(R.fase, "corre", "ainda há quem não tenha chegado, " + id); while (F.fase !== "fim") LC.passo(F); assert.equal(retrato(R), antes); while (R.fase !== "fim") LC.passo(R); assert.equal(retrato(F), retrato(R)); assert.deepEqual(F.ordem.map(k => k.fim), R.ordem.map(k => k.fim)); assert.equal(F.vencedor.quem.id, R.vencedor.quem.id); assert.equal(F.melhor.tempo, R.melhor.tempo); });
+});
+
 test("os motores dos outros ouvem-se do lado de onde vêm e mais baixos ao longe, não estalam ao trocar de carro e calam-se", () => {
   const sr = 48000, N = VOZ.length, fora = [-1, 0, 0, 0, 0, 0, 0], toca = (f, seg) => { const p = new Pelotao(sr), n = sr * seg & ~127, x = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i += 128) { if (i % 768 === 0) { const l = f(i / sr); p.recebe(Float32Array.from({ length: VOZES * N }, (_, j) => (l[j / N | 0] || fora)[j % N])); } const e = new Float32Array(128), d = new Float32Array(128); p.enche(e, d, 128); x[0].set(e, i); x[1].set(d, i); } return x; };
   const forca = (x, a, b) => { let s = 0; for (let i = a * sr | 0; i < b * sr; i++) s += x[i] * x[i]; return Math.sqrt(s / ((b - a) * sr)); }, ouve = (g, l, c) => toca(() => [[3, 10500, 1, 0, g, l, c]], 1).map(x => forca(x, .4, .95));
@@ -92,9 +97,7 @@ test("os motores dos outros ouvem-se do lado de onde vêm e mais baixos ao longe
 
 /* ---------- No browser ---------- */
 const tipo = async (p, t) => { await p.locator(`.bo-modos [data-a="${t}"]`).click(); await p.locator(`.bo[data-modo="menu"][data-tipo="${t}"]`).waitFor({ timeout: 60000 }); }, marca = async (p, grupo, nome) => { await p.getByRole("radiogroup", { name: grupo }).getByRole("radio", { name: nome, exact: true }).click(); }, marcados = p => p.locator('.bo-corrida [aria-checked="true"]').evaluateAll(l => l.map(n => (n.querySelector("b") || n).textContent));
-const parte = async p => { await p.locator(".bo-acoes .btn.primary").click(); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); }, avanca = (p, n, arte) => p.evaluate(([n, a]) => { J().avanca(n, a); const { X } = J().K; return { modo: J().modo, t: X && X.t, pos: X && X.eu.pos }; }, [n, arte]);
-/* leva a corrida até ao fim, com o piloto automático, e depois a televisão, até chegarem todos */
-const acaba = async (p, arte) => { for (let k = 0; k < 60; k++) if ((await avanca(p, 600, arte)).modo !== "corre") break; await p.locator(".bo.festa").waitFor(); await p.evaluate(() => { const { K } = J(); for (let k = 0; k < 900 && (!K.X.pronta || document.querySelector(".bo.festa")); k++) K.depois(.2); }); await p.waitForFunction(() => J().modo === "fim" && J().K.X.pronta && !document.querySelector(".bo.festa")); };
+const parte = async p => { await p.locator(".bo-acoes .btn.primary").click(); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); };
 const MEU = { pedais: 2, vezes: 9, medalha: "Prata", melhor: { ms: 84321, parciais: [27000, 55000] }, opc: { luz: "dia" } }, RANK = { "bolide:barlavento": [{ name: "Tu", score: 600000 - 84321, time: 84, date: 1 }] };
 
 test("de pé: escolher a corrida, as cinco luzes, correr, ganhar e subir de nível, sem mexer no contra-relógio nem no ranking", async () => {
@@ -105,7 +108,7 @@ test("de pé: escolher a corrida, as cinco luzes, correr, ganhar e subir de nív
   assert.deepEqual(await p.evaluate(() => [J().modo, J().C.v, J().K.X.t, J().K.X.carros.length, J().K.X.eu.pos]), ["partida", 0, 0, 4, 1]); await p.waitForFunction(() => J().modo === "corre" && J().C.v > 3, null, { timeout: 40000 }); await p.keyboard.up("ArrowUp"); assert.equal(await p.locator(".bo-conta").textContent(), "Vai!");
   await avanca(p, 420, .97); assert.ok(await cores(p) > 20, "a imagem tem céu, pista e carros"); assert.equal(await p.locator(".bo-torre li:visible").count(), 3); assert.equal(await p.locator(".bo-torre li.eu span").textContent(), "Tu"); assert.equal(await p.locator(".bo-rel small").textContent(), "Uma volta");
   await acaba(p, .97); assert.equal(await p.locator(".bo-capa h3").textContent(), "Vitória"); assert.equal(await p.locator(".bo-classe li").count(), 4); assert.equal(await p.locator(".bo-classe li").first().getAttribute("class"), "eu"); assert.equal(await p.locator(".bo-classe .falta").count(), 0); assert.match(await p.locator(".bo-classe li em").nth(3).textContent(), /^\+\d+\.\d{3}$/);
-  const M = await guardado(p, "bolide"); assert.deepEqual(M.corridas, { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } }); assert.deepEqual([M.melhor.ms, M.medalha, M.tipo, M.corrida], [84321, "Prata", "corrida", { nivel: "facil", voltas: 1, carros: 4, partida: "frente" }], "o contra-relógio fica como estava");
+  const M = await guardado(p, "bolide"); assert.deepEqual(M.corridas, { "barlavento:facil": { vezes: 1, vitorias: 1, pos: 1, de: 4 } }); assert.deepEqual([M.melhor.ms, M.medalha, M.tipo, M.corrida], [84321, "Prata", "corrida", { nivel: "facil", voltas: 1, carros: 4, partida: "frente", camp: false }], "o contra-relógio fica como estava");
   assert.deepEqual([await guardado(p, "rank"), await guardado(p, "stats"), await guardado(p, "bolide:volta")], [RANK, null, null], "as voltas das corridas não vão para o ranking nem para as estatísticas");
   /* depois de ganhar, o botão maior sobe de nível */
   await p.getByRole("button", { name: "Subir a Médio" }).click(); await p.waitForFunction(() => J().modo === "partida", null, { timeout: 40000 }); assert.equal(await p.evaluate(() => J().K.X.N.id), "medio"); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); await avanca(p, 660, .5);
@@ -131,6 +134,12 @@ test("deitado: pausa na grelha e a meio, classificação, voltar à pista, parti
 });
 
 /* Rui, 23/12/2026: nada de imagem a tremer, nunca. Um toque ouve-se e desvia o carro, mas a câmara roda sempre devagar (o mesmo que se pede às voltas sem ninguém, em bolide.teste.mjs). */
+test("sair de uma corrida a meio não deixa nada dela no contra-relógio: nem nomes no ar, nem a classificação", async () => {
+  const { p, erros } = await abre({ guardado: { bolide: { ...MEU, tipo: "corrida", corrida: { nivel: "facil", voltas: 3, carros: 10, partida: "tras" } } } }), espera = f => p.waitForFunction(f, null, { timeout: 40000 }), nomes = () => p.evaluate(() => [...document.querySelectorAll(".bo-nome.r")].filter(n => +getComputedStyle(n).opacity > 0).length);
+  await p.getByRole("button", { name: "Arrancar" }).click(); await espera(() => J().modo === "corre"); await avanca(p, 300, .9); await espera(() => [...document.querySelectorAll(".bo-nome.r")].some(n => +n.style.opacity > .5)); await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Terminar" }).click();
+  await p.locator('.bo-modos [data-a="tempo"]').click(); await p.getByRole("button", { name: "Arrancar" }).click(); await espera(() => J().modo === "corre"); assert.equal(await nomes(), 0, "ficaram nomes no ar"); assert.equal(await p.locator(".bo-torre").isVisible(), false); assert.deepEqual(erros, []);
+});
+
 test("um toque de lado, uma pancada por trás ou bater em quem vai à frente não abana a imagem, em nenhuma das câmaras", async () => {
   const { p, erros } = await abre({ guardado: { bolide: { ...MEU, tipo: "corrida", pista: "linha" } } }), pior = {}; await p.locator('.bo[data-tipo="corrida"]').waitFor();
   for (const [width, height] of [[393, 852], [852, 393]]) {
@@ -147,14 +156,7 @@ test("um toque de lado, uma pancada por trás ou bater em quem vai à frente nã
 });
 
 test("cabe tudo nas corridas: escolher, grelha, correr, pausa e resultado, em todos os ecrãs, sem nada cortado nem por cima de nada", async () => {
-  const { p, c, erros } = await abre({ parado: true, guardado: { bolide: { ...MEU, vezes: 0, tipo: "corrida", pista: "linha", corrida: { nivel: "dificil", voltas: 10, carros: 10, partida: "tras" }, corridas: { "linha:facil": { vezes: 2, vitorias: 1, pos: 1, de: 10 }, "linha:extremo": { vezes: 1, vitorias: 0, pos: 10, de: 10 } }, pistas: { linha: { medalha: "Bronze", melhor: { ms: 86543, parciais: [27000, 55000] } } } } } }), cdp = await c.newCDPSession(p), faltas = []; await p.locator('.bo[data-tipo="corrida"]').waitFor(); await p.evaluate(() => { J().s.desenha = () => {}; });
-  const percorre = async (fase, ve) => { for (const e of ECRAS) { const [w, h, cima, dir, baixo, esq] = e; await noEcra(p, cdp, e); await p.evaluate(() => new Promise(f => { let k = 0; const g = () => ++k > 3 ? f() : requestAnimationFrame(g); g(); })); for (const x of await p.evaluate(ve, { x: esq, y: cima, X: w - dir, Y: h - baixo, deitado: w > h, fase })) faltas.push(`${fase} ${w}x${h}: ${x}`); } };
-  /* o que se escolhe, a classificação e os botões: dentro do ecrã, inteiros, sem se taparem uns aos outros nem aos botões do canto */
-  const painel = e => {
-    const f = [], q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth), r = n => n.getBoundingClientRect(), nome = n => n.textContent || n.getAttribute("aria-label"), toca = (a, b, m = .6) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m, l = [...q(".bo-pistas button"), ...q(".bo-modos button"), ...q(".bo-niveis button"), ...q(".bo-escolha button"), ...q(".bo-escolha span"), ...q(".bo-classe li"), ...q(".bo-acoes .btn")];
-    l.forEach((n, j) => { const b = r(n); if (b.left < e.x - 1 || b.right > e.X + 1 || b.top < e.y - 1 || b.bottom > e.Y + 1) f.push(nome(n) + " sai do ecrã"); if (n.scrollWidth > n.clientWidth + 2 || [...n.querySelectorAll("b, span, small, em")].some(t => t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).display !== "inline")) f.push(nome(n) + " cortado"); for (const t of q(".topbar .icon-btn")) if (toca(b, r(t), 0)) f.push(nome(n) + " por baixo de um botão do canto"); for (const o of l.slice(j + 1)) if (toca(b, r(o))) f.push(nome(n) + " por cima de " + nome(o)); });
-    for (const n of q(".bo-niveis button")) if (r(n).height < 40) f.push(nome(n) + " baixo demais para o dedo"); return f;
-  };
+  const { p, c, erros } = await abre({ parado: true, guardado: { bolide: { ...MEU, vezes: 0, tipo: "corrida", pista: "linha", corrida: { nivel: "dificil", voltas: 10, carros: 10, partida: "tras" }, corridas: { "linha:facil": { vezes: 2, vitorias: 1, pos: 1, de: 10 }, "linha:extremo": { vezes: 1, vitorias: 0, pos: 10, de: 10 } }, pistas: { linha: { medalha: "Bronze", melhor: { ms: 86543, parciais: [27000, 55000] } } } } } }), faltas = [], percorre = await ecras(p, c, faltas); await p.locator('.bo[data-tipo="corrida"]').waitFor(); await p.evaluate(() => { J().s.desenha = () => {}; });
   /* a correr: os mostradores com os textos mais compridos, com e sem a dica, em todas as maneiras de virar */
   const mostra = e => {
     const f = new Set(), d = document, q = s => [...d.querySelectorAll(s)], R = d.querySelector(".bo"), dica = d.querySelector(".bo-dica"), fx = d.querySelector(".bo-faixa"), na = e.fase === "grelha"; for (const n of q(".bo-torre li")) { n.hidden = false; ["10", null, "da Encosta", "1 v."].forEach((t, j) => { if (t) n.children[j].textContent = t; }); } d.querySelector(".bo-rel b").textContent = "10.º"; d.querySelector(".bo-rel small").textContent = "Volta 10/10"; d.querySelector(".bo-vel b").textContent = "318"; for (const n of q(".bo-perto")) n.style.opacity = na ? "0" : "1"; R.classList.toggle("cone", !na); R.classList.toggle("drs", !na); d.querySelector(".bo-luzes").className = "bo-luzes" + (na ? "" : " fora");
@@ -165,9 +167,9 @@ test("cabe tudo nas corridas: escolher, grelha, correr, pausa e resultado, em to
       l.forEach(([a, n, x], j) => { if (a !== "botões" && a !== "volante" && (x.left < e.x - .5 || x.right > e.X + .5 || x.top < e.y - .5 || x.bottom > e.Y + .5)) f.add(diz + a + " sai do ecrã"); for (const [b, m, y] of l.slice(j + 1)) if (a !== b && !n.contains(m) && !m.contains(n) && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) f.add(diz + a + " por cima de " + b); });
     } } return [...f].slice(0, 4);
   };
-  await percorre("escolher", painel); await p.evaluate(() => { const { K } = J(), g = K.grelha; window.solta = () => { K.grelha = g; }; K.grelha = () => false; J().parte(); }); await percorre("grelha", mostra); await p.evaluate(() => { solta(); document.querySelector(".bo").dataset.modo = "corre"; }); await percorre("a correr", mostra);
-  await p.evaluate(() => { document.querySelector('[data-a="pausa"]').click(); }); await percorre("pausa", painel); await p.evaluate(() => { J().menu(); Object.assign(J().K.G, { nivel: "facil", voltas: 1, partida: "frente", carros: 10 }); J().parte(); }); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); await acaba(p, .97);
-  await p.evaluate(() => { const poe = (s, t) => { document.querySelector(s).textContent = t; }; if (document.querySelector(".bo-acoes .primary svg")) poe(".bo-acoes .primary span", "Subir a Extremo"); poe(".bo-capa h3", "10.º lugar"); poe(".bo-sub", "Extremo, 10 voltas, 10 carros"); poe(".bo-dados", "Melhor volta: 1:24.345. Nunca tinhas ficado tão à frente."); }); await percorre("resultado", painel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
+  await percorre("escolher", cabeNoPainel); await p.evaluate(() => { const { K } = J(), g = K.grelha; window.solta = () => { K.grelha = g; }; K.grelha = () => false; J().parte(); }); await percorre("grelha", mostra); await p.evaluate(() => { solta(); document.querySelector(".bo").dataset.modo = "corre"; }); await percorre("a correr", mostra);
+  await p.evaluate(() => { document.querySelector('[data-a="pausa"]').click(); }); await percorre("pausa", cabeNoPainel); await p.evaluate(() => { J().menu(); Object.assign(J().K.G, { nivel: "facil", voltas: 1, partida: "frente", carros: 10 }); J().parte(); }); await p.waitForFunction(() => J().modo === "corre", null, { timeout: 40000 }); await acaba(p, .97);
+  await p.evaluate(() => { const poe = (s, t) => { document.querySelector(s).textContent = t; }; if (document.querySelector(".bo-acoes .primary svg")) poe(".bo-acoes .primary span", "Subir a Extremo"); poe(".bo-capa h3", "10.º lugar"); poe(".bo-sub", "Extremo, 10 voltas, 10 carros"); poe(".bo-dados", "Melhor volta: 1:24.345. Nunca tinhas ficado tão à frente."); }); await percorre("resultado", cabeNoPainel); assert.deepEqual(faltas, []); assert.deepEqual(erros, []);
 });
 
 test("com o som ligado ouvem-se os quatro carros mais próximos, na grelha e a correr, e calam-se ao sair para o menu", async () => {

@@ -1,21 +1,22 @@
-Circuito do Barlavento e Circuito da Linha (jogo Bólide): de onde vêm os dados dos circuitos
-===========================================================================================
+Circuitos do Barlavento, da Linha e do Trópico (jogo Bólide): de onde vêm os dados dos circuitos
+================================================================================================
 
-Ficheiros: js/data/circuito-barlavento.js, js/data/circuito-barlavento-mapa.js, js/data/circuito-linha.js e
-js/data/circuito-linha-mapa.js
+Ficheiros: js/data/circuito-barlavento.js, js/data/circuito-barlavento-mapa.js, js/data/circuito-linha.js,
+js/data/circuito-linha-mapa.js, js/data/circuito-tropico.js e js/data/circuito-tropico-mapa.js
 
 1. Traçado, muros, bermas, gravilha, edifícios, ruas e lagos
 ------------------------------------------------------------
 Derivados do OpenStreetMap. © contribuidores do OpenStreetMap / © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
 
-Os quatro ficheiros acima são bases de dados derivadas e ficam disponíveis sob a mesma licença, a Open Database
+Os seis ficheiros acima são bases de dados derivadas e ficam disponíveis sob a mesma licença, a Open Database
 License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
 Qualquer pessoa os pode copiar, alterar e distribuir nessas condições. O resto da aplicação não é abrangido.
 
-O que se fez: eixo de cada pista ajustado a uma curva suave (4646 m no Barlavento, 4183 m na Linha), larguras e
-distâncias aos muros medidas a partir do mapa, trajetória ideal calculada por nós, polígonos simplificados e
-arredondados a meio metro.
+O que se fez: eixo de cada pista ajustado a uma curva suave (4646 m no Barlavento, 4183 m na Linha, 4309 m no
+Trópico), larguras e distâncias aos muros medidas a partir do mapa, trajetória ideal calculada por nós, polígonos
+simplificados e arredondados a meio metro. No Trópico, as escapatórias de asfalto e de gravilha foram desenhadas por
+nós, e as casas à volta passaram a caixas com a posição, o tamanho e a altura arredondados.
 
 2. Alturas do terreno
 ---------------------
@@ -40,8 +41,8 @@ https://creativecommons.org/licenses/by/4.0/
 
 O que se fez: reduzido a quatro classes em quadrados de 15 m e limitado ao exterior do circuito.
 
-4. As árvores à volta do Circuito da Linha
-------------------------------------------
+4. As árvores à volta dos circuitos da Linha e do Trópico
+---------------------------------------------------------
 Meta e World Resources Institute (WRI), High Resolution Canopy Height Maps (CHM). Imagens de origem do CHM © Maxar.
 https://registry.opendata.aws/dataforgood-fb-forests/   Licença: Creative Commons Attribution 4.0 (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/

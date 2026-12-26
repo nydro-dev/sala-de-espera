@@ -1,0 +1,21 @@
+# Experimenta o site publicado com navegadores a sério e a rede verdadeira: por agora, as corridas com amigos do Bólide.
+# Só corre quando se pede (Actions, "Experimentar ao vivo", "Run workflow"). Cria uma conta de teste e apaga-a no fim; não precisa de segredos.
+name: Experimentar ao vivo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ao-vivo
+  cancel-in-progress: false
+jobs:
+  corridas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node testes/ao-vivo/corridas-amigos.mjs

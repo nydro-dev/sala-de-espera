@@ -37,6 +37,15 @@ export class Obra {
 }
 export const onde = (cx, cz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return (u, w, y) => [cx + c * u - s * w, y, cz + s * u + c * w]; };
 
+/* A cobertura direita de um edifício de planta qualquer (os pontos no sentido em que a área é positiva) */
+export function tampa(o, p, y, cor) { const f = new T.Shape(); p.forEach((q, i) => f[i ? "lineTo" : "moveTo"](q[0], -q[1])); const g = new T.ShapeGeometry(f), v = g.attributes.position.array, k = o.p.length / 3; for (let i = 0; i < v.length; i += 3) { o.p.push(v[i], y, -v[i + 1]); o.n.push(0, 127, 0, 0); o.c.push(...cor, LISO); o.u.push(v[i], v[i + 1]); } for (const q of g.index.array) o.i.push(q + k); g.dispose(); }
+/* Uma viga em treliça entre dois sítios à mesma altura: banzos, montantes e diagonais, dos dois lados do tabuleiro */
+export function trelica(o, f, L, w, y, h, cor) {
+  const barra = (u0, y0, u1, y1, z) => { const e = .07; o.face(f(u0 - e, z, y0), f(u0 + e, z, y0), f(u1 + e, z, y1), f(u1 - e, z, y1), cor); };
+  for (const z of [-w, w]) { o.caixa(f, -L, L, z - .09, z + .09, y - .25, y + .05, cor).caixa(f, -L, L, z - .07, z + .07, y + h - .14, y + h, cor); const n = Math.max(2, Math.round(2 * L / (h * 1.15))), d = 2 * L / n; for (let j = 0; j <= n; j++) { const u = -L + j * d; barra(u, y, u, y + h, z); if (j < n) barra(j % 2 ? u : u + d, y, j % 2 ? u + d : u, y + h, z); } }
+  o.caixa(f, -L, L, -w, w, y - .12, y, [150, 152, 150], LISO, { baixo: COR.cinza });
+}
+
 /* Um polígono: se um ponto está dentro dele e o retângulo que o contém. */
 export const dentroDe = (g, x, z) => { let r = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if ((g[i][1] > z) !== (g[j][1] > z) && x < (g[j][0] - g[i][0]) * (z - g[i][1]) / (g[j][1] - g[i][1]) + g[i][0]) r = !r; return r; };
 export const caixaDe = g => g.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [1e9, 1e9, -1e9, -1e9]);
@@ -56,12 +65,12 @@ function placas(nomes) {
 }
 
 /* ---------- O material das obras ---------- */
-export function materialObra(tex) {
+export function materialObra(tex, V = {}) {
   return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uPlacas: { value: tex } }), side: T.DoubleSide,
+    uniforms: Object.assign({}, U, { uPlacas: { value: tex }, uRelva: { value: new T.Vector3(...(V.relva || [1, 1, 1])) }, uSeca: { value: new T.Vector3(...(V.seca || [.2, .155, .07])) } }), side: T.DoubleSide,
     vertexShader: /* glsl */`attribute vec4 aCor; attribute vec2 aUv; varying vec3 vP, vN; varying vec4 vC; varying vec2 vU; void main() { vP = position; vN = normal; vC = aCor; vU = aUv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: LUZ + /* glsl */`
-      uniform sampler2D uPlacas; varying vec3 vP, vN; varying vec4 vC; varying vec2 vU;
+      uniform sampler2D uPlacas; uniform vec3 uRelva, uSeca; varying vec3 vP, vN; varying vec4 vC; varying vec2 vU;
       float acaso(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float risco(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) - clamp((x - b) / w + .5, 0., 1.); }
       void main() {
@@ -78,7 +87,7 @@ export function materialObra(tex) {
         else if (t == ${SOLAR}) { vec2 f = abs(fract(u / vec2(1.05, 1.75)) - .5); c = mix(vec3(.012, .03, .1), vec3(.2, .25, .33), max(risco(f.x, .465, .6, w.x), risco(f.y, .475, .6, w.y / 1.75)) * .7); bri = .8; rug = .1; }
         else if (t == ${DEGRAU}) { float f = fract(u.y / 1.7), q = smoothstep(.4, 1.1, w.y / 1.7); c *= mix(.58 + .42 * smoothstep(.0, .3, f), .87, q) * (.8 + .4 * texture2D(uRuido, u * .03).g); }
         else if (t == ${CASA}) { vec2 g = vec2(u.x / 3.2, u.y / 2.9), f = (fract(g) - vec2(.5, .53)) * vec2(3.2, 2.9), b = abs(f) - vec2(.62, .66); float j = clamp(-max(b.x, b.y) / max(w.x, w.y) + .5, 0., 1.), v = clamp(-(max(b.x, b.y) + .09) / max(w.x, w.y) + .5, 0., 1.), q = smoothstep(.5, 1.6, max(w.x, w.y)), a = acaso(floor(g)); vec3 vid = mix(vec3(.025, .035, .045) * (.5 + a), vec3(.2, .18, .14), step(.72, a)); c *= .9 + .1 * smoothstep(0., .9, u.y); c = mix(mix(mix(c, vec3(.5), j), vid, v), c * .84, q); bri = .3 * v * (1. - q); rug = 0.; }
-        else if (t == ${TALUDE}) { vec2 q = vP.xz; vec4 a = texture2D(uRuido, q * .043), b = texture2D(uRuido, q * .0071); float f = texture2D(uRuido, q * .13).g; c = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), a.g * .5 + b.g * .2 + f * .3) * (.78 + .44 * smoothstep(.3, .7, f)); c = mix(c, vec3(.2, .155, .07), smoothstep(.5, .66, b.b * .5 + a.b * .3 + f * .2) * .5); } /* a mesma relva do chão */
+        else if (t == ${TALUDE}) { vec2 q = vP.xz; vec4 a = texture2D(uRuido, q * .043), b = texture2D(uRuido, q * .0071); float f = texture2D(uRuido, q * .13).g; c = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), a.g * .5 + b.g * .2 + f * .3) * (.78 + .44 * smoothstep(.3, .7, f)); c = mix(c * uRelva, uSeca, smoothstep(.5, .66, b.b * .5 + a.b * .3 + f * .2) * .5); } /* a mesma relva do chão */
         else if (t == ${LUME}) { brilhoCor = c * 2.2; c *= .2; }
         else if (t == ${AGUA}) { vec2 q = vP.xz; N = normalize(vec3((texture2D(uRuido, q * .06 + uTempo * .004).g - .5) * .14, 1., (texture2D(uRuido, q.yx * .05 - uTempo * .005).g - .5) * .14)); bri = 1.; rug = 0.; }
         else c *= .9 + .2 * texture2D(uRuido, u * .07 + vP.xz * .03).g;
@@ -115,7 +124,7 @@ const materialRede = () => new T.ShaderMaterial({
 
 /* ---------- Tudo no sítio ---------- */
 export function mundo(P, W, V, rnd) {
-  const n = P.n, M = P.M, D = P.D, MAPA = V.mapa, QUADRO = V.quadro, grupo = new T.Group(), mat = materialObra(placas(V.letras)), rede = materialRede(), povo = materialGente(), alt = W.altura, S = s => ((Math.round(s / P.ds) % n) + n) % n;
+  const n = P.n, M = P.M, D = P.D, MAPA = V.mapa, QUADRO = V.quadro, grupo = new T.Group(), mat = materialObra(placas(V.letras), V), rede = materialRede(), povo = materialGente(), alt = W.altura, S = s => ((Math.round(s / P.ds) % n) + n) % n;
   const ponto = (i, d, y) => [P.x[i] - P.tz[i] * d, y, P.z[i] + P.tx[i] * d], limite = (i, lado) => lado ? P.dir[i] : -P.esq[i], chao = (i, d) => W.pistaY(i, d), poe = o => { if (o.p.length) grupo.add(o.malha(mat)); };
   /* Um bloco de bancada: o plano das cadeiras e as filas de gente, da frente (w0, y0) para trás (w1, y1) */
   const bancos = (o, g, f, u0, u1, w0, w1, y0, y1, filas, cor, sombra, semente) => { o.face(f(u1, w0, y0), f(u0, w0, y0), f(u0, w1, y1), f(u1, w1, y1), cor, sombra ? SOMBRIO : CADEIRAS, { h: filas * .9 }); for (let j = 0; j < filas; j++) { const t = (j + .55) / filas, w = w0 + (w1 - w0) * t, y = y0 + (y1 - y0) * t; g.face(f(u1, w, y), f(u0, w, y), f(u0, w, y + 1.05), f(u1, w, y + 1.05), COR.branco, sombra ? 1 : 0, { u: semente * 97 + j * 13, v: (semente * 17 + j) * 4, h: 1.05 }); } };
@@ -133,13 +142,13 @@ export function mundo(P, W, V, rnd) {
       else if (t === 1 || run > 17) { const c = faixas[(i >> 2) % 4]; f(-.3, 1.02, 0, 0, c, PNEUS, { v: 0, h: 1.02 }); f(1.02, 1.02, 0, .95, [c[0] * .8, c[1] * .8, c[2] * .8], LISO); f(1.02, -.4, .95, .95, COR.cinza, MURO); }
       else if (t === 2) { f(-.3, .98, 0, 0, COR.branco, MURO, { v: 0, sb: .85 }); f(.98, .98, 0, .3, COR.branco, LISO); f(.98, -.4, .3, .3, COR.creme, MURO); }
       else f(-.1, .9, .02, .02, [176, 180, 184], RAIL, { v: 0, h: .9 });
-      if (!lado && t && run < 70) { const h = run < 17 ? .98 : 1.02, e = run < 17 ? .15 : .95; for (const [e0, y0, e1, y1] of [[e, h, e, 3.5], [e, 3.5, e - .5, 4.1]]) r.face(ponto(i, a + sg * e0, ya + y0), ponto(k, b + sg * e0, yb + y0), ponto(k, b + sg * e1, yb + y1), ponto(i, a + sg * e1, ya + y1), COR.cinza, 0, { u: s, w: 2 * P.ds, v: y0 }); }
+      if ((V.redes || [0]).includes(lado) && t && run < 70) { const h = run < 17 ? .98 : 1.02, e = run < 17 ? .15 : .95; for (const [e0, y0, e1, y1] of [[e, h, e, 3.5], [e, 3.5, e - .5, 4.1]]) r.face(ponto(i, a + sg * e0, ya + y0), ponto(k, b + sg * e0, yb + y0), ponto(k, b + sg * e1, yb + y1), ponto(i, a + sg * e1, ya + y1), COR.cinza, 0, { u: s, w: 2 * P.ds, v: y0 }); }
     }
     poe(o); if (r.p.length) { const m = r.malha(rede); m.renderOrder = 60; grupo.add(m); }
   }
 
   /* Placas: por fora das curvas, na reta da meta e as distâncias antes das travagens */
-  { const o = new Obra(); let q = 0; const l = LETRAS.length + 2, prega = (s, lado, w, h, y, e, cel) => { const i = S(s - w / 2), k = S(s + w / 2), a = limite(i, lado), b = limite(k, lado), sg = lado ? 1 : -1; if (Math.abs(a - b) > 3) return; const A = ponto(i, a - sg * e, chao(i, a) + y), B = ponto(k, b - sg * e, chao(k, b) + y); if (lado) o.placa(B, A, h, cel); else o.placa(A, B, h, cel); };
+  { const o = new Obra(), postas = [[], []]; let q = 0; const l = LETRAS.length + 2, prega = (s, lado, w, h, y, e, cel) => { if (postas[lado].some(([a, b, c]) => c === y && Math.abs(((s - a) % P.L + P.L * 1.5) % P.L - P.L / 2) < (w + b) / 2 - .4)) return; /* onde as curvas se seguem, uma placa não fica por cima da outra */ const i = S(s - w / 2), k = S(s + w / 2), a = limite(i, lado), b = limite(k, lado), sg = lado ? 1 : -1; if (Math.abs(a - b) > 3) return; postas[lado].push([s, w, y]); const A = ponto(i, a - sg * e, chao(i, a) + y), B = ponto(k, b - sg * e, chao(k, b) + y); if (lado) o.placa(B, A, h, cel); else o.placa(A, B, h, cel); };
     for (const [a, b, lado] of V.reclames) for (let s = a; s < b; s += 11) prega(s, lado, 8, .94, .03, .04, q++ % l);
     P.curvas.forEach(c => { const fora = c.lado > 0 ? 0 : 1; for (let s = c.a - 30; s < c.b + 50; s += 11.5) { const i = S(s), run = Math.abs(limite(i, fora)) - P.meia[i]; prega(s, fora, 9, 1.05, run > 17 ? 1.12 : .03, run > 17 ? -.8 : .04, q++ % l); } });
     for (const [a, lado] of V.travagens) [150, 100, 50].forEach((m, j) => { const i = S(a - m), sg = lado ? 1 : -1, d = sg * Math.min(P.meia[i] + 5.5, Math.abs(limite(i, lado)) - .4), y = chao(i, d), A = ponto(i, d - .55, y + .55), B = ponto(i, d + .55, y + .55); o.placa(A, B, 1.35, 102 - j); o.coluna(...ponto(i, d, y - .2), y + .6, P.z[i] + P.tx[i] * d, .05, COR.escuro, 4); });
@@ -191,7 +200,7 @@ export function mundo(P, W, V, rnd) {
   /* Camiões das equipas, em fila por trás das boxes: f é o referencial do edifício, h metade do comprimento e w onde começam */
   function camioes(f, h, w, m = 16) { const o = new Obra(); for (let j = 0; j < m; j++) { const u = -h + 12 + j * 22 + rnd() * 3, v = w - rnd() * 6, c = [COR.branco, COR.azulejo, COR.branco, COR.vermelho, COR.creme, COR.escuro][j % 6], q = f(u, v, 0), b = alt(q[0], q[2]); o.caixa(f, u, u + 15, v, v - 2.6, b + .6, b + 4, c, LISO, { topo: COR.branco }); o.caixa(f, u + 15.4, u + 17.8, v, v - 2.5, b + .4, b + 3.4, c, LISO); } poe(o); }
   /* Os toldos das equipas no muro das boxes, de s em s metros */
-  function toldos(de, m, s, cores) { const o = new Obra(); for (let j = 0; j < m; j++) { const i = S(de + j * s), g = onde(...((q) => [q[0], q[2]])(ponto(i, P.dir[i] + 1.5, 0)), rumo(i)), b = chao(i, P.dir[i]); o.caixa(g, -2.6, 2.6, -.5, 1, b + .9, b + 2, cores[j % cores.length], LISO, { topo: COR.escuro }); o.caixa(g, -2.8, 2.8, -.9, 1.4, b + 2.9, b + 3.05, COR.branco, LISO, { baixo: COR.cinza }); for (const u of [-2.6, 2.6]) o.caixa(g, u - .05, u + .05, .9, 1, b, b + 2.9, COR.escuro); } poe(o); }
+  function toldos(de, m, s, cores, lado = 1) { const o = new Obra(); for (let j = 0; j < m; j++) { const i = S(de + j * s), d = limite(i, lado), g = onde(...((q) => [q[0], q[2]])(ponto(i, d + (lado ? 1.5 : -1.5), 0)), rumo(i) + (lado ? 0 : Math.PI)), b = chao(i, d); o.caixa(g, -2.6, 2.6, -.5, 1, b + .9, b + 2, cores[j % cores.length], LISO, { topo: COR.escuro }); o.caixa(g, -2.8, 2.8, -.9, 1.4, b + 2.9, b + 3.05, COR.branco, LISO, { baixo: COR.cinza }); for (const u of [-2.6, 2.6]) o.caixa(g, u - .05, u + .05, .9, 1, b, b + 2.9, COR.escuro); } poe(o); }
   function agua() { const o = new Obra(); MAPA.agua.forEach(g => { const p = solta(g), f = new T.Shape(); let y = 1e9; p.forEach((q, i) => { f[i ? "lineTo" : "moveTo"](q[0], -q[1]); y = Math.min(y, alt(q[0], q[1])); }); const s = new T.ShapeGeometry(f), a = s.attributes.position.array, k = o.p.length / 3; y += .35; for (let i = 0; i < a.length; i += 3) { o.p.push(a[i], y, -a[i + 1]); o.n.push(0, 127, 0, 0); o.c.push(18, 34, 48, AGUA); o.u.push(a[i], a[i + 1]); } for (const q of s.index.array) o.i.push(q + k); s.dispose(); }); poe(o); }
   /* Postos dos comissários, com o painel de luzes virado para quem chega */
   function postos() {
