@@ -15,10 +15,10 @@ const B = globalThis.SalaLogica.bolide;
 const emTodos = f => { for (const id of ["linha", "barlavento"]) f(B.usa(id), id); }; B.usa("barlavento");
 const { nova, abre } = bancada();
 
-/* Uma volta lançada do piloto automático, gravada como a app a grava. */
-function volta(arte) {
+/* Uma volta lançada do piloto automático, gravada como a app a grava. outro(k): um comando em vez do dele, no passo k da volta. */
+function volta(arte, outro) {
   const c = B.lancado(), log = [], piso = new Set(); let e = null;
-  while (!c.ms) { const m = B.piloto(c, arte), k = B.codigo(m); B.passo(c, m); piso.add(c.piso); if (e) log.push(k); else if (c.voltas) e = B.estado(c); }
+  while (!c.ms) { const m = e && outro && outro(log.length) || B.piloto(c, arte), k = B.codigo(m); B.passo(c, m); piso.add(c.piso); if (e) log.push(k); else if (c.voltas) e = B.estado(c); }
   return { e, log: B.escreve(log), ms: c.ms, piso: [...piso] };
 }
 
@@ -31,6 +31,10 @@ test("os pilotos da casa fazem os tempos anunciados, sem sair da pista, e a repe
     }
     assert.equal(P.pilotos.length, 4); assert.ok(volta(1).ms < P.pilotos.at(-1).ms, "o mais rápido da casa pode ser batido, " + id);
   });
+});
+
+test("voltar à pista a meio da volta: com o volante virado, a travar ou sem acelerar, a repetição dá o mesmo ao milésimo", () => {
+  emTodos((P, id) => { for (const m of [[.6, 1, 0], [-1, 0, 1], [0, 0, 0], [.25, .5, .5], [0, 1, 0]]) { const v = volta(.8, k => k === 1500 && B.comando(...m, true)), onde = JSON.stringify(m) + ", " + id; assert.ok(v.ms > volta(.8).ms + 1000, "perde tempo, " + onde); assert.equal(B.repetir(v).ms, v.ms, onde); } });
 });
 
 test("a física só usa contas que dão os mesmos bits em todos os motores", () => {
@@ -137,6 +141,9 @@ test("deitado: dois dedos ao mesmo tempo, pausa e continuar, câmara, teclado e 
   await dedos("touchStart", [[1, vx, vy]]); await dedos("touchMove", [[1, vx + 40, vy]]); await espera(() => J().C.vol > .3 && J().C.ac === 0); await dedos("touchStart", [[1, vx + 40, vy], [2, tx, ty]]); await espera(() => J().C.tr > .9 && J().C.vol > .3); await dedos("touchMove", [[1, vx + 40, vy], [2, ax, ay]]); await espera(() => J().C.ac > .9 && J().C.tr === 0 && J().C.vol > .3); await dedos("touchEnd", []); await espera(() => J().C.ac === 0 && J().C.tr === 0 && Math.abs(J().C.vol) < .12);
   await p.keyboard.press("Escape"); assert.equal(await p.evaluate(() => J().modo), "pausa"); const d = await p.evaluate(() => J().C.dist); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => J().C.dist), d, "em pausa nada anda");
   await p.getByRole("button", { name: "Continuar" }).click(); await espera(() => J().modo === "corre"); for (const q of ["halo", "cabina", "longe", "halo"]) { await p.keyboard.press("c"); assert.equal(await p.locator(".bo").getAttribute("data-camara"), q); assert.equal(await p.locator(".bo-vel").isVisible(), q !== "cabina", "na cabina a velocidade está no volante, " + q); } { const [atras, lado, cima] = await camara(p); assert.ok(Math.abs(atras + .5) < .08 && Math.abs(lado) < .05 && Math.abs(cima - .985) < .06, "a câmara do halo vai presa por cima dele: " + [atras, lado, cima]); } await p.keyboard.down("ArrowLeft"); await espera(() => J().C.vol < -.2); await p.keyboard.up("ArrowLeft");
+  /* voltar à pista com o volante virado e o travão em baixo: a volta guardada repete-se na mesma, que é o que o servidor faz para a aceitar */
+  await avanca(p, 600, .84); await avanca(p, 0, 0); for (const k of ["ArrowLeft", "ArrowDown"]) await p.keyboard.down(k); await espera(() => J().C.vol < -.2 && J().C.tr > .9); await p.keyboard.press("Backspace"); await espera(() => J().C.v < 6); for (const k of ["ArrowLeft", "ArrowDown"]) await p.keyboard.up(k);
+  assert.ok((await avanca(p, 7500, .84)).ms > 90000); assert.equal(B.repetir(await guardado(p, "bolide:volta")).ms, (await guardado(p, "bolide")).melhor.ms, "a volta em que se voltou à pista repete-se");
   await p.setViewportSize({ width: 375, height: 812 }); await p.locator('.bo[data-lado="alto"]').waitFor(); assert.ok(await p.evaluate(() => { const q = document.querySelector(".bo-tela"); return q.height > q.width && document.documentElement.scrollWidth <= innerWidth; }));
   await p.evaluate(() => { location.hash = ""; }); await p.locator('.mn-tile[data-g="bolide"]').waitFor(); assert.deepEqual(erros, []); await c.close();
 });

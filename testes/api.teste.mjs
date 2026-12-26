@@ -59,11 +59,12 @@ test("resultado: o servidor repete as jogadas e só aceita o desafio uma vez", a
 
 test("Bólide: o servidor repete a volta, fica com a melhor de cada conta e não aceita a mesma duas vezes", async () => {
   await import(new URL("../server/lib/validar.js", import.meta.url)); const B = globalThis.SalaLogica.bolide;
-  const volta = (arte, modo = "barlavento") => { B.usa(modo); const c = B.lancado(), log = []; let e = null; while (!c.ms) { const m = B.piloto(c, arte), k = B.codigo(m); B.passo(c, m); if (e) log.push(k); else if (c.voltas) e = B.estado(c); } return { jogo: "bolide", modo, tempo: Math.round(c.ms / 1000), ms: c.ms, e, log: B.escreve(log) }; };
+  const volta = (arte, modo = "barlavento", outro) => { B.usa(modo); const c = B.lancado(), log = []; let e = null; while (!c.ms) { const m = e && outro && outro(log.length) || B.piloto(c, arte), k = B.codigo(m); B.passo(c, m); if (e) log.push(k); else if (c.voltas) e = B.estado(c); } return { jogo: "bolide", modo, tempo: Math.round(c.ms / 1000), ms: c.ms, e, log: B.escreve(log) }; };
   const conta = async n => (await pede("POST", "conta", { alcunha: n, senha: crypto.randomUUID(), idade: true })).d.sessao, um = await conta("Piloto Um"), dois = await conta("Piloto Dois"), lenta = volta(.8), media = volta(.88), rapida = volta(.93), manda = (v, s) => pede("POST", "resultado", v, s);
   assert.equal((await manda({ ...lenta, ms: lenta.ms - 5000 }, um)).s, 422); assert.equal((await manda({ ...lenta, log: lenta.log.slice(0, 6000) }, um)).s, 422); assert.equal((await pede("GET", "ranking?jogo=bolide&modo=barlavento")).d.total, 0);
   let r = await manda(media, um); assert.equal(r.s, 201, JSON.stringify(r.d)); assert.deepEqual([r.d.pontos, r.d.pos, r.d.total], [600000 - media.ms, 1, 1]); r = await manda(media, um); assert.equal(r.s, 409); assert.match(r.d.erro, /Esta volta/);
   r = await manda(rapida, dois); assert.deepEqual([r.s, r.d.pos, r.d.total], [201, 1, 2]); r = await manda(lenta, dois); assert.equal(r.s, 201);
+  r = await manda(volta(.8, "barlavento", k => k === 2000 && B.comando(-.7, 0, 1, true)), dois); assert.equal(r.s, 201, "uma volta em que se voltou à pista a travar também conta: " + JSON.stringify(r.d));
   const k = (await pede("GET", "ranking?jogo=bolide&modo=barlavento", null, um)).d; assert.deepEqual(k.lista.map(x => [x.pos, x.alcunha, x.pontos, x.eu]), [[1, "Piloto Dois", 600000 - rapida.ms, false], [2, "Piloto Um", 600000 - media.ms, true]], "uma volta pior não estraga a melhor");
   /* cada circuito tem o seu ranking, e uma volta só vale no circuito em que foi dada */
   const outra = volta(.9, "linha"); assert.equal((await manda({ ...outra, modo: "barlavento" }, um)).s, 422); assert.equal((await manda({ ...media, modo: "linha" }, um)).s, 422);
