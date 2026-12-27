@@ -114,3 +114,35 @@ test("no Bólide, vira-se para o lado que se pede de todas as maneiras, e o carr
   const { p, erros } = await abre("bolide", "bo"), l = await p.evaluate(maneiras, ["bo", POSES]); assert.ok(l.length >= 30); assert.deepEqual(l.filter(x => !x[2]), []);
   const d = await p.evaluate(divisas); assert.ok(d.t > 1e4 && d.v > .1, "as divisas da linha: " + JSON.stringify(d)); assert.deepEqual(await p.evaluate(imagem, "bo"), []); assert.deepEqual(erros, []);
 });
+
+/* O carro do Rali, sozinho e sem luz: cada ponto diz só de que é feito. Uma jante tapada, um farol metido na carroçaria ou um buraco veem-se logo, e um lado tem de ser o espelho do outro. */
+const doCarro = async () => {
+  const T = await import("/js/vendor/three.js"), { carro, larga, EIXO, RODA } = await import("/js/rali/carro.js"), k = carro(), L = 440, H = 170, r = new T.WebGLRenderer(), alvo = new T.WebGLRenderTarget(L, H), cena = new T.Scene(), cam = new T.OrthographicCamera(-L / 200, L / 200, H / 100, 0, .1, 20), v = {}, o = {};
+  const antes = k.mat.fragmentShader; k.mat.fragmentShader = antes.replace(/gl_FragColor = vec4\(fim[^;]+;/, "gl_FragColor = vec4(float(m) / 10., 0., 0., 1.);"); if (antes === k.mat.fragmentShader) throw new Error("o desenho do carro mudou"); cena.add(k.g); r.setClearColor(0, 0);
+  for (const [n, x, z] of [["direita", 0, 9], ["esquerda", 0, -9], ["frente", 9, 0], ["tras", -9, 0]]) { const b = new Uint8Array(L * H * 4); cam.position.set(x, 0, z); cam.lookAt(0, 0, 0); r.setRenderTarget(alvo); r.clear(); r.render(cena, cam); r.readRenderTargetPixels(alvo, 0, 0, L, H, b); v[n] = Array.from({ length: L * H }, (_, i) => b[i * 4 + 3] ? Math.round(b[i * 4] / 25.5) : -1); }
+  /* o que há num bocado: a: ao longo da imagem, para a direita de quem olha, e y: altura, em metros */
+  const conta = (n, dentro, m) => { let q = 0, t = 0; for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) if (dentro((i + .5 - L / 2) / 100, (j + .5) / 100)) { t++; if (m.includes(v[n][j * L + i])) q++; } return q / t; }, [PINTURA, , VIDRO, TRAS, FAROL, BORRACHA, JANTE, DECALQUE] = [0, 1, 2, 3, 4, 5, 6, 7];
+  o.espelho = v.direita.filter((m, i) => m !== v.esquerda[i - i % L + L - 1 - i % L]).length / v.direita.filter(m => m >= 0).length;
+  for (const n of ["direita", "esquerda"]) for (const e of [EIXO, -EIXO]) { const a = n === "direita" ? e : -e, d = R => (x, y) => Math.hypot(x - a, y - RODA) < R; o[`${n}, roda ${e > 0 ? "da frente" : "de trás"}`] = [conta(n, d(.24), [JANTE]), conta(n, d(RODA - .01), [PINTURA, VIDRO, DECALQUE])]; }
+  for (const s of [-1, 1]) { o["farolim " + s] = conta("tras", (a, y) => a * s > .43 && a * s < .87 && y > .675 && y < .79, [TRAS]); o["farol " + s] = conta("frente", (a, y) => a * s > .43 && a * s < .80 && y > .51 && y < .62, [FAROL]); }
+  for (const n of ["frente", "tras"]) o["buracos, " + n] = conta(n, (a, y) => Math.abs(a) < .8 && y > .45 && y < .66, [BORRACHA, JANTE]); r.dispose(); alvo.dispose(); larga(); return o;
+};
+test("o carro do Rali é igual dos dois lados: as quatro jantes veem-se inteiras, e os faróis e farolins também", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url); abertas.push(c); const o = await p.evaluate(doCarro), diz = JSON.stringify(o); assert.ok(o.espelho < .015, "os dois lados: " + diz);
+  for (const n in o) if (n.includes("roda")) assert.ok(o[n][0] > .4 && o[n][1] === 0, n + ": " + diz); else if (n.includes("farol")) assert.ok(o[n] > .97, n + ": " + diz); else if (n.includes("buracos")) assert.equal(o[n], 0, n + ": " + diz); assert.deepEqual(erros, []);
+});
+
+test("a seta no tejadilho do elétrico aponta para onde ele vai, nos quatro sentidos", async () => {
+  const jogo = { snake: [[10, 5], [10, 4], [10, 3]], dir: [0, 1], apple: [2, 2], gold: null, grow: 0, score: 0, apples: 0, golds: 0, time: 12, state: "pause", speed: "normal", mode: "paredes", seed: "0001" }, { p, c, erros } = await pagina(A.b, A.url, { guardado: { cobra: jogo, "seenHelp:cobra": true } }); abertas.push(c);
+  await p.evaluate(() => { /* os riscos do pantógrafo desenham-se uma vez, num carimbo; vê-se onde ficam de cada vez que o carimbo vai para o ecrã */
+    const G = CanvasRenderingContext2D.prototype, carimbos = new Map(), { beginPath, stroke, drawImage } = G; for (const k of ["moveTo", "lineTo"]) { const f = G[k]; G[k] = function (x, y) { (this.riscos ||= []).push(new DOMPoint(x, y).matrixTransform(this.getTransform())); return f.call(this, x, y); }; }
+    G.beginPath = function () { this.riscos = []; return beginPath.call(this); }; G.stroke = function (...a) { if (this.strokeStyle === "#22283c" && this.riscos.length > 4) carimbos.set(this.canvas, this.riscos.slice()); return stroke.apply(this, a); };
+    G.drawImage = function (i, ...a) { if (carimbos.has(i)) { const m = this.getTransform(), [x, y, l, h] = a, v = (X, Y) => { const q = new DOMPoint(x + X * l / i.width, y + Y * h / i.height).matrixTransform(m); return [q.x, q.y]; }, o = v(0, 0), f = v(i.width, 0); window.eletrico = { vai: [f[0] - o[0], f[1] - o[1]], seta: carimbos.get(i).map(q => v(q.x, q.y)) }; } return drawImage.call(this, i, ...a); };
+    location.hash = "#/cobra";
+  }); await p.locator("#v-game").waitFor({ state: "visible" });
+  for (const [tecla, x, y] of [["ArrowRight", 1, 0], ["ArrowDown", 0, 1], ["ArrowLeft", -1, 0], ["ArrowUp", 0, -1]]) {
+    await p.keyboard.press(tecla); await p.waitForFunction(([x, y]) => { const e = window.eletrico; return e && (e.vai[0] * x + e.vai[1] * y) / Math.hypot(...e.vai) > .99; }, [x, y]);
+    const r = await p.evaluate(([x, y]) => { const s = window.eletrico.seta.map(([a, b]) => [a * x + b * y, a * y - b * x]), d = s.map(q => q[0]), larga = v => { const l = s.filter(q => Math.abs(q[0] - v) < 1).map(q => q[1]); return Math.max(...l) - Math.min(...l); }; return { longa: Math.max(...d) - Math.min(...d), bico: larga(Math.max(...d)), base: larga(Math.min(...d)) }; }, [x, y]);
+    assert.ok(r.longa > 3 && r.bico < r.base * .3, tecla + ": " + JSON.stringify(r));
+  } assert.deepEqual(erros, []);
+});
