@@ -111,7 +111,7 @@
     if (aCair.size) { sound.azulejo(); vibrate(20); }
     aCair = new Set();
     if (!novas.length) return;
-    toast(novas.primeira ? "A tua vitrina já traz " + novas.length + (novas.length === 1 ? " peça" : " peças") + ", pelo que fizeste até aqui." : novas.length === 1 ? "Na vitrina: " + frase(novas[0]) + "." : novas.length + " peças novas na vitrina.", 4500);
+    toast(novas.primeira ? "A tua vitrina já traz " + novas.length + (novas.length === 1 ? " peça" : " peças") + ", pelo que fizeste até aqui." : novas.length === 1 ? "Na vitrina: " + frase(novas[0]) + "." : novas.length + " peças novas na vitrina.", 4500, true);
   }
 
   /* ---------- No fim de um jogo (js/core.js): o que acabou de chegar à vitrina ---------- */

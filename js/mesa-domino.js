@@ -109,6 +109,8 @@
         if (dois && (!i || i === l.length - 1)) { const e = alvos[i ? 1 : 0]; poe(e, x, y, q.r, 40, u); return; }
         const e = naLinha[certa(l[i])]; if (e) poe(e, x, y, q.r, 5 + i - k, u);
       });
+      /* O lado que se diz é o que se vê: a linha dobra nas bordas, e a ponta da direita acaba muitas vezes à esquerda. Uma por cima da outra, diz-se em cima e em baixo. */
+      if (dois) { const e = m.l[0], d = m.l[l.length - 1], ao = Math.abs(d.x - e.x) >= 1, certo = ao ? d.x > e.x : d.y > e.y; alvos.forEach((a, i) => a.setAttribute("aria-label", "Pôr ao pé do " + NUM[+R.pontas(j)[i]] + ", " + (ao ? ["à esquerda", "à direita"] : ["em cima", "em baixo"])[+(certo === !!i)])); }
     }
     function fala(p, t) { const v = p ? gente[p] : M; if (!v || !t) return; const velha = v.querySelector(":scope > .su-fala"); if (velha) velha.remove(); const f = el("div", { class: "su-fala" + (p ? "" : " minha") }); f.textContent = t; v.append(f); setTimeout(() => f.remove(), p ? 1900 : 1500); }
     /* As personagens falam à maneira delas; os amigos só dizem que passam. */
@@ -151,7 +153,7 @@
           if (q.length === 1 || igual) return escolhe(igual && j.meio < j.linha.length / 2 ? q[0] : q[q.length - 1]);
           /* Serve dos dois lados: mostra os dois sítios. */
           pegada = p; b.setAttribute("aria-pressed", "true"); sound.tap(); convite("De que lado?");
-          alvos = ["E", "D"].map((x, i) => { const a = el("button", { class: "do-alvo", type: "button", "aria-label": "Pôr ao pé do " + NUM[+e[i]] + (i ? ", à direita" : ", à esquerda") }); a.onclick = () => escolhe && escolhe(p + x); M.append(a); return a; }); arruma();
+          alvos = ["E", "D"].map((x, i) => { const a = el("button", { class: "do-alvo", type: "button" }); a.onclick = () => escolhe && escolhe(p + x); M.append(a); return a; }); arruma();
         };
       });
       const x = await Promise.race([espera, desiste || new Promise(() => {})]) || null; escolhe = null; if (!vivo) return null; larga2();

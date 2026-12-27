@@ -7,6 +7,9 @@ import { arranca, pagina } from "./ajuda.mjs";
 import { semPintar } from "./ajuda-bolide.mjs";
 import "../js/data/rali.js";
 import "../js/logic/rali.js";
+import "../js/logic/base.js";
+import "../js/logic/sueca.js";
+import "../js/logic/domino.js";
 import { frases } from "../js/rali/navegador.js";
 import { sinal } from "../js/rali/mapa.js";
 import { inclinacao, ajudado } from "../js/volante.js";
@@ -183,6 +186,20 @@ const doCarro = async () => {
 test("o carro do Rali é igual dos dois lados: as quatro jantes veem-se inteiras, e os faróis e farolins também", async () => {
   const { p, c, erros } = await pagina(A.b, A.url); abertas.push(c); const o = await p.evaluate(doCarro), diz = JSON.stringify(o); assert.ok(o.espelho < .015, "os dois lados: " + diz);
   for (const n in o) if (n.includes("roda")) assert.ok(o[n][0] > .4 && o[n][1] === 0, n + ": " + diz); else if (n.includes("farol")) assert.ok(o[n] > .97, n + ": " + diz); else if (n.includes("buracos")) assert.equal(o[n], 0, n + ": " + diz); assert.deepEqual(erros, []);
+});
+
+test("no dominó, o lado que se diz de cada ponta da linha é aquele onde ela se vê, mesmo quando a linha dá a volta à mesa", async () => {
+  /* Quem ouve o ecrã em vez de o ver escolhe por aqui. Mãos jogadas até haver uma pedra que serve dos dois lados: a linha dobra nas bordas, e a ponta da direita acaba muitas vezes à esquerda. */
+  const { domino: D, rng } = globalThis.SalaLogica, casos = [], NUM = ["branco", "um", "dois", "três", "quatro", "cinco", "seis"]; let trocadas = 0;
+  for (let s = 1; casos.length < 8; s++) { const r = rng("lados" + s), j = D.dar(-1, r, s % 2 ? 4 : 2); while (!j.fim) { const e = D.pontas(j), x = j.linha.length > 7 && !D.vez(j) && e[0] !== e[1] && j.maos[0].find(x => x.includes(e[0]) && x.includes(e[1])); if (x) { casos.push([j, x]); break; } D.joga(j, D.simples(j, r)); } }
+  const { p, c, erros } = await pagina(A.b, A.url, { largura: 375, parado: true, guardado: { "seenHelp:domino": true } }); abertas.push(c);
+  for (const [j, x] of casos) {
+    await p.evaluate(S => { localStorage.setItem("sde:domino", JSON.stringify(S)); location.hash = "#/domino"; }, { placar: [0, 0], quemDa: j.quemDa, j, fim: false, tempo: 0, n: j.maos.length }); await p.locator(`.do-pedra[data-p="${[...x].sort().join("")}"]:not(:disabled)`).click();
+    const [e, d] = await p.locator(".do-alvo").evaluateAll(l => l.map(e => { const [x, y] = e.style.transform.match(/-?[\d.]+/g).map(Number); return { diz: e.getAttribute("aria-label"), x, y }; })); if (d.x < e.x) trocadas++;
+    assert.deepEqual([e, d].map(q => q.diz.split(", ")[0]), D.pontas(j).map(n => "Pôr ao pé do " + NUM[n]));
+    for (const [q, o] of [[e, d], [d, e]]) { const lado = q.diz.split(", ")[1]; assert.ok({ "à direita": q.x > o.x + 5, "à esquerda": q.x < o.x - 5, "em baixo": q.y > o.y + 5, "em cima": q.y < o.y - 5 }[lado], j.linha.join(" ") + ": " + JSON.stringify([e, d])); }
+    await p.evaluate(() => { location.hash = ""; }); await p.locator("#v-menu").waitFor({ state: "visible" });
+  } assert.ok(trocadas > 1, "sem linhas dobradas isto não prova nada"); assert.deepEqual(erros, []);
 });
 
 test("a seta no tejadilho do elétrico aponta para onde ele vai, nos quatro sentidos", async () => {

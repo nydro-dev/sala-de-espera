@@ -53,7 +53,7 @@
     const linha = (c, v, t) => { const l = caixa.querySelector("." + c); l.querySelector("u").style.transform = "scaleX(" + Math.min(1, v / total) + ")"; l.querySelector("small").textContent = t; };
     linha("eu", x.v, fmtNum(x.v) + un);
     linha("ele", r.v, r.fim ? "acabou" + (D.t ? " aos " + fmtTime(D.t) : "") : fmtNum(r.v) + un);
-    if (r.fim && acabou === false && ver()) toast(D.n + " acabou aqui, com " + fmtNum(D.s) + " pts.", 3000);
+    if (r.fim && acabou === false && ver()) toast(D.n + " acabou aqui, com " + fmtNum(D.s) + " pts.", 3000, true);
     acabou = r.fim;
   }
   function mostra() {
