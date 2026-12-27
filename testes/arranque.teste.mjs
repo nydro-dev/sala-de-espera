@@ -86,6 +86,17 @@ test("ranking: um resultado que chega enquanto outro vai a caminho não se perde
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem("sde:online:fila") || "[]").length); assert.deepEqual(enviados, ["aaaa", "bbbb"]); assert.deepEqual(erros, []); await c.close();
 });
 
+test("um aviso que vem de trás espera que se leia o que está à vista; a resposta a um toque aparece logo", async () => {
+  /* Visto num ensaio no GitHub: "Desafio enviado" ficava um décimo de segundo no ecrã, tapado por "O teu progresso fica agora guardado na conta". */
+  const { p, c, erros } = await pagina(A.b, A.url), diz = (...a) => p.evaluate(a => Sala.toast(...a), a), passa = ms => p.clock.runFor(ms), ve = async t => assert.equal(await p.evaluate(() => { const e = document.getElementById("toast"); return e.classList.contains("show") ? e.textContent : ""; }), t);
+  await passa(3000); await p.clock.pauseAt(await p.evaluate(() => Date.now() + 100));
+  await diz("Desafio enviado.", 3000); await diz("Progresso guardado.", 4000, true); await diz("Uma peça nova.", 2000, true); await diz("Progresso guardado.", 4000, true); await ve("Desafio enviado.");
+  await passa(2900); await ve("Desafio enviado."); await passa(500); await ve("Progresso guardado.");
+  await diz("Escolhe um amigo.", 1000); await ve("Escolhe um amigo."); await passa(1400); await ve("Progresso guardado."); /* tapado antes de se ler, volta */
+  await passa(3900); await diz("Copiado.", 1000); await ve("Copiado."); await passa(1400); await ve("Uma peça nova."); /* já lido, não volta */
+  await passa(2400); await ve(""); await diz("Ranking.", 1000, true); await ve("Ranking."); await passa(1100); await ve(""); assert.deepEqual(erros, []); await c.close();
+});
+
 test("o servidor arranca sem fazer a linha ideal do Rali, que só serve aos pilotos da casa", async () => {
   await import(new URL("../js/logic/base.js", import.meta.url)); const L = globalThis.SalaLogica;
   await import(new URL("../js/data/rali.js", import.meta.url)); await import(new URL("../js/logic/rali.js", import.meta.url));
