@@ -137,6 +137,30 @@ const adversario = async () => {
     s.eu.g.visible = !outro; window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L * R, L * R); s.r.clear(); s.r.render(s.eu.g.parent, cam); gl.readPixels(0, 0, L, L, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false; s.eu.g.visible = true; return px;
   }, [a, b, c, d] = [[false, 1], [false, -1], [true, 1], [true, -1]].map(q => tira(...q)); let eu = 0, ele = 0, juntos = 0; for (let i = 0; i < a.length; i++) { const u = a[i] - b[i], v = c[i] - d[i]; eu += u * u; ele += v * v; juntos += u * v; } await s.corrida(null); return { eu, ele, igual: juntos / Math.sqrt(eu * ele || 1) };
 };
+/* O que vai escrito num carro do Bólide (o nome nos flancos e na asa de trás, a senha nos lados e em cima do bico) lê-se a direito de qualquer lado que se olhe, nunca ao espelho, e a forma de um lado é o espelho da do outro.
+   O carro desenha-se sozinho e sem luz: cada ponto diz em que sítio do letreiro está, se tem tinta e de que é feito. As palavras de prova só têm tinta no princípio. */
+const letreiros = async () => {
+  const T = await import("/js/vendor/three.js"), { carro } = await import("/js/bolide/carro.js"), { adversarios, EQUIPAS } = await import("/js/bolide/rivais.js"), prova = Object.assign(EQUIPAS.maximo, { senha: "7.", equipa: "MM       .", tipo: "800 $px Jost, sans-serif" }), curto = "MM       .";
+  const L = 640, H = 300, r = new T.WebGLRenderer(), alvo = new T.WebGLRenderTarget(L, H), cam = new T.OrthographicCamera(-L / 200, L / 200, H / 200, -H / 200, .1, 30), olho = new T.PerspectiveCamera(30, 1, .1, 50), o = {}; r.setClearColor(0, 0); olho.position.set(0, 1, 9); olho.lookAt(0, 0, 0);
+  const mostra = mat => { let f = mat.fragmentShader; for (const [a, b] of [["float uSelo;", "float uSelo; vec3 visto = vec3(0.);"], ["c = mix(c, vec3(.96, .93, .84), m.g);", "if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) visto = vec3(q, .3 + .7 * m.r); $&"], ["c = mix(uViva, vec3(.006, .011, .04), texture2D(uLetra, ASA).r);", "visto = vec3(vU.x, 1. - vU.y, .3 + .7 * texture2D(uLetra, ASA).r); $&"], ["gl_FragColor = vec4(fim(neblina(o, vP)), uAlfa);", "gl_FragColor = vec4(visto, float(m + 1) / 16.);"]]) { if (!f.includes(a)) throw new Error("o desenho do carro mudou: " + a); f = f.replace(a, b); } mat.fragmentShader = f; mat.needsUpdate = true; };
+  const eu = carro(); eu.pinta({ ...prova, curto }); mostra(eu.mat); mostra(eu.matR); const eles = adversarios([{ id: "maximo", curto }]); mostra(eles.graus[0].o.material); eles.carros[0].g.position.set(0, 0, 0); eles.carros[0].g.rotation.set(0, 0, 0); eles.grupo.children.at(-1).material.visible = false;
+  for (const [quem, g, alt] of [["quem joga", eu.g], ["adversário ao pé", eles.grupo, 5000], ["adversário a meio", eles.grupo, 200], ["adversário ao longe", eles.grupo, 20]]) {
+    const cena = new T.Scene(), v = {}; cena.add(g); if (alt) eles.desenha(olho, alt, 0);
+    for (const [n, x, y, z] of [["direita", 0, .4, 9], ["esquerda", 0, .4, -9], ["trás", -9, .6, 0], ["frente", 9, 7, 0], ["cima", 0, 9, 0]]) {
+      const b = v[n] = new Uint8Array(L * H * 4), q = [0, 0, 0, 0]; cam.up.set(n === "cima" ? 1 : 0, n === "cima" ? 0 : 1, 0); cam.position.set(x, y, z); cam.lookAt(0, n === "frente" || n === "cima" ? 0 : y, 0); r.setRenderTarget(alvo); r.clear(); r.render(cena, cam); r.readRenderTargetPixels(alvo, 0, 0, L, H, b);
+      for (let j = 0; j < H - 1; j++) for (let i = 0; i < L - 1; i++) { const k = (j * L + i) * 4, d = k + 4, c = k + L * 4; if (b[k + 2] < 50 || b[d + 2] < 50 || b[c + 2] < 50) continue; /* para a direita e para baixo, no ecrã, e nas palavras */
+        const xx = b[d] - b[k], xy = b[d + 1] - b[k + 1], yx = b[k] - b[c], yy = b[k + 1] - b[c + 1]; q[xx * yy - xy * yx > 0 ? 0 : 1]++; const t = Math.max(0, b[k + 2] - 77); q[2] += t; q[3] += t * b[k] / 255; }
+      o[`${quem}, ${n}`] = [q[0] + q[1], (q[0] - q[1]) / (q[0] + q[1]), q[3] / q[2]];
+    }
+    let mal = 0, t = 0; for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) { const a = v.direita[(j * L + i) * 4 + 3], b = v.esquerda[(j * L + L - 1 - i) * 4 + 3]; if (a) { t++; if (a !== b) mal++; } } o[`${quem}, os dois lados`] = mal / t; cena.remove(g);
+  } r.dispose(); alvo.dispose(); return o;
+};
+test("o que vai escrito nos carros do Bólide nunca se vê ao espelho, de lado nenhum, e os dois lados do carro são iguais", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url); abertas.push(c); const o = await p.evaluate(letreiros), n = Object.keys(o); assert.equal(n.length, 24);
+  for (const k of n) { const diz = k + ": " + JSON.stringify(o[k]); if (k.endsWith("os dois lados")) { assert.ok(o[k] < (/longe|meio/.test(k) ? .08 : .02), diz); continue; } const [letras, direito, tinta] = o[k]; assert.ok(letras > 1000 && direito > .6, "ao espelho, " + diz); if (/direita|esquerda|trás/.test(k)) assert.ok(tinta < .45, "as palavras começam do outro lado, " + diz); }
+  assert.deepEqual(erros, []);
+});
+
 test("no Bólide, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; a linha de travagem aponta para a frente, nos três circuitos; e as rodas dos adversários viram para onde eles viram", async () => {
   const { p, erros } = await abre("bolide", "bo"), l = await p.evaluate(maneiras, ["bo", POSES]); assert.ok(l.length >= 30); assert.deepEqual(l.filter(x => !x[2]), []);
   assert.deepEqual(await p.evaluate(imagem, "bo"), []); const q = await p.evaluate(adversario); assert.ok(q.eu > 1e5 && q.ele > 1e5 && q.igual > .5, "as rodas de um adversário: " + JSON.stringify(q));
