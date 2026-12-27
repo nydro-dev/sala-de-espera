@@ -1,6 +1,6 @@
 /* Nos jogos de conduzir, tudo o que mostra um lado tem de concordar com a estrada e com as mãos de quem joga: os comandos, o volante desenhado, as rodas, a imagem, as setas e o que diz o navegador.
    Rui, 27/12/2026, sobre o Rali: "the steering wheel goes the opposite way it's supposed to go" e "the arrows are also sometimes pointing backwards instead of forwards".
-   As placas à beira da estrada, de frente e por trás, e o mapa estão em rali.teste.mjs. Direita é sempre mais do que zero. */
+   As placas à beira da estrada, de frente e por trás, e o mapa do Rali estão em rali.teste.mjs; o aviso de quem vem ao lado, no Bólide, em corrida.teste.mjs. Direita é sempre mais do que zero. */
 import { test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { arranca, pagina } from "./ajuda.mjs";
@@ -13,6 +13,11 @@ import "../js/logic/domino.js";
 import { frases } from "../js/rali/navegador.js";
 import { sinal } from "../js/rali/mapa.js";
 import { inclinacao, ajudado } from "../js/volante.js";
+import "../js/data/circuito-barlavento.js";
+import "../js/data/circuito-linha.js";
+import "../js/data/circuito-tropico.js";
+import "../js/logic/bolide.js";
+import { fita, contorno } from "../js/bolide/fita.js";
 const B = globalThis.SalaLogica.rali, TROCOS = ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], R = Math.PI / 180;
 
 /* O que diz um telemóvel virado ecra graus (90: o topo ficou à esquerda), com o ecrã levantado levanta graus (0: pousado na mesa; 90: a direito) e rodado roda graus para a direita, como um volante. */
@@ -45,6 +50,20 @@ test("as setas do navegador apontam sempre para a frente ou para o lado, nunca p
   assert.ok(curvas > 100 && ditas === curvas, curvas + " curvas, " + ditas + " ditas");
 });
 
+/* Dois circuitos correm-se no sentido dos ponteiros do relógio e o do Trópico ao contrário. Um desenho ao espelho trocava-os. */
+const CIRCUITOS = { barlavento: 1, linha: 1, tropico: -1 };
+test("o mapa de cada circuito do Bólide vira para o mesmo lado que a pista, no botão, no menu e no canto do ecrã", () => {
+  const curto = a => Math.atan2(Math.sin(a), Math.cos(a)), roda = l => Math.sign(l.reduce((t, [x, y], i) => { const [u, v] = l[(i + 1) % l.length]; return t + x * v - u * y; }, 0)); /* no ecrã, com o y para baixo: mais do que zero é o sentido dos ponteiros do relógio */
+  for (const [id, sentido] of Object.entries(CIRCUITOS)) {
+    const P = globalThis.SalaLogica.bolide.usa(id), rumo = i => Math.atan2(P.tz[i % P.n], P.tx[i % P.n]), volta = Array.from({ length: P.n }, (_, i) => curto(rumo(i + 1) - rumo(i))).reduce((a, b) => a + b, 0); assert.ok(Math.abs(volta - sentido * 2 * Math.PI) < .01, `${id}: a volta roda ${volta}`);
+    const pontos = o => { const f = fita(P, { larg: 118, alt: 54, ...o }); return Array.from({ length: 200 }, (_, k) => f.ponto(P.L * k / 200)); }, botao = contorno(globalThis.SALA_CIRCUITOS[id], 64, 40).match(/ d="M([^"]+)Z"/)[1].split("L").map(q => q.split(" ").map(Number));
+    for (const [onde, l] of [["botão", botao], ["menu", pontos({ margem: 7 })], ["canto", pontos({ pe: 0, inclina: .72, exagero: 3.5, margem: 6 })]]) assert.equal(roda(l), sentido, `${id}, o desenho do ${onde}`);
+    /* e, visto a direito, curva a curva: onde a pista vira a sério, o desenho vira para lá */
+    const f = fita(P, { larg: 900, alt: 900, pe: 0, inclina: 1, exagero: 0 }); let curvas = 0; for (let i = 0; i < P.n; i += 5) { const g = curto(rumo(i + 15) - rumo(i)); if (Math.abs(g) < .3) continue; curvas++; const [a, b, c, d] = [0, 1, 15, 16].map(j => f.ponto((i + j) * P.ds)), h = curto(Math.atan2(d[1] - c[1], d[0] - c[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])); assert.ok(h * g > 0 && Math.abs(h - g) < .25, `${id}, aos ${i * P.ds} m: a pista vira ${g} e o mapa ${h}`); }
+    assert.ok(curvas > 60, `${id}: ${curvas}`);
+  }
+});
+
 /* ---------- No browser, com os dois jogos ---------- */
 let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
 async function abre(jogo, K) {
@@ -74,7 +93,7 @@ const POSES = [0, 90, -90].flatMap(e => [-25, 25].map(r => { const { beta, gamma
 
 /* Com o volante para cada lado, numa reta e nas três câmaras: o carro vira para lá, o que estava em frente foge no ecrã para o lado contrário, as rodas da frente apontam para lá, e o cimo do volante da cabina anda para lá no ecrã. */
 const imagem = K => {
-  const { s, P } = J(), rali = K === "ra", L = SalaLogica[rali ? "rali" : "bolide"], f = [], V = new s.cam.position.constructor(), curto = a => Math.atan2(Math.sin(a), Math.cos(a)); s.r.render = () => {}; let volante = null; s.eu.g.traverse(o => { if (o.v && o.v.isMesh) volante = o.v; });
+  const { s, P } = J(), rali = K === "ra", L = SalaLogica[rali ? "rali" : "bolide"], f = [], V = new s.cam.position.constructor(), curto = a => Math.atan2(Math.sin(a), Math.cos(a)), { render } = s.r; s.r.render = () => {}; let volante = null; s.eu.g.traverse(o => { if (o.v && o.v.isMesh) volante = o.v; });
   let reta = 0; if (rali) { let menos = 1e9; for (let i = 60; i < P.n - 180; i += 5) { let t = 0; for (let j = 0; j < 100; j += 5) t += Math.abs(curto(P.h[i + j + 5] - P.h[i + j])); if (t < menos) { menos = t; reta = i; } } }
   for (const cam of rali ? ["longe", "capo", "cabina"] : ["longe", "halo", "cabina"]) for (const lado of [-1, 1]) {
     const c = rali ? L.novo(reta, 0, 20) : L.lancado(), anda = (n, vol) => { for (let k = 0; k < n; k++) { L.passo(c, L.comando(vol, .5, 0)); rali ? s.desenha(c, 1 / 60, null, null, false, 0) : s.desenha(c, 1 / 60, [], null); } s.eu.g.updateMatrixWorld(true); s.cam.updateMatrixWorld(); };
@@ -82,7 +101,7 @@ const imagem = K => {
     anda(30, .6 * lado); const diz = (o, v) => { if (!(v * lado > 0)) f.push(`${cam}, para a ${lado > 0 ? "direita" : "esquerda"}: ${o} (${v.toFixed(3)})`); };
     diz("o carro", curto(c.h - h) - .02 * lado); diz("a imagem", antes - frente() - .05 * lado); if (cam === "cabina") diz("o volante", cimo() - topo - .02 * lado);
     for (const q of s.eu.rodas.slice(0, 2)) { V.set(1, 0, 0).transformDirection((q.q || q.eixo).matrixWorld); const para = V.x * Math.cos(c.h) + V.z * Math.sin(c.h); diz("as rodas da frente", (V.z * Math.cos(c.h) - V.x * Math.sin(c.h)) * Math.sign(para)); }
-  } return f;
+  } s.r.render = render; return f;
 };
 
 test("no Rali, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; e em passagens inteiras nada roda contra as mãos nem a seta grande contra a curva", async () => {
@@ -113,9 +132,43 @@ const divisas = () => {
   window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), H / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.eu.g.parent, cam); gl.readPixels(0, 0, L, H, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false;
   let v = 0, t = 0; const G = (i, j) => px[((H - 1 - j) * L + i) * 4 + 1]; for (let j = 4; j < H - 4; j++) for (let i = 4; i < L - 4; i++) { const dx = G(i + 1, j) - G(i - 1, j), dy = G(i, j + 1) - G(i, j - 1); v += (i < L / 2 ? 1 : -1) * dx * dy; t += dx * dx + dy * dy; } return { v: v / (t || 1), t };
 };
-test("no Bólide, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; a linha de travagem aponta para a frente", async () => {
+/* As rodas da frente de um adversário (o computador ou um amigo) viram para o lado que ele pede: vistos de cima, o que muda no carro dele de um lado para o outro é o que muda no de quem joga, que se confirma em imagem(). 1: muda igual; −1: muda ao contrário. */
+const adversario = async () => {
+  const { s } = J(), L = 96, gl = s.r.getContext(), cam = s.cam.clone(), R = 1 / s.r.getPixelRatio(); s.muda("longe"); await s.corrida([{ id: "casa", curto: "" }]); cam.clearViewOffset(); cam.aspect = 1; cam.near = 1; cam.far = 60; cam.fov = 2 * Math.atan(1.25 / 12) / Math.PI * 180;
+  const tira = (outro, lado) => {
+    const c = SalaLogica.bolide.lancado(), px = new Uint8Array(L * L * 4); c.v = 1; c.vol = lado; for (let k = 0; k < 2; k++) s.desenha(c, 1, [], null, false, [outro ? c : null]); const y = s.eu.g.position.y, x = c.x + Math.cos(c.h) * 1.7, z = c.z + Math.sin(c.h) * 1.7; cam.position.set(x, y + 12, z); cam.up.set(Math.cos(c.h), 0, Math.sin(c.h)); cam.lookAt(x, y, z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    s.eu.g.visible = !outro; window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L * R, L * R); s.r.clear(); s.r.render(s.eu.g.parent, cam); gl.readPixels(0, 0, L, L, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false; s.eu.g.visible = true; return px;
+  }, [a, b, c, d] = [[false, 1], [false, -1], [true, 1], [true, -1]].map(q => tira(...q)); let eu = 0, ele = 0, juntos = 0; for (let i = 0; i < a.length; i++) { const u = a[i] - b[i], v = c[i] - d[i]; eu += u * u; ele += v * v; juntos += u * v; } await s.corrida(null); return { eu, ele, igual: juntos / Math.sqrt(eu * ele || 1) };
+};
+/* O que vai escrito num carro do Bólide (o nome nos flancos e na asa de trás, a senha nos lados e em cima do bico) lê-se a direito de qualquer lado que se olhe, nunca ao espelho, e a forma de um lado é o espelho da do outro.
+   O carro desenha-se sozinho e sem luz: cada ponto diz em que sítio do letreiro está, se tem tinta e de que é feito. As palavras de prova só têm tinta no princípio. */
+const letreiros = async () => {
+  const T = await import("/js/vendor/three.js"), { carro } = await import("/js/bolide/carro.js"), { adversarios, EQUIPAS } = await import("/js/bolide/rivais.js"), prova = Object.assign(EQUIPAS.maximo, { senha: "7.", equipa: "MM       .", tipo: "800 $px Jost, sans-serif" }), curto = "MM       .";
+  const L = 640, H = 300, r = new T.WebGLRenderer(), alvo = new T.WebGLRenderTarget(L, H), cam = new T.OrthographicCamera(-L / 200, L / 200, H / 200, -H / 200, .1, 30), olho = new T.PerspectiveCamera(30, 1, .1, 50), o = {}; r.setClearColor(0, 0); olho.position.set(0, 1, 9); olho.lookAt(0, 0, 0);
+  const mostra = mat => { let f = mat.fragmentShader; for (const [a, b] of [["float uSelo;", "float uSelo; vec3 visto = vec3(0.);"], ["c = mix(c, vec3(.96, .93, .84), m.g);", "if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) visto = vec3(q, .3 + .7 * m.r); $&"], ["c = mix(uViva, vec3(.006, .011, .04), texture2D(uLetra, ASA).r);", "visto = vec3(vU.x, 1. - vU.y, .3 + .7 * texture2D(uLetra, ASA).r); $&"], ["gl_FragColor = vec4(fim(neblina(o, vP)), uAlfa);", "gl_FragColor = vec4(visto, float(m + 1) / 16.);"]]) { if (!f.includes(a)) throw new Error("o desenho do carro mudou: " + a); f = f.replace(a, b); } mat.fragmentShader = f; mat.needsUpdate = true; };
+  const eu = carro(); eu.pinta({ ...prova, curto }); mostra(eu.mat); mostra(eu.matR); const eles = adversarios([{ id: "maximo", curto }]); mostra(eles.graus[0].o.material); eles.carros[0].g.position.set(0, 0, 0); eles.carros[0].g.rotation.set(0, 0, 0); eles.grupo.children.at(-1).material.visible = false;
+  for (const [quem, g, alt] of [["quem joga", eu.g], ["adversário ao pé", eles.grupo, 5000], ["adversário a meio", eles.grupo, 200], ["adversário ao longe", eles.grupo, 20]]) {
+    const cena = new T.Scene(), v = {}; cena.add(g); if (alt) eles.desenha(olho, alt, 0);
+    for (const [n, x, y, z] of [["direita", 0, .4, 9], ["esquerda", 0, .4, -9], ["trás", -9, .6, 0], ["frente", 9, 7, 0], ["cima", 0, 9, 0]]) {
+      const b = v[n] = new Uint8Array(L * H * 4), q = [0, 0, 0, 0]; cam.up.set(n === "cima" ? 1 : 0, n === "cima" ? 0 : 1, 0); cam.position.set(x, y, z); cam.lookAt(0, n === "frente" || n === "cima" ? 0 : y, 0); r.setRenderTarget(alvo); r.clear(); r.render(cena, cam); r.readRenderTargetPixels(alvo, 0, 0, L, H, b);
+      for (let j = 0; j < H - 1; j++) for (let i = 0; i < L - 1; i++) { const k = (j * L + i) * 4, d = k + 4, c = k + L * 4; if (b[k + 2] < 50 || b[d + 2] < 50 || b[c + 2] < 50) continue; /* para a direita e para baixo, no ecrã, e nas palavras */
+        const xx = b[d] - b[k], xy = b[d + 1] - b[k + 1], yx = b[k] - b[c], yy = b[k + 1] - b[c + 1]; q[xx * yy - xy * yx > 0 ? 0 : 1]++; const t = Math.max(0, b[k + 2] - 77); q[2] += t; q[3] += t * b[k] / 255; }
+      o[`${quem}, ${n}`] = [q[0] + q[1], (q[0] - q[1]) / (q[0] + q[1]), q[3] / q[2]];
+    }
+    let mal = 0, t = 0; for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) { const a = v.direita[(j * L + i) * 4 + 3], b = v.esquerda[(j * L + L - 1 - i) * 4 + 3]; if (a) { t++; if (a !== b) mal++; } } o[`${quem}, os dois lados`] = mal / t; cena.remove(g);
+  } r.dispose(); alvo.dispose(); return o;
+};
+test("o que vai escrito nos carros do Bólide nunca se vê ao espelho, de lado nenhum, e os dois lados do carro são iguais", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url); abertas.push(c); const o = await p.evaluate(letreiros), n = Object.keys(o); assert.equal(n.length, 24);
+  for (const k of n) { const diz = k + ": " + JSON.stringify(o[k]); if (k.endsWith("os dois lados")) { assert.ok(o[k] < (/longe|meio/.test(k) ? .08 : .02), diz); continue; } const [letras, direito, tinta] = o[k]; assert.ok(letras > 1000 && direito > .6, "ao espelho, " + diz); if (/direita|esquerda|trás/.test(k)) assert.ok(tinta < .45, "as palavras começam do outro lado, " + diz); }
+  assert.deepEqual(erros, []);
+});
+
+test("no Bólide, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; a linha de travagem aponta para a frente, nos três circuitos; e as rodas dos adversários viram para onde eles viram", async () => {
   const { p, erros } = await abre("bolide", "bo"), l = await p.evaluate(maneiras, ["bo", POSES]); assert.ok(l.length >= 30); assert.deepEqual(l.filter(x => !x[2]), []);
-  const d = await p.evaluate(divisas); assert.ok(d.t > 1e4 && d.v > .1, "as divisas da linha: " + JSON.stringify(d)); assert.deepEqual(await p.evaluate(imagem, "bo"), []); assert.deepEqual(erros, []);
+  assert.deepEqual(await p.evaluate(imagem, "bo"), []); const q = await p.evaluate(adversario); assert.ok(q.eu > 1e5 && q.ele > 1e5 && q.igual > .5, "as rodas de um adversário: " + JSON.stringify(q));
+  for (const id of Object.keys(CIRCUITOS)) { if (await p.evaluate(() => J().P.id) !== id) { await p.evaluate(id => J().mudaPista(id), id); await p.waitForFunction(id => J().P.id === id && J().modo === "menu", id, { timeout: 90000 }); } const d = await p.evaluate(divisas); assert.ok(d.t > 1e4 && d.v > .05, `as divisas da linha, em ${id}: ` + JSON.stringify(d)); }
+  assert.deepEqual(erros, []);
 });
 
 /* O carro do Rali, sozinho e sem luz: cada ponto diz só de que é feito. Uma jante tapada, um farol metido na carroçaria ou um buraco veem-se logo, e um lado tem de ser o espelho do outro. */

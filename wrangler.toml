@@ -13,3 +13,9 @@ database_id = "672e2377-3037-47d4-af60-8bc1bf31aa42"
 # O plano gratuito dá ~10 ms de CPU por pedido: o valor fica o maior que caiba, medido no ar (ver o PLANO).
 [vars]
 PBKDF2_ITER = "60000"
+
+# As salas das corridas de Bólide com amigos vivem num Worker à parte (corridas/), que se publica antes do site.
+[[durable_objects.bindings]]
+name = "CORRIDAS"
+class_name = "Corrida"
+script_name = "saladeespera-corridas"

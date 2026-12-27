@@ -13,6 +13,7 @@ import "../../js/logic/palavras.js";
 import "../../js/logic/concelho.js";
 import "../../js/data/circuito-barlavento.js";
 import "../../js/data/circuito-linha.js";
+import "../../js/data/circuito-tropico.js";
 import "../../js/logic/bolide.js";
 import "../../js/data/rali.js";
 import "../../js/logic/rali.js";
@@ -44,7 +45,7 @@ export const JOGOS = {
   dobra: ["s3", "s4", "s5"],
   palavras: ["dia"],
   concelho: ["dia"],
-  bolide: ["barlavento", "linha"],
+  bolide: ["barlavento", "linha", "tropico"],
   rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
   onda: ["enseada", "laje", "cabo", "farol", "canhao"],
   fuga: ["dia"]

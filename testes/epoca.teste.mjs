@@ -6,6 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { arranca, pagina } from "./ajuda.mjs";
 import { tabela, podeVer, E } from "../server/lib/epoca.js";
 import { tabelasAmigos, apagarContaSQL, limpar } from "../server/lib/comum.js";
+import { onRequestPost as corrida } from "../functions/api/corrida.js";
+import { mundo } from "./ajuda-corrida.mjs";
 
 /* ---------- As contas ---------- */
 const db = new DatabaseSync(":memory:"); for (const f of ["online", "moderacao"]) db.exec(fs.readFileSync("server/" + f + ".sql", "utf8"));
@@ -53,6 +55,23 @@ test("duelos, mesas e outros jogos têm um máximo por dia, e a soma e os lugare
   assert.equal((await ver(2)).de.Ana.pontos, 21, "os pontos são os mesmos em todas as tabelas"); assert.equal((await ver(3)).gente.length, 2);
 });
 
+test("as corridas com amigos contam à parte das mesas, também com as três melhores de cada dia", async () => {
+  limpa(); amigo(1, 2, "2020-01-01 00:00:00"); const d = ESTE + "-05 10:00:0", partida = (...l) => db.prepare("INSERT INTO partidas VALUES (?, ?, ?, ?, ?)").run(...l);
+  for (let i = 0; i < 5; i++) { partida(1, -77, i, d + i, i % 2); partida(1, 77, i, d + i, 1); } partida(2, -77, 1, d + 1, 0);
+  const { Ana, Bento } = (await ver(1)).de; assert.deepEqual([Ana.corridas, Ana.mesa, Ana.pontos], [[14, 2, 3], [18, 3, 3], 32]); assert.deepEqual([Bento.corridas, Bento.mesa, Bento.pontos], [[2, 0, 1], null, 2]);
+});
+
+/* O pedido da app, a sala a sério (corridas/sala.js, com telemóveis a fingir) e a base. O caminho entre eles na Cloudflare está em corrida-amigos.teste.mjs. */
+test("o resultado de uma corrida vem da sala, seja quem for a pedir, e escreve-se uma só vez", async () => {
+  limpa(); amigo(1, 2, "2020-01-01 00:00:00"); const m = mundo(), p = (nome, arte, conta) => m.entra(nome, { arte, conta, certo: true }); p("Ana", .94, 1); p("Apagada", .91, 99); p("Bento", .88, 2); m.anda(1500); m.corrida(); m.sala.d.epoca[0].em = Date.parse(ESTE + "-05T23:59:58Z");
+  let avaria = false; const salas = { idFromName: c => c, get: c => ({ fetch: async (url, o) => c === "7KQ2M9X" && url.endsWith("/contar") ? Response.json(m.sala.porContar(JSON.parse(o.body).ate)) : Response.json({ erro: "fechou" }, { status: 404 }) }) };
+  const pede = async o => (await corrida({ request: new Request("https://sala.example/api/corrida", { method: "POST", body: JSON.stringify({ acao: "conta", codigo: "7KQ2M9X", ...o }) }), env: { CORRIDAS: salas, DB: { ...env.DB, prepare: s => { if (avaria) throw new Error("sem base"); return env.DB.prepare(s); } } } })).status, linhas = () => db.prepare("SELECT conta, mesa < 0 AS corrida, mao, quando, ganhou FROM partidas ORDER BY conta").all().map(r => Object.values(r));
+  assert.deepEqual([await pede({ codigo: "ZZZZZZZ" }), await pede({ codigo: "<b>" }), await pede({ codigo: null }), linhas().length], [404, 404, 404, 0]);
+  avaria = true; console.error = ((antes) => () => { console.error = antes; })(console.error); assert.equal(await pede(), 503); avaria = false; assert.equal(m.sala.porContar(0).length, 1, "o que não se escreveu continua à espera na sala");
+  assert.equal(await pede({ r: 9, l: [[2, 1]], conta: 2, ganhou: 1 }), 204); const certo = [[1, 1, 1, ESTE + "-05 23:59:58", 1], [2, 1, 1, ESTE + "-05 23:59:58", 0]]; assert.deepEqual(linhas(), certo, "o que vem no pedido não interessa, e uma conta apagada não volta a existir"); assert.equal(m.sala.porContar(0).length, 0);
+  assert.equal(await pede(), 204); m.sala.d.epoca.push({ r: 1, em: Date.now(), l: [[2, 1]] }); assert.equal(await pede(), 204); assert.deepEqual(linhas(), certo, "a mesma corrida não se escreve duas vezes"); const { Ana, Bento } = (await ver(1)).de; assert.deepEqual([Ana.corridas, Bento.corridas], [[6, 1, 1], [2, 0, 1]]);
+});
+
 test("numa época fechada só entra quem já era amigo; uma alcunha oculta não sai; apagar a conta leva tudo", async () => {
   limpa(); const antes = E.soma(ESTE, -2); amigo(1, 2, antes + "-10 10:00:00"); amigo(1, 3, ESTE + "-01 00:00:01");
   for (const c of [1, 2, 3]) dia(c, "palavras", antes + "-20", c * 200); db.exec("INSERT INTO moderacao (nome, estado, quando) VALUES ('bento', 'oculta', '2026-01-01')");
@@ -66,7 +85,7 @@ test("numa época fechada só entra quem já era amigo; uma alcunha oculta não 
 let A; before(async () => { A = await arranca(); }); after(() => A.fim());
 const p = (id, alcunha, pontos, pos, mais = {}) => ({ id, alcunha, eu: id === 1, pontos, pos, dia: pontos ? { palavras: [pontos - 10, 9, 12] } : {}, duelos: pontos ? [10, 1, 3] : null, mesa: null, outros: null, ...mais });
 const mes = (m, fechada, gente, anterior = false) => ({ mes: m, fechada, anterior, gente });
-const DEZ = [p(2, "WWWWWWWWWWWWWWWW", 214, 1), p(1, "Ana", 180, 2), p(3, "Carla", 95, 3), p(4, "Dinis", 0, 4)];
+const DEZ = [p(2, "WWWWWWWWWWWWWWWW", 214, 1), p(1, "Ana", 180, 2, { dia: { palavras: [144, 9, 12] }, mesa: [6, 1, 1], corridas: [14, 2, 3], outros: [6, 2] }), p(3, "Carla", 95, 3), p(4, "Dinis", 0, 4)];
 /* O servidor a fingir: "tabelas" por mês. */
 const servidor = tabelas => async r => {
   const u = new URL(r.request().url()), j = (s, d) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(d) });
@@ -89,8 +108,10 @@ for (const [largura, tema] of [[320, "light"], [375, "dark"], [1280, "light"]]) 
   await q.locator("#m-epoca").waitFor(); assert.match(await q.locator("#m-epoca").getAttribute("aria-label"), /^Época de dezembro\. Faltam 9 dias\. Estás em 2\.º lugar de 4, com 180 pontos/);
   assert.ok(await cabe(q) <= 0, "o menu alarga"); await q.locator("#m-epoca").scrollIntoViewIfNeeded(); await foto(q, "ep-menu-" + largura);
   await q.locator("#m-epoca").click(); await q.locator(".ep-podio").waitFor(); assert.match(await q.locator(".ep-lousa>p").textContent(), /Estás a 34 pontos de W+\./); assert.ok(await cabe(q) <= 0, "a janela alarga"); await foto(q, "ep-janela-" + largura);
-  await q.locator(".ep-l li.eu button").click(); assert.match(await q.locator(".ep-l li.eu .ep-contas").textContent(), /Palavras9 ganhos em 12170Duelos1 ganho em 310/); assert.ok(await cabe(q) <= 0); await foto(q, "ep-contas-" + largura);
-  await q.locator(".ep-regras summary").click(); assert.ok(await cabe(q) <= 0); await q.locator(".ep-regras").scrollIntoViewIfNeeded(); await foto(q, "ep-regras-" + largura);
+  await q.locator(".ep-l li.eu button").click(); assert.match(await q.locator(".ep-l li.eu .ep-contas").textContent(), /^Palavras9 ganhos em 12144Duelos1 ganho em 310Cartas e Dominó1 ganha em 16Corridas de Bólide2 ganhas em 314Outros jogos2 vezes6$/); assert.ok(await cabe(q) <= 0); await foto(q, "ep-contas-" + largura);
+  assert.deepEqual(await q.locator(".ep-leg span").allTextContents(), ["Desafio e Fuga do dia", "Duelos", "Cartas e Dominó com amigos", "Corridas com amigos", "Outros jogos"]); assert.equal(new Set(await q.locator(".ep-leg i").evaluateAll(l => l.map(n => getComputedStyle(n).backgroundColor))).size, 5, "cada origem tem a sua cor"); assert.equal(await q.locator(".ep-l li.eu .ep-n u").count(), 5);
+  await q.evaluate(() => { Sala.share = d => { window.partilhado = d; }; }); await q.getByRole("button", { name: "Partilhar" }).click(); assert.deepEqual((await q.evaluate(() => window.partilhado.lines)).slice(0, 4), ["180 pontos", "Desafio e Fuga do dia: 144 pontos", "Corridas com amigos: 14 pontos", "Duelos: 10 pontos"], "na imagem cabem três origens: as que deram mais");
+  await q.locator(".ep-regras summary").click(); assert.match(await q.locator(".ep-regras").textContent(), /Corridas de Bólide com amigos: 6 por ficares à frente das outras pessoas e 2 por acabares atrás\./); assert.ok(await cabe(q) <= 0); await q.locator(".ep-regras").scrollIntoViewIfNeeded(); await foto(q, "ep-regras-" + largura);
   await q.getByRole("button", { name: "Jogar a Fuga do dia" }).click(); await q.waitForFunction(() => location.hash === "#/fuga/dia"); assert.deepEqual(erros.filter(e => !/WebGL/i.test(e)), []); await c.close();
 });
 

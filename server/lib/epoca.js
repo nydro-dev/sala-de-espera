@@ -1,5 +1,5 @@
-/* A época com amigos: a tabela de um mês, feita na altura a partir do que já se guarda (desafios do dia, duelos, partidas à mesa e tabuleiros
-   enviados). Não há pontos guardados à parte, por isso não há nada para acertar. Quanto vale cada coisa está em js/logic/epoca.js. */
+/* A época com amigos: a tabela de um mês, feita na altura a partir do que já se guarda (desafios do dia, duelos, partidas à mesa, corridas e
+   tabuleiros enviados). Não há pontos guardados à parte, por isso não há nada para acertar. Quanto vale cada coisa está em js/logic/epoca.js. */
 import "./janela.js";
 import "../../js/logic/base.js";
 import "../../js/logic/epoca.js";
@@ -36,18 +36,20 @@ export async function tabela(env, c, mes) {
   const gente = "(SELECT para FROM amigos WHERE de = ?1 AND estado = 'amigo' AND quando < ?4 UNION ALL SELECT ?1)", args = [c.id, ini, fim, fechada ? fim : "9999"];
   const q = s => DB.prepare(s).bind(...args);
   const duelo = (l, s) => "SELECT " + l + " AS conta, substr(acabou, 1, 10) AS dia, CASE WHEN venceu = 0 THEN " + E.DUELO.e + " WHEN venceu = " + s + " THEN " + E.DUELO.v + " ELSE " + E.DUELO.d + " END AS p, venceu = " + s + " AS v FROM duelos WHERE " + l + " IN " + gente + " AND venceu IS NOT NULL AND acabou >= ?2 AND acabou < ?3";
-  const [nomes, dia, duelos, mesa, outros] = await DB.batch([
+  /* Na tabela "partidas", as mesas de cartas têm número positivo e as salas de corridas negativo. */
+  const partida = (sinal, V) => "SELECT conta, substr(quando, 1, 10) AS dia, CASE WHEN ganhou THEN " + V.v + " ELSE " + V.d + " END AS p, ganhou AS v FROM partidas WHERE conta IN " + gente + " AND mesa " + sinal + " 0 AND quando >= ?2 AND quando < ?3";
+  const [nomes, dia, duelos, mesa, corridas, outros] = await DB.batch([
     q("SELECT c.id, CASE WHEN m.nome IS NULL THEN c.alcunha ELSE '" + OCULTA + "' END AS alcunha FROM contas c LEFT JOIN moderacao m ON m.nome = c.nome WHERE c.id IN " + gente + " AND ?2 < ?3 ORDER BY c.nome"),
     q("SELECT conta, jogo, SUM(" + valorDoDia(mes) + ") AS p, SUM(ganhou) AS v, COUNT(*) AS n FROM diarios WHERE conta IN " + gente + " AND jogo IN (" + lista(Object.keys(E.DIA)) + ") AND dia >= ?2 AND dia < ?3 GROUP BY conta, jogo"),
     q(melhores(duelo("de", 1) + " UNION ALL " + duelo("para", -1))),
-    q(melhores("SELECT conta, substr(quando, 1, 10) AS dia, CASE WHEN ganhou THEN " + E.MESA.v + " ELSE " + E.MESA.d + " END AS p, ganhou AS v FROM partidas WHERE conta IN " + gente + " AND quando >= ?2 AND quando < ?3")),
+    q(melhores(partida(">", E.MESA))),
+    q(melhores(partida("<", E.CORRIDA))),
     q("SELECT conta, COUNT(DISTINCT jogo || substr(quando, 1, 10)) AS n FROM tabuleiros WHERE conta IN " + gente + " AND jogo IN (" + lista(E.OUTROS) + ") AND quando >= ?2 AND quando < ?3 GROUP BY conta")
   ]);
-  const l = nomes.results.map(r => ({ id: r.id, alcunha: r.alcunha, eu: r.id === c.id, pontos: 0, dia: {}, duelos: null, mesa: null, outros: null })), de = new Map(l.map(x => [x.id, x]));
+  const l = nomes.results.map(r => ({ id: r.id, alcunha: r.alcunha, eu: r.id === c.id, pontos: 0, dia: {}, duelos: null, mesa: null, corridas: null, outros: null })), de = new Map(l.map(x => [x.id, x]));
   dia.results.forEach(r => { de.get(r.conta).dia[r.jogo] = [r.p, r.v, r.n]; });
-  duelos.results.forEach(r => { de.get(r.conta).duelos = [r.p, r.v, r.n]; });
-  mesa.results.forEach(r => { de.get(r.conta).mesa = [r.p, r.v, r.n]; });
+  for (const [k, q] of Object.entries({ duelos, mesa, corridas })) q.results.forEach(r => { de.get(r.conta)[k] = [r.p, r.v, r.n]; });
   outros.results.forEach(r => { de.get(r.conta).outros = [r.n * E.OUTRO, r.n]; });
-  l.forEach(x => { x.pontos = Object.values(x.dia).concat([x.duelos, x.mesa, x.outros]).reduce((s, v) => s + (v ? v[0] : 0), 0); });
+  l.forEach(x => { x.pontos = Object.values(x.dia).concat([x.duelos, x.mesa, x.corridas, x.outros]).reduce((s, v) => s + (v ? v[0] : 0), 0); });
   return { mes, fechada, anterior: podeVer(E.soma(mes, -1)), gente: E.lugares(l) };
 }

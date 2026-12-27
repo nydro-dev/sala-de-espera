@@ -17,7 +17,7 @@
     dobra: ["s3", "s4", "s5"],
     palavras: ["dia"],
     concelho: ["dia"],
-    bolide: ["barlavento", "linha"],
+    bolide: ["barlavento", "linha", "tropico"],
     rali: ["xisto", "lua", "planalto", "montado", "costa", "vinhas"],
     onda: ["enseada", "laje", "cabo", "farol", "canhao"],
     fuga: ["dia"]
@@ -216,7 +216,7 @@
   }
 
   /* Mostra o código de reserva (só aparece esta vez) */
-  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); if (Sala.progresso) Sala.progresso.entrou(); };
+  const entrou = () => { if (Sala.amigos) setTimeout(Sala.amigos.entrou, 0); if (Sala.progresso) Sala.progresso.entrou(); dispatchEvent(new Event("sala:conta")); }; /* o evento é para quem estava à espera disto para continuar (js/bolide/amigos.js) */
   function showReserva(codigo, porque) {
     const c = conta();
     const box = el("div", { class: "duel-in-box ol-box" });

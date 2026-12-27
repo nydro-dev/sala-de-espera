@@ -191,9 +191,12 @@
     /* Convite para uma mesa de cartas (js/mesas.js): #/mesa/<código>. Sentado, a mesa abre em #/sueca/m<número>. */
     const me = /^#\/mesa\/(.+)$/.exec(location.hash);
     if (me) { history.replaceState(null, "", location.pathname + location.search); fromMenu = false; setTimeout(() => Sala.mesas.convite(me[1]), 0); }
+    /* Convite para uma corrida do Bólide (js/bolide/convite.js): #/corrida/<código>. Quem aceita vai para #/bolide/sala. */
+    const co = /^#\/corrida\/(.+)$/.exec(location.hash);
+    if (co) { history.replaceState(null, "", location.pathname + location.search); fromMenu = false; setTimeout(() => Sala.corridas.convite(co[1]), 0); }
     const mm = duelData ? [null, duelData.g] : location.hash.match(/^#\/(\w+)(?:\/(\w+))?/) || [];
     const id = mm[1], g = id && gameById(id);
-    const mesa = /^m(\d+)$/.exec(mm[2] || "");
+    const mesa = /^m(\d+)$/.exec(mm[2] || ""), sala = mm[2] === "sala";
     const isDaily = mm[2] === "dia" && g && g.daily;
     if (active) { active.unmount(); active = null; } Sala.fantasma.poe(null);
     const body = { stats: $("g-stats"), board: $("g-board"), controls: $("g-controls") };
@@ -216,8 +219,8 @@
       if (novo(g)) store.set("vistos", Object.assign(store.get("vistos", {}), { [g.id]: 1 }));
       if (duelData) Sala.duel.meio.troca(g.id, duelData.bid);
       const abreJogo = () => {
-        active = g; Sala.fantasma.poe(duelData); g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0 }); Sala.fantasma.tick(g);
-        if (!store.get("seenHelp:" + g.id, false) && !mesa) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
+        active = g; Sala.fantasma.poe(duelData); g.mount(body, { daily: !!isDaily, duel: duelData, mesa: mesa ? +mesa[1] : 0, sala }); Sala.fantasma.tick(g);
+        if (!store.get("seenHelp:" + g.id, false) && !mesa && !sala) { store.set("seenHelp:" + g.id, true); setTimeout(() => Sala.showIntro(g.id), 250); }
       };
       const falta = g.dados && Sala.traz(g.dados); if (falta) espera(falta, body.board, g, abreJogo); else abreJogo();
     } else {

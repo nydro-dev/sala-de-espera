@@ -6,7 +6,7 @@ import { U, LUZ, SOMBRA } from "./luz.js";
 const suave = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 const mistura = (a, b, t) => a + (b - a) * t;
 export const solta = (g, i = 0) => { const o = []; let x = 0, z = 0; for (; i < g.length; i += 2) { x += g[i]; z += g[i + 1]; o.push([x / 2, z / 2]); } return o; }; /* meios metros, diferenças → pontos */
-const bytes = t => { const b = atob(t), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; };
+export const bytes = t => { const b = atob(t), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; };
 
 export function terreno(P, V) {
   const n = P.n, D = V.mapa, CEL = 12, X0 = D.x0, Z0 = D.z0, NX = (D.nx - 1) * 2 + 1, NZ = (D.nz - 1) * 2 + 1, alt = bytes(D.alt);
@@ -80,10 +80,10 @@ export function terreno(P, V) {
     const ax = pos[f * 3] - pos[t * 3], ay = pos[f * 3 + 1] - pos[t * 3 + 1], az = pos[f * 3 + 2] - pos[t * 3 + 2], bx = pos[r * 3] - pos[e * 3], by = pos[r * 3 + 1] - pos[e * 3 + 1], bz = pos[r * 3 + 2] - pos[e * 3 + 2];
     let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, g = ny < 0 ? -127 : 127; nor[q * 4] = nx / l * g; nor[q * 4 + 1] = ny / l * g; nor[q * 4 + 2] = nz / l * g;
   }
-  const TROCO = 58, relva = [96, 116, 46, 255];
+  const TROCO = 58, relva = [96, 116, 46];
   for (let a0 = 0; a0 < m - 1; a0 += TROCO) {
     const a1 = Math.min(m - 1, a0 + TROCO), nv = (a1 - a0 + 1) * NV, idx = new Uint16Array((a1 - a0) * (NV - 1) * 6), g = new T.BufferGeometry(), c = new Uint8Array(nv * 4); let k = 0;
-    for (let q = 0; q < nv; q++) c.set(relva, q * 4);
+    for (let q = 0; q < nv; q++) { c.set(relva, q * 4); c[q * 4 + 3] = 255; }
     for (let a = 0; a < a1 - a0; a++) for (let v = 0; v < NV - 1; v++) { const p = a * NV + v, r = p + 1, f = p + NV, d = f + 1; idx[k++] = p; idx[k++] = r; idx[k++] = d; idx[k++] = p; idx[k++] = d; idx[k++] = f; }
     atr(g, "position", pos.slice(a0 * NV * 3, (a1 + 1) * NV * 3), 3); atr(g, "normal", nor.slice(a0 * NV * 4, (a1 + 1) * NV * 4), 4, true); atr(g, "aPista", est.slice(a0 * NV * 4, (a1 + 1) * NV * 4), 4); atr(g, "aMais", ext.slice(a0 * NV * 2, (a1 + 1) * NV * 2), 2); atr(g, "aCor", c, 4, true);
     g.setIndex(new T.BufferAttribute(idx, 1)); const o = new T.Mesh(g, mat); o.renderOrder = 1; grupo.add(o);
@@ -93,11 +93,11 @@ export function terreno(P, V) {
   const verde = new Uint8Array(D.vnx * D.vnz); { let q = 0; D.verde.replace(/([tmen])(\d*)/g, (_, c, k) => { for (let r = +k || 1; r--;) verde[q++] = "ntme".indexOf(c); }); }
   const verdeEm = (x, z) => { const i = Math.floor((x - D.vx0) / D.vcel), j = Math.floor((z - D.vz0) / D.vcel); return i < 0 || j < 0 || i >= D.vnx || j >= D.vnz ? 3 : verde[j * D.vnx + i]; };
   const recinto = solta(D.recinto), dentro = (x, z) => { let r = false; for (let i = 0, j = recinto.length - 1; i < recinto.length; j = i++) { const a = recinto[i], b = recinto[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
-  const TOM = V.tons || [[150, 128, 88], [58, 72, 34], [84, 92, 46], [118, 120, 62]], serra = V.serra || (() => [104, 112, 54]); /* nada, árvores, mato, erva; e a cor dos montes ao longe, pela altura */
+  const TOM = V.tons || [[150, 128, 88], [58, 72, 34], [84, 92, 46], [118, 120, 62]], serra = V.serra || (() => [104, 112, 54]); /* nada, árvores, mato, erva; e a cor dos montes ao longe, pela altura. Um quarto número diz quanto daquilo é cidade (0 a 1): o chão pinta-lhe os telhados */
   function tom(x, z, o, q, alto) { /* alto: a altura, se é um monte ao longe */
-    let r = 0, g = 0, b = 0, k = 0; const longe = alto !== undefined, p = longe ? 0 : 7;
-    for (const [a, c] of [[0, 0], [p, p], [-p, p], [p, -p], [-p, -p]]) { const t = longe ? serra(alto, x, z) : dentro(x + a, z + c) ? relva : TOM[verdeEm(x + a, z + c)]; r += t[0]; g += t[1]; b += t[2]; k++; if (!p) break; }
-    o[q] = r / k; o[q + 1] = g / k; o[q + 2] = b / k; o[q + 3] = 255;
+    let r = 0, g = 0, b = 0, k = 0, m = 0; const longe = alto !== undefined, p = longe ? 0 : 7;
+    for (const [a, c] of [[0, 0], [p, p], [-p, p], [p, -p], [-p, -p]]) { const t = longe ? serra(alto, x, z) : dentro(x + a, z + c) ? relva : TOM[verdeEm(x + a, z + c)]; r += t[0]; g += t[1]; b += t[2]; m += t[3] || 0; k++; if (!p) break; }
+    o[q] = r / k; o[q + 1] = g / k; o[q + 2] = b / k; o[q + 3] = 255 - (m ? 255 * m / k * suave(V.urbano, V.urbano + 160, Math.sqrt((x - D.cx) * (x - D.cx) + (z - D.cz) * (z - D.cz))) : 0);
   }
   const BL = 38; /* blocos de 38 × 38 quadrados, para só se desenhar o que se vê */
   for (let bj = 0; bj < NZ - 1; bj += BL) for (let bi = 0; bi < NX - 1; bi += BL) {
@@ -138,13 +138,13 @@ function mapaDoChao(MAPA, QUADRO) {
 
 function material(P, V) {
   const QUADRO = V.quadro; return new T.ShaderMaterial({
-    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: P.L }, uGrelha: { value: new T.Vector2(P.grelha, P.polo) }, uTinta: { value: V.pintadas === false ? 0 : 1 } }),
+    uniforms: Object.assign({}, U, { uMapa: { value: null }, uMapaT: { value: new T.Vector4(QUADRO.x, QUADRO.z, 1 / QUADRO.w, 1 / QUADRO.h) }, uGuia: { value: new T.Vector4(0, 0, 0, 0) }, uLonga: { value: P.L }, uGrelha: { value: new T.Vector2(P.grelha, P.polo) }, uTinta: { value: V.pintadas === false ? 0 : 1 }, uRelva: { value: new T.Vector3(...(V.relva || [1, 1, 1])) }, uSeca: { value: new T.Vector3(...(V.seca || [.2, .155, .07])) } }),
     vertexShader: /* glsl */`
-      attribute vec4 aPista, aCor; attribute vec2 aMais; varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
-      void main() { vP = position; vN = normal; vC = aCor.rgb; vS = aPista; vM = aMais; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+      attribute vec4 aPista, aCor; attribute vec2 aMais; varying vec3 vP, vN; varying vec4 vS, vC; varying vec2 vM;
+      void main() { vP = position; vN = normal; vC = aCor; vS = aPista; vM = aMais; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     fragmentShader: LUZ + SOMBRA + /* glsl */`
-      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform vec2 uGrelha; uniform float uLonga, uVel, uTinta; /* uTinta: se as escapatórias de asfalto são pintadas */
-      varying vec3 vP, vN, vC; varying vec4 vS; varying vec2 vM;
+      uniform sampler2D uMapa; uniform vec4 uMapaT, uGuia; uniform vec2 uGrelha; uniform float uLonga, uVel, uTinta; uniform vec3 uRelva, uSeca; /* uTinta: se as escapatórias de asfalto são pintadas; uRelva e uSeca: a cor da relva e das falhas dela */
+      varying vec3 vP, vN; varying vec4 vS, vC; varying vec2 vM;
       float faixa(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) - clamp((x - b) / w + .5, 0., 1.); } /* 1 entre a e b, com a beira do tamanho de um píxel */
       void main() {
         vec3 p = vP; vec2 u = p.xz; float longe = length(cameraPosition - p);
@@ -154,8 +154,13 @@ function material(P, V) {
         if (e > -.02) { /* fora da pista */
           vec4 m = vec4(0.); vec2 q = (u - uMapaT.xy) * uMapaT.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) m = texture2D(uMapa, q);
           float k = .5 + (n1.g - .5) * .5 + (n1.r - .5) * .16, br = smoothstep(k - .13, k + .13, m.r), as = smoothstep(.4, .6, m.g), re = smoothstep(k * .5 - .1, k * .5 + .16, m.b);
-          vec3 terra = clara(vC) * (.62 + .76 * n2.g) * (.8 + .4 * n3.b) * (.84 + .32 * grao); terra = mix(terra, vec3(.42, .31, .19), smoothstep(.55, .72, n3.b * .6 + n2.g * .4) * .45); terra *= .8 + .4 * smoothstep(.35, .65, texture2D(uRuido, u * .021).g);
-          float tufo = texture2D(uRuido, u * .13).g; vec3 relva = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), n2.g * .5 + n3.g * .2 + tufo * .3) * (.62 + .76 * mix(n1.r, .5, smoothstep(12., 90., longe))) * (.78 + .44 * smoothstep(.3, .7, tufo)); relva = mix(relva, vec3(.2, .155, .07), smoothstep(.5, .66, n3.b * .5 + n2.b * .3 + tufo * .2) * .5);
+          float ex = fwidth(u.x) + fwidth(u.y); vec3 terra = clara(vC.rgb) * (.62 + .76 * n2.g) * (.8 + .4 * n3.b) * (.84 + .32 * grao); terra = mix(terra, vec3(.42, .31, .19), smoothstep(.55, .72, n3.b * .6 + n2.g * .4) * .45); terra *= .8 + .4 * smoothstep(.35, .65, texture2D(uRuido, u * .021).g);
+          float tufo = texture2D(uRuido, u * .13).g; vec3 relva = mix(vec3(.036, .056, .016), vec3(.098, .108, .034), n2.g * .5 + n3.g * .2 + tufo * .3) * (.62 + .76 * mix(n1.r, .5, smoothstep(12., 90., longe))) * (.78 + .44 * smoothstep(.3, .7, tufo)); relva = mix(relva * uRelva, uSeca, smoothstep(.5, .66, n3.b * .5 + n2.b * .3 + tufo * .2) * .5);
+          if (vC.a < .98) { /* a cidade vista ao longe: quarteirões de telhados com ruas pelo meio, que mais longe ainda ficam na cor média */
+            vec2 g = vec2(u.x * .94 + u.y * .342, u.y * .94 - u.x * .342) / vec2(92., 44.), t = fract(g) * vec2(92., 44.) - 7., l = t / vec2(8.5, 18.5), id = floor(g) * 31. + floor(l), f = fract(l); float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), h2 = fract(h * 57.31);
+            vec3 c = h < .42 ? vec3(.36, .15, .085) : h < .66 ? vec3(.3, .29, .27) : h < .82 ? vec3(.56, .54, .5) : h < .92 ? vec3(.2, .12, .09) : vec3(.05, .08, .025); c *= (.75 + .5 * h2) * (f.y < .5 ? 1.1 : .8) * (f.x < .07 ? .4 : 1.); if (min(t.x, t.y) < 0.) c = vec3(.2, .19, .18);
+            terra = mix(terra, mix(c, vec3(.28, .205, .155), smoothstep(2.5, 9., ex)) * (.8 + .4 * n3.g), 1. - vC.a);
+          }
           vec3 brita = vec3(.47, .37, .245) * (.8 + .4 * grao) * (.9 + .2 * n2.g) * (.93 + .14 * n3.g), pav = vec3(.2, .195, .185) * (.84 + .32 * grao) * (.82 + .36 * n2.g);
           if (ad < 900.) brita *= .95 + .1 * sin(e * 9. + n2.g * 5.) * (1. - smoothstep(20., 60., longe)); /* a gravilha é penteada ao longo da pista */
           cor = mix(terra, relva, re); cor = mix(cor, pav, as); cor = mix(cor, brita, br);

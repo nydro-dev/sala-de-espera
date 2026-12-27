@@ -5,7 +5,7 @@ export const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 export const falha = (status, erro) => json({ erro }, status);
 export const hoje = () => new Date().toISOString().slice(0, 10);
-export const agora = () => new Date().toISOString().slice(0, 19).replace("T", " ");
+export const agora = (t = Date.now()) => new Date(t).toISOString().slice(0, 19).replace("T", " ");
 
 /* Lê o corpo JSON com um limite de tamanho (os registos de jogadas mais longos andam pelas dezenas de KB). */
 export async function corpo(request, max = 300000) {
@@ -39,10 +39,15 @@ const TABELAS_AMIGOS = [
   /* estado: convite | lugar. */
   "CREATE TABLE IF NOT EXISTS mesa_gente (mesa INTEGER NOT NULL, conta INTEGER NOT NULL, estado TEXT NOT NULL, PRIMARY KEY (mesa, conta))",
   "CREATE INDEX IF NOT EXISTS mesa_gente_conta ON mesa_gente (conta)",
+  /* Quantas salas de corridas (functions/api/corrida.js) cada conta abriu no dia. As salas em si não estão aqui: vivem em corridas/ e apagam-se sozinhas. */
+  "CREATE TABLE IF NOT EXISTS corridas (conta INTEGER NOT NULL, dia TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (conta, dia))",
   /* O progresso de cada conta (functions/api/progresso.js): dados no formato do código de js/backup.js; v sobe a cada escrita. */
   "CREATE TABLE IF NOT EXISTS progresso (conta INTEGER PRIMARY KEY, v INTEGER NOT NULL, dados TEXT NOT NULL, quando TEXT NOT NULL, desligado INTEGER NOT NULL DEFAULT 0)",
-  /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. */
+  /* Partidas acabadas à mesa com outra pessoa, para a época do mês (server/lib/epoca.js): quem jogou, quando e se ganhou. As corridas de Bólide com amigos também cá estão:
+     mesa é o código da sala em número negativo, e mao a corrida (functions/api/corrida.js). */
   "CREATE TABLE IF NOT EXISTS partidas (conta INTEGER NOT NULL, mesa INTEGER NOT NULL, mao INTEGER NOT NULL, quando TEXT NOT NULL, ganhou INTEGER NOT NULL, PRIMARY KEY (conta, mesa, mao))",
+  /* O último número dado a uma conta (nome: "conta"). O de uma conta apagada não se volta a dar: as salas de corridas, que não estão nesta base, ainda se lembram dele umas horas. */
+  "CREATE TABLE IF NOT EXISTS numeros (nome TEXT PRIMARY KEY, n INTEGER NOT NULL)",
   /* Avisos no telemóvel (server/lib/avisos.js), um por sessão. Saem com ela, seja qual for a maneira como acaba (sair, mudar a palavra-passe, apagar a conta). */
   "CREATE TABLE IF NOT EXISTS avisos (sessao TEXT PRIMARY KEY REFERENCES sessoes (chave) ON DELETE CASCADE, destino TEXT NOT NULL UNIQUE, chave TEXT NOT NULL, segredo TEXT NOT NULL, quando TEXT NOT NULL)",
   /* A chave que assina os avisos (id "servidor") e a assinatura em uso em cada serviço, até quando vale (segundos). */
@@ -216,6 +221,7 @@ export async function limpar(env) {
   await DB.batch([
     DB.prepare("DELETE FROM mesas WHERE mexida < ?1").bind(Date.now() - 12 * 36e5),
     DB.prepare("DELETE FROM mesa_gente WHERE mesa NOT IN (SELECT id FROM mesas)"),
+    DB.prepare("DELETE FROM corridas WHERE dia < ?1").bind(hoje()),
     DB.prepare("DELETE FROM duelos WHERE quando < ?1 OR (venceu IS NULL AND quando < ?2)").bind(d90, diasAtras(30)),
     DB.prepare("DELETE FROM fantasmas WHERE duelo NOT IN (SELECT id FROM duelos WHERE venceu IS NULL)"),
     DB.prepare("DELETE FROM amigos WHERE estado = 'pedido' AND quando < ?1").bind(d90),
@@ -246,7 +252,7 @@ export const apagarContaSQL = (env, id) => [env.DB.prepare("DELETE FROM denuncia
   .concat(env.DB.prepare("DELETE FROM mesas WHERE id IN (SELECT mesa FROM mesa_gente WHERE conta = ?1 AND estado = 'lugar')").bind(id), env.DB.prepare("DELETE FROM mesa_gente WHERE conta = ?1 OR mesa NOT IN (SELECT id FROM mesas)").bind(id))
   .concat(env.DB.prepare("DELETE FROM fantasmas WHERE duelo IN (SELECT id FROM duelos WHERE de = ?1 OR para = ?1)").bind(id))
   .concat(["amigos", "duelos"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE de = ?1 OR para = ?1").bind(id)))
-  .concat(["progresso", "convites", "melhores", "diarios", "tabuleiros", "partidas", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
+  .concat(["progresso", "convites", "corridas", "melhores", "diarios", "tabuleiros", "partidas", "sessoes"].map(t => env.DB.prepare("DELETE FROM " + t + " WHERE conta = ?1").bind(id))
   .concat(env.DB.prepare("DELETE FROM contas WHERE id = ?1").bind(id)));
 export const apagarConta = async (env, id) => { await tabelasAmigos(env); return env.DB.batch(apagarContaSQL(env, id)); };
 

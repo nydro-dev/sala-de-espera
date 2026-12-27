@@ -3,11 +3,13 @@
    A cena diz onde está cada um (poe, asas) e o que se vê sai daqui (desenha). */
 import * as T from "../vendor/three.js";
 import { U, SOMBRA } from "./luz.js";
-import { inteiro, materialCarro, folhaDe, RODA } from "./carro.js";
+import { inteiro, materialCarro, folhaDe, PINTURAS, RODA } from "./carro.js";
 
-/* As equipas são todas inventadas. base, clara e viva: as três cores da pintura; no mapa e na classificação conta a primeira. */
+/* As equipas são todas inventadas. base, clara e viva: as três cores da pintura; no mapa e na classificação conta a primeira, ou mapa, se for escura demais para se ver.
+   A da casa é a do carro de quem joga: só entra aqui nas corridas com amigos, quando é de outra pessoa. */
 const SERIFA = "$px Cartaz, Georgia, serif", GROSSA = "800 $px Jost, sans-serif", DEITADA = "italic 700 $px Jost, sans-serif";
 export const EQUIPAS = {
+  casa: { senha: 1, equipa: "Sala de Espera", tipo: SERIFA, ...PINTURAS.casa, mapa: [72, 124, 236] },
   maximo: { senha: 2, equipa: "Hora Marcada", tipo: SERIFA, base: [186, 18, 34], clara: [246, 240, 226], viva: [22, 24, 34] },
   valter: { senha: 3, equipa: "Volte Amanhã", tipo: DEITADA, base: [222, 42, 128], clara: [252, 236, 242], viva: [38, 24, 84] },
   luis: { senha: 4, equipa: "Fila Única", tipo: GROSSA, base: [92, 38, 168], clara: [236, 228, 248], viva: [178, 232, 36] },
@@ -18,7 +20,7 @@ export const EQUIPAS = {
   oscar: { senha: 9, equipa: "Senha Perdida", tipo: GROSSA, base: [16, 128, 70], clara: [240, 240, 214], viva: [246, 208, 40] },
   felix: { senha: 10, equipa: "Pausa para Café", tipo: SERIFA, base: [74, 44, 30], clara: [240, 222, 190], viva: [60, 196, 178] }
 };
-export const cor = q => "rgb(" + (EQUIPAS[q.id || q] ? EQUIPAS[q.id || q].base : [233, 174, 43]).join() + ")";
+export const cor = q => { const E = EQUIPAS[q.id || q]; return "rgb(" + (E ? E.mapa || E.base : [233, 174, 43]).join() + ")"; };
 
 /* Uma malha repetida: o que muda de carro para carro vem num só bloco de números, escrito de novo em cada imagem. Quantos se desenham diz-se em quantos(). */
 function repetida(g, mat, nomes, n) {
@@ -36,9 +38,9 @@ const LINHAS = ["iX", "iY", "iZ"], materialSombra = () => new T.ShaderMaterial({
     void main() { vec2 m = mancha(vC - vK * .3, vC - vK * .75, vC); vec3 l = vec3(.21, .72, .07); float sol = dot(uCorSol, l) * uSol.y * (1. - vS), ceu = dot(uCeu, l), f = (sol * (1. - m.x) + ceu * (1. - max(.45 * m.x, .8 * m.y))) / (sol + ceu); gl_FragColor = vec4(.012, .014, .022, (1. - pow(f, .56)) * (1. - smoothstep(90., 170., vL))); }`
 });
 
-/* l: os adversários da corrida (LG.corrida.RIVAIS), pela ordem em que a cena os vai pôr */
+/* l: as pinturas que podem entrar na corrida ({ id, curto }), pela ordem em que a cena vai pôr os carros */
 export function adversarios(l) {
-  const n = l.length, grupo = new T.Group(), folha = folhaDe(l.map(q => Object.assign({ curto: q.curto }, EQUIPAS[q.id]))), mat = materialCarro(null, undefined, folha), NOMES = LINHAS.concat("iMov", "iEst", "iBase", "iClara", "iViva");
+  const n = l.length, grupo = new T.Group(), quem = nomes => l.map(q => Object.assign({ curto: nomes[q.id] || q.curto }, EQUIPAS[q.id])), folha = folhaDe(quem({})), mat = materialCarro(null, undefined, folha), NOMES = LINHAS.concat("iMov", "iEst", "iBase", "iClara", "iViva");
   const graus = [0, 1, 2].map(q => repetida(inteiro(q), mat, NOMES, n)), chao = new T.BufferGeometry(); chao.setAttribute("position", new T.BufferAttribute(new Float32Array([0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0]), 3)); chao.setIndex(new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1));
   const sombras = repetida(chao, materialSombra(), LINHAS, n); sombras.o.renderOrder = 60; for (const g of graus) grupo.add(g.o); grupo.add(sombras.o);
   /* Cada carro responde ao mesmo que o de quem joga (carro.js), para a cena os assentar na pista da mesma maneira. */
@@ -53,6 +55,8 @@ export function adversarios(l) {
   const v = new T.Vector3(), perto = [];
   return {
     grupo, carros, graus,
+    /* o nome que vai na asa de trás de cada pintura ({ id: nome }); nas que não vêm fica o do piloto da casa */
+    nomes(o) { folhaDe(quem(o), folha); },
     /* cam: a câmara já no sítio; alt: a altura da imagem em píxeis. Só vai para a placa gráfica quem se pode ver, com o pormenor que o tamanho no ecrã pede. */
     desenha(cam, alt, tempo) {
       const tv = Math.tan(cam.fov * Math.PI / 360), th = tv * cam.aspect * 1.7; perto.length = 0; cam.updateMatrixWorld(true);

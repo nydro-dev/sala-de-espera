@@ -36,6 +36,7 @@ test("todas as chaves que a app guarda têm destino marcado", () => {
   assert.deepEqual(sem, [], "decide em js/logic/progresso.js: COMUM (segue com a conta) ou DO_APARELHO (fica)");
   for (const k of ["online", "online:fila", "amigos", "avisos", "epoca", "fantasmas", "sudoku:duelo", "duelos:meio", "sala3dLenta", "desconhecida"]) assert.equal(vai(k, ["sudoku"]), false, k);
   for (const k of ["rank", "sudoku", "sudoku:dia", "seenHelp:minas", "settings"]) assert.equal(vai(k, ["sudoku"]), true, k);
+  assert.equal(vai("bolide:sala", ["bolide"]), false, "o bilhete de uma sala de corridas é deste aparelho"); assert.equal(vai("bolide:volta:linha", ["bolide"]), true);
 });
 
 test("juntar pela primeira vez: nada se perde, e as contagens somam", () => {
@@ -84,6 +85,17 @@ test("Bólide, Rali e Fuga: a melhor volta de cada pista leva o seu fantasma, e 
   assert.deepEqual(limpa("rali", { escala: .6, opc: { a: 1 }, vezes: 1 }), { vezes: 1 }); assert.deepEqual(repoe("rali", { vezes: 4 }, { escala: .6, vezes: 1 }), { vezes: 4, escala: .6 });
 });
 
+test("Bólide: um campeonato fica inteiro, e de cada nível fica a melhor taça", () => {
+  const c = (nivel, voltas, ...r) => ({ nivel, voltas, r }), j = (l, r, b) => junta(b === undefined ? null : { bolide: { camp: b } }, { bolide: { camp: l } }, { bolide: { camp: r } }).bolide.camp, A = "1023456789", B = "0123456789", C = "2103456789";
+  /* O mesmo campeonato, mais adiantado num dos aparelhos: continua-se de onde ia. */
+  const dois = c("medio", 3, A, B), tres = c("medio", 3, A, B, C); for (const x of [j(dois, tres), j(tres, dois), j(dois, tres, c("medio", 3, A)), j(tres, dois, c("medio", 3, A))]) assert.deepEqual(x, tres);
+  /* Dois diferentes nunca se misturam: nem o nível de um com as corridas do outro. */
+  const outro = c("dificil", 5, C); assert.deepEqual([j(dois, outro), j(outro, dois), j(outro, tres, dois)], [dois, outro, outro]); assert.deepEqual(j(c("medio", 3, A, C), dois, c("medio", 3, A)), c("medio", 3, A, C));
+  /* Um acabado já deu a sua taça: dá o lugar ao que está a meio, e a nenhum. */
+  const feito = c("facil", 1, A, B, C, A, B, C); assert.deepEqual([j(feito, dois), j(dois, feito), j(null, dois), j(dois, null), j(null, feito, feito)], [dois, dois, dois, dois, null]);
+  const t = (l, r, b) => junta(b ? { bolide: { tacas: b } } : null, { bolide: { tacas: l } }, { bolide: { tacas: r } }).bolide.tacas; assert.deepEqual(t({ facil: 1, medio: 4 }, { medio: 2, extremo: 9 }), { facil: 1, medio: 2, extremo: 9 }); assert.deepEqual(t({ facil: 2 }, { facil: 1 }, { facil: 3 }), { facil: 1 }); assert.deepEqual(t({ facil: 1 }, { facil: 2 }, { facil: 3 }), { facil: 1 });
+});
+
 test("jogos a meio, desafio do dia, pastelaria e banca não se misturam", () => {
   const b = { sudoku: { vals: 1 }, minas: { m: 1 } };
   assert.deepEqual(junta(b, { sudoku: { vals: 1 }, minas: { m: 1 } }, { sudoku: { vals: 2 } }), { sudoku: { vals: 2 } }, "avança com o outro, e o que lá acabou acaba aqui");
@@ -112,7 +124,7 @@ test("servidor: versões, conflitos, desligar e apagar a conta", async () => {
 /* ---------- A app em dois aparelhos ---------- */
 const abre = (c, guardado = {}, o = {}) => pagina(A.b, URL0, { parado: true, semRelogio: true, guardado: { "seenHelp:dobra": true, "seenHelp:cobra": true, ...(c ? { online: { alcunha: c.alcunha, sessao: c.sessao } } : {}), ...guardado }, ...o });
 const sinc = p => p.evaluate(() => Sala.progresso.sinc()), ve = (p, k) => p.evaluate(k => Sala.store.get(k, null), k), poe = (p, k, v) => p.evaluate(([k, v]) => Sala.store.set(k, v), [k, v]);
-const HOJE = "2026-12-20", jogos = { rank: { "minas:easy": [{ ...rec("m1", 900), name: "Ana" }] }, stats: { minas: { easy: st(3, 2), "*": st(3, 2) } }, painel: { [HOJE]: { soli: 2 } }, rali: { trocos: { lua: { melhor: { ms: 90000, parciais: [1, 2] }, medalha: "Ouro" } }, escala: .6, opc: { som: 1 } }, "rali:passagem:lua": { log: "abc" }, nata: { p: 5, tot: 5000, all: 5000, own: [3], up: [], rec: 0, taps: 9, founded: 0, last: 1766000000000 } };
+const HOJE = "2026-12-20", jogos = { rank: { "minas:easy": [{ ...rec("m1", 900), name: "Ana" }] }, stats: { minas: { easy: st(3, 2), "*": st(3, 2) } }, painel: { [HOJE]: { soli: 2 } }, rali: { trocos: { lua: { melhor: { ms: 90000, parciais: [1, 2] }, medalha: "Ouro" } }, escala: .6, opc: { som: 1 } }, "rali:passagem:lua": { log: "abc" }, bolide: { camp: { nivel: "medio", voltas: 3, r: ["1023456789"] }, tacas: { facil: 1 } }, "bolide:sala": { codigo: "ABC2345", b: "x", nome: "Ana", em: 1 }, nata: { p: 5, tot: 5000, all: 5000, own: [3], up: [], rec: 0, taps: 9, founded: 0, last: 1766000000000 } };
 
 test("um telemóvel novo recebe tudo ao entrar, e o que lá se faz volta ao primeiro", async () => {
   const c = await conta("Ana Dois"), um = await abre(c, jogos); assert.equal(await sinc(um.p), true);
@@ -121,6 +133,7 @@ test("um telemóvel novo recebe tudo ao entrar, e o que lá se faz volta ao prim
   await novo.p.evaluate(() => Sala.online.showLogin()); await novo.p.fill("#ol-user", c.alcunha); await novo.p.fill("#ol-pass", c.senha); await novo.p.click("#modal-foot .primary");
   await novo.p.waitForFunction(() => Sala.store.get("rank", {})["minas:easy"]); assert.equal(await novo.p.evaluate(() => Sala.modal.isOpen), false, "num aparelho vazio não se pergunta nada");
   assert.deepEqual((await ve(novo.p, "stats")).minas.easy.played, 3); assert.deepEqual(await ve(novo.p, "rali:passagem:lua"), { log: "abc" }); const ra = await ve(novo.p, "rali"); assert.deepEqual([ra.trocos.lua.medalha, ra.escala, ra.opc], ["Ouro", undefined, undefined]);
+  assert.deepEqual(await ve(novo.p, "bolide"), jogos.bolide, "o campeonato continua no outro aparelho"); assert.equal(await ve(novo.p, "bolide:sala"), null); assert.equal((await ve(um.p, "bolide:sala")).codigo, "ABC2345");
   assert.equal((await ve(novo.p, "nata")).all, 5000); assert.doesNotMatch(await novo.p.getAttribute("#m-vitrina", "aria-label"), /, 0 de/, "a vitrina já tem peças");
   /* Cada um faz a sua partida sem saber do outro. */
   await sinc(novo.p); for (const [q, n] of [[um, 1], [novo, 2]]) await q.p.evaluate(n => { for (let i = 0; i < n; i++) { Sala.stats.record("minas", "easy", { won: true, time: 30 }); Sala.ranking.add("minas", "easy", { name: "Ana", score: 100 * n + i, time: 30 }); } }, n);

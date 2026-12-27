@@ -32,6 +32,13 @@ test("conta: criar, entrar, recuperar e apagar", async () => {
   assert.equal((await pede("GET", "conta", null, r.d.sessao)).s, 401);
 });
 
+/* As salas de corridas (corridas/) conhecem as pessoas pelo número da conta e podem durar 12 horas: se ele se repetisse, quem chegasse depois ficava com o lugar de quem apagou a sua. */
+test("o número de uma conta apagada não passa para a seguinte", async () => {
+  const cria = async alcunha => { const senha = crypto.randomUUID(), { s, d } = await pede("POST", "conta", { alcunha, senha, idade: true }); assert.equal(s, 201, JSON.stringify(d)); return { senha, sessao: d.sessao, n: (await pede("GET", "amigos", null, d.sessao)).d.eu.id }; };
+  const a = await cria("Número Um"); assert.equal((await pede("DELETE", "conta", { senha: a.senha }, a.sessao)).s, 204); const b = await cria("Número Dois"); assert.ok(b.n > a.n, "apagada a " + a.n + ", a seguinte ficou com o " + b.n);
+  const l = await Promise.all(Array.from({ length: 4 }, () => pede("POST", "conta", { alcunha: "Número Três", senha: crypto.randomUUID(), idade: true }))); assert.deepEqual(l.map(r => r.s).sort(), [201, 409, 409, 409], "a mesma alcunha pedida quatro vezes ao mesmo tempo");
+});
+
 test("entrar: o limite de tentativas conta também os pedidos ao mesmo tempo, e só para quem os fez", async () => {
   const senha = crypto.randomUUID(), a = await pede("POST", "conta", { alcunha: "Teste Limite", senha, idade: true }); assert.equal(a.s, 201);
   const tenta = (s, ip) => pede("POST", "sessao", { alcunha: "Teste Limite", senha: s }, null, ip).then(r => r.s), conta = l => l.filter(s => s === 401).length;

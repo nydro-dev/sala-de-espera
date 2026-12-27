@@ -1,6 +1,6 @@
 /* A época com amigos: a tabela de um mês, com o próprio e os seus amigos. Pede sessão.
-   GET ?mes=AAAA-MM (sem ele, o mês de hoje) responde { mes, fechada, anterior, gente: [{ id, alcunha, eu, pos, pontos, dia, duelos, mesa, outros }] }.
-   "dia" tem [pontos, ganhos, jogados] por jogo; "duelos" e "mesa" o mesmo, no total; "outros" [pontos, vezes]. */
+   GET ?mes=AAAA-MM (sem ele, o mês de hoje) responde { mes, fechada, anterior, gente: [{ id, alcunha, eu, pos, pontos, dia, duelos, mesa, corridas, outros }] }.
+   "dia" tem [pontos, ganhos, jogados] por jogo; "duelos", "mesa" e "corridas" o mesmo, no total; "outros" [pontos, vezes]. */
 import { json, falha, hoje, contaDoPedido, tabelasAmigos, SEM_SESSAO } from "../../server/lib/comum.js";
 import { tabela, podeVer } from "../../server/lib/epoca.js";
 

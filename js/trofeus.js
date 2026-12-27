@@ -22,6 +22,7 @@
       ganhos, extra, na, T,
       partidas: g => num(obj(obj(st[g])["*"]).won),
       bolide: medalha([bo, ...Object.values(obj(bo.pistas))]), rali: medalha(Object.values(obj(ra.trocos))), onda: medalha(Object.values(obj(og.ondas))),
+      campeonato: Math.max(0, ...["facil", "medio", "dificil", "extremo"].map((n, k) => obj(bo.tacas)[n] === 1 ? k + 1 : 0)), /* o nível mais difícil em que se ganhou o título (js/logic/campeonato.js) */
       entregas: num(dv.aberto), ruas: Object.keys(obj(dv.ruas)).length,
       estrelas: Object.values(fu).reduce((s, q) => s + (Array.isArray(obj(q).e) ? q.e.slice(0, 3).filter(Boolean).length : 0), 0),
       bancas: lista("casino", "banca").length, concelhos: Sala.passaporte.conta(),
@@ -34,7 +35,7 @@
   /* ---------- As peças, prateleira a prateleira ----------
      metas: [o que se pede, quanto, como se conta]; a posição é o nível. Chegar a uma dá também as de baixo. */
   const conta = (f, l) => l.map(([t, n]) => [t, n, f]), partidas = id => conta(c => c.partidas(id), [["Ganhar uma partida", 1], ["Ganhar 5 partidas", 5], ["Ganhar 20 partidas", 20], ["Ganhar 50 partidas", 50]]);
-  const medalhas = (id, onde) => [["Medalha de bronze " + onde, 1], ["Medalha de prata", 2], ["Medalha de ouro", 3], ["Medalha de azulejo", 4]].map(([t, k]) => [t, 1, c => c[id] >= k ? 1 : 0]);
+  const ate = (id, l) => l.map((t, k) => [t, 1, c => c[id] > k ? 1 : 0]), medalhas = (id, onde) => ate(id, ["Medalha de bronze " + onde, "Medalha de prata", "Medalha de ouro", "Medalha de azulejo"]);
   const todos = k => c => PECAS.filter(p => p.conta).filter(p => nivel(c.T, p.id) >= k).length;
   const TODOS_SUDOKU = ["beginner", "easy", "medium", "hard", "evil", "dia"], TODOS_MINAS = ["beginner", "easy", "medium", "hard", "extreme", "dia"];
   const JOGOS = 16; /* quantas peças têm "conta" */
@@ -45,6 +46,7 @@
     { id: "epoca", nome: "Época", metas: [["Acabar um mês no pódio", 1, c => c.epocas.filter(p => p <= 3).length]].concat([["Ganhar uma época", 1], ["Ganhar 3 épocas", 3], ["Ganhar 6 épocas", 6]].map(([t, n]) => [t, n, c => c.epocas.filter(p => p === 1).length])) },
     { id: "divida", nome: "Dívida", conta: true, metas: [["Fazer a primeira entrega", 1, c => c.entregas], ["Acabar o primeiro ato", 3, c => c.entregas], ["Passar por 15 ruas de Delães", 15, c => c.ruas], ["Passar pelas 27 ruas", 27, c => c.ruas]] },
     { id: "bolide", nome: "Bólide", conta: true, metas: medalhas("bolide", "num circuito") },
+    { id: "campeonato", nome: "Campeonato", metas: ate("campeonato", ["Ganhar o campeonato do Bólide", "Ganhar no Médio", "Ganhar no Difícil", "Ganhar no Extremo"]) },
     { id: "rali", nome: "Rali", conta: true, metas: medalhas("rali", "num troço") },
     { id: "onda", nome: "Onda gigante", conta: true, metas: medalhas("onda", "numa onda") },
     { id: "fuga", nome: "Fuga", conta: true, metas: conta(c => c.estrelas, [["Conseguir uma fuga", 1], ["Juntar 15 estrelas", 15], ["Juntar 35 estrelas", 35], ["Juntar 54 estrelas", 54]]) },
@@ -144,7 +146,7 @@
       const f = $("modal-foot").lastChild; if (f) f.textContent = destino(p)[0];
     }
     /* O botão leva ao jogo da peça escolhida. */
-    const destino = p => p.id === "epoca" && Sala.amigos.lista().length ? ["Ver a época", () => Sala.epoca.abrir()] : p.id === "duelos" || p.id === "epoca" ? ["Ver amigos", () => Sala.amigos.mostrar()] : gameById(p.id) && gameById(p.id).ready ? ["Jogar", () => Sala.go(p.id)] : ["Fechar", () => {}];
+    const destino = p => p.id === "epoca" && Sala.amigos.lista().length ? ["Ver a época", () => Sala.epoca.abrir()] : p.id === "duelos" || p.id === "epoca" ? ["Ver amigos", () => Sala.amigos.mostrar()] : p.id === "campeonato" ? ["Jogar", () => Sala.corridas.campeonato()] : gameById(p.id) && gameById(p.id).ready ? ["Jogar", () => Sala.go(p.id)] : ["Fechar", () => {}];
     modal.open({ title: "A tua vitrina", body: box, className: "vt-m", actions: [{ label: "Partilhar", close: false, onClick: () => partilhar(T) }, { label: "Fechar", primary: true, onClick: () => { const f = destino(sel)[1]; setTimeout(f, 0); } }] });
     escolhe(sel);
     const b = movel.querySelector('[data-p="' + sel.id + '"]'); if (b && sel !== PECAS[0]) b.parentNode.scrollIntoView({ block: "nearest", behavior: motion() ? "smooth" : "auto" });
@@ -153,11 +155,11 @@
 
   /* ---------- Partilhar: a vitrina inteira numa imagem ---------- */
   function imagemSVG(T) {
-    const L = 940, F = Math.ceil(PECAS.length / 7), A = 40 + F * 216, s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + L + '" height="' + A + '" viewBox="0 0 ' + L + " " + A + '">' + pecas.DEFS;
+    /* Três prateleiras: cabem sete peças em cada uma e, quando já não chega, encolhem para caberem mais. A última, se não encher, fica ao centro. */
+    const n = PECAS.length, N = Math.max(7, Math.ceil(n / 3)), F = Math.ceil(n / N), L = 940, w = 889 / N, h = Math.round(w * 1.7), a = (w - 1) * 1.22, A = 40 + F * h, s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + L + '" height="' + A + '" viewBox="0 0 ' + L + " " + A + '">' + pecas.DEFS;
     let d = '<rect width="' + L + '" height="' + A + '" rx="14" fill="#4a2512"/><rect x="16" y="16" width="' + (L - 32) + '" height="' + (A - 32) + '" fill="#101c44"/>';
-    /* Aqui cabem sete por prateleira. */
-    PECAS.forEach((p, k) => { const x = 26 + (k % 7) * 127, y = 20 + Math.floor(k / 7) * 216; d += '<svg x="' + x + '" y="' + (y + 41) + '" width="126" height="154" viewBox="0 0 100 122">' + pecas.dentro(p.id, cor(p, nivel(T, p.id))) + "</svg>"; });
-    for (let k = 0; k < F; k++) { const y = 20 + k * 216 + 194; d += '<rect x="16" y="' + y + '" width="' + (L - 32) + '" height="18" fill="#7a4422"/><rect x="16" y="' + y + '" width="' + (L - 32) + '" height="3" fill="#c98a55"/>'; }
+    PECAS.forEach((p, k) => { const f = Math.floor(k / N), x = L / 2 + (k % N - Math.min(N, n - f * N) / 2) * w; d += '<svg x="' + x.toFixed(1) + '" y="' + (f * h + h - 1 - a).toFixed(1) + '" width="' + (w - 1).toFixed(1) + '" height="' + a.toFixed(1) + '" viewBox="0 0 100 122">' + pecas.dentro(p.id, cor(p, nivel(T, p.id))) + "</svg>"; });
+    for (let k = 0; k < F; k++) { const y = 20 + k * h + h - 22; d += '<rect x="16" y="' + y + '" width="' + (L - 32) + '" height="18" fill="#7a4422"/><rect x="16" y="' + y + '" width="' + (L - 32) + '" height="3" fill="#c98a55"/>'; }
     return s + d + "</svg>";
   }
   async function partilhar(T) {
