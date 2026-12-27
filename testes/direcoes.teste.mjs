@@ -1,0 +1,116 @@
+/* Nos jogos de conduzir, tudo o que mostra um lado tem de concordar com a estrada e com as mãos de quem joga: os comandos, o volante desenhado, as rodas, a imagem, as setas e o que diz o navegador.
+   Rui, 27/12/2026, sobre o Rali: "the steering wheel goes the opposite way it's supposed to go" e "the arrows are also sometimes pointing backwards instead of forwards".
+   As placas à beira da estrada, de frente e por trás, e o mapa estão em rali.teste.mjs. Direita é sempre mais do que zero. */
+import { test, before, after, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { arranca, pagina } from "./ajuda.mjs";
+import { semPintar } from "./ajuda-bolide.mjs";
+import "../js/data/rali.js";
+import "../js/logic/rali.js";
+import { frases } from "../js/rali/navegador.js";
+import { sinal } from "../js/rali/mapa.js";
+import { inclinacao, ajudado } from "../js/volante.js";
+const B = globalThis.SalaLogica.rali, TROCOS = ["xisto", "lua", "planalto", "montado", "costa", "vinhas"], R = Math.PI / 180;
+
+/* O que diz um telemóvel virado ecra graus (90: o topo ficou à esquerda), com o ecrã levantado levanta graus (0: pousado na mesa; 90: a direito) e rodado roda graus para a direita, como um volante. */
+function pose(ecra, levanta, roda) {
+  const s = Math.sin(levanta * R), x = -Math.sin(roda * R) * s, y = Math.cos(roda * R) * s, z = Math.cos(levanta * R), c = Math.cos(ecra * R), k = Math.sin(ecra * R), X = x * c + y * k, Y = y * c - x * k; /* para onde fica o céu: primeiro visto do ecrã, depois do telemóvel */
+  return z < 0 ? { beta: 180 - Math.asin(Y) / R, gamma: Math.atan2(X, -z) / R } : { beta: Math.asin(Y) / R, gamma: Math.atan2(-X, z) / R };
+}
+
+test("rodar o telemóvel para um lado vira para esse lado, de pé, deitado para os dois lados e de cabeça para baixo, e também quando o aparelho diz o ecrã ao contrário", () => {
+  const RODA = [-40, -15, -4, 4, 15, 40], LEVANTA = [30, 45, 65, 90, 115], certo = (graus, ecra, diz) => { for (const l of LEVANTA) for (const r of RODA) { const g = graus(pose(ecra, l, r)); assert.ok(g * r > 0 && Math.abs(g) <= Math.abs(r) + 1e-6, `${diz}, ecrã a ${ecra}, levantado ${l}, rodado ${r}: deu ${g}`); } };
+  for (const ecra of [0, 90, -90, 180]) certo(inclinacao(() => ecra), ecra, "ângulo certo");
+  for (const ecra of [90, -90]) { const g = inclinacao(() => -ecra); for (let k = 0; k < 15; k++) g(pose(ecra, 50, 3)); certo(g, ecra, "ângulo trocado"); } /* a gravidade corrige-o num quarto de segundo */
+  try { /* o Safari 16.4 trocava screen.orientation.angle; window.orientation está certo em todo o lado, e manda */
+    for (const ecra of [90, -90]) { globalThis.window = { orientation: ecra }; globalThis.screen = { orientation: { angle: ecra > 0 ? 270 : 90 } }; certo(inclinacao(), ecra, "Safari 16.4"); globalThis.window = {}; globalThis.screen = { orientation: { angle: ecra > 0 ? 90 : 270 } }; certo(inclinacao(), ecra, "só com o ângulo novo"); }
+  } finally { delete globalThis.window; delete globalThis.screen; }
+});
+
+test("a mão que o jogo dá a virar puxa o volante para o sítio certo, mas nunca contra quem conduz", () => {
+  for (let v = -1; v <= 1.0001; v += .02) for (let d = -1; d <= 1.0001; d += .1) { const x = ajudado(v, d); assert.ok(Math.abs(v) < .2 || x * v >= 0, `${v} e ${d} deu ${x}`); assert.ok(x >= Math.min(v, d) - 1e-9 && x <= Math.max(v, d) + 1e-9 && Math.abs(ajudado(v + .001, d) - x) < .01, `${v} e ${d}`); }
+  assert.ok(Math.abs(ajudado(.5, .8) - .62) < 1e-9 && ajudado(0, -1) < -.3);
+});
+
+test("as setas do navegador apontam sempre para a frente ou para o lado, nunca para trás, e o que ele diz é para o lado da curva", () => {
+  const riscos = t => [...t.matchAll(/d="M([^"]+)"/g)].map(m => m[1].split("L").map(q => q.split(" ").map(Number))); let curvas = 0, ditas = 0;
+  for (const id of TROCOS) { const P = B.usa(id);
+    for (const n of P.notas) { if (n.tipo !== "curva") continue; curvas++; const onde = `${id}, a seta dos ${n.s} m`, [l, bico] = riscos(sinal(n)), f = l.at(-1), dx = f[0] - l.at(-2)[0], dy = f[1] - l.at(-2)[1];
+      for (let i = 1; i < l.length; i++) assert.ok(l[i][1] <= l[i - 1][1] + .11, onde + " volta para trás"); assert.ok(l[0][1] - l[1][1] > 5, onde + " não parte de quem conduz"); assert.ok((f[0] - l[0][0]) * n.lado > 3 && dx * n.lado > 1, onde + " é para o outro lado");
+      for (const q of [bico[0], bico[2]]) assert.ok((q[0] - f[0]) * dx + (q[1] - f[1]) * dy < -1, onde + " tem o bico ao contrário"); assert.deepEqual(bico[1], f, onde); }
+    for (const f of frases(P)) { const lados = (f.texto.match(/direita|esquerda/gi) || []).map(t => /direita/i.test(t) ? 1 : -1); ditas += lados.length; assert.deepEqual(lados, P.notas.slice(f.de, f.ate + 1).filter(n => n.tipo === "curva").map(n => n.lado), `${id}: "${f.texto}"`); } }
+  assert.ok(curvas > 100 && ditas === curvas, curvas + " curvas, " + ditas + " ditas");
+});
+
+/* ---------- No browser, com os dois jogos ---------- */
+let A; const abertas = []; before(async () => { A = await arranca(); }); after(() => A.fim()); afterEach(async () => { for (const c of abertas.splice(0)) await c.close(); });
+async function abre(jogo, K) {
+  const { p, c, erros } = await pagina(A.b, A.url, { guardado: { ["seenHelp:" + jogo]: true } }); abertas.push(c); await semPintar(p);
+  await p.evaluate(jogo => { window.J = () => Sala.gameById(jogo).jogo()._; location.hash = "#/" + jogo; }, jogo); await p.locator(`.${K}[data-modo="menu"]`).waitFor({ timeout: 90000 }); return { p, erros };
+}
+
+/* Vira-se para cada lado de todas as maneiras que há. O que se pede ao carro tem de ser para esse lado. */
+const maneiras = async ([K, poses]) => {
+  const { parte, usa, pede, avanca } = J(), l = [], T = document.querySelector(`.${K}-toque`), ate = f => new Promise((ok, mal) => { let k = 0; const g = () => f() ? ok() : ++k > 600 ? mal(new Error("não chegou: " + f)) : requestAnimationFrame(g); g(); });
+  const vira = (como, lado) => { for (let k = 0; k < 30; k++) pede(); const { vol } = pede(); l.push([como, lado, vol * lado > .15, vol]); }, dedo = (t, x, y) => T.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, bubbles: true })), meio = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  parte(); avanca(K === "ra" ? 300 : 560, K === "ra" ? .8 : 0); avanca(0, 0);
+  for (const lado of [-1, 1]) {
+    for (const mao of ["esquerda", "direita"]) for (const ajuda of ["manual", "normal"]) {
+      usa({ volante: "polegar", mao, ajuda }); let [x, y] = meio(`.${K}-leme`); dedo("pointerdown", x, y); dedo("pointermove", x + 45 * lado, y); vira(`polegar, volante à ${mao}, ${ajuda}`, lado); dedo("pointerup", x, y);
+      usa({ volante: "botoes" }); [x, y] = meio(`.${K}-setas .` + (lado > 0 ? "d" : "e")); dedo("pointerdown", x, y); vira(`botões, volante à ${mao}, ${ajuda}`, lado); dedo("pointerup", x, y);
+    }
+    for (const code of lado > 0 ? ["ArrowRight", "KeyD"] : ["ArrowLeft", "KeyA"]) { dispatchEvent(new KeyboardEvent("keydown", { code })); vira(code, lado); dispatchEvent(new KeyboardEvent("keyup", { code })); }
+    await ate(() => Math.abs(pede().vol) < .2); const botoes = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes = [lado, 0]; navigator.getGamepads = () => [{ connected: true, axes, buttons: botoes }]; dispatchEvent(new Event("gamepadconnected"));
+    await ate(() => Math.abs(pede().vol) > .5); vira("manche", lado); axes[0] = 0; await ate(() => Math.abs(pede().vol) < .2); botoes[lado > 0 ? 15 : 14].value = 1; await ate(() => Math.abs(pede().vol) > .5); vira("cruz do comando", lado); botoes[14].value = botoes[15].value = 0; await ate(() => Math.abs(pede().vol) < .2);
+  }
+  let q = 0; DeviceOrientationEvent.requestPermission = async () => "granted"; usa({ volante: "inclinar", ajuda: "manual" }); parte(); await ate(() => ++q > 3); for (let k = 0; k < 40; k++) pede(); /* como num iPhone, que pergunta primeiro */
+  for (const [ecra, roda, beta, gamma] of poses) { Object.defineProperty(window, "orientation", { value: ecra, configurable: true }); dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta, gamma })); vira(`inclinar com o ecrã a ${ecra}`, Math.sign(roda)); }
+  usa({ volante: "polegar" }); J().menu(); return l;
+};
+const POSES = [0, 90, -90].flatMap(e => [-25, 25].map(r => { const { beta, gamma } = pose(e, 50, r); return [e, r, beta, gamma]; }));
+
+/* Com o volante para cada lado, numa reta e nas três câmaras: o carro vira para lá, o que estava em frente foge no ecrã para o lado contrário, as rodas da frente apontam para lá, e o cimo do volante da cabina anda para lá no ecrã. */
+const imagem = K => {
+  const { s, P } = J(), rali = K === "ra", L = SalaLogica[rali ? "rali" : "bolide"], f = [], V = new s.cam.position.constructor(), curto = a => Math.atan2(Math.sin(a), Math.cos(a)); s.r.render = () => {}; let volante = null; s.eu.g.traverse(o => { if (o.v && o.v.isMesh) volante = o.v; });
+  let reta = 0; if (rali) { let menos = 1e9; for (let i = 60; i < P.n - 180; i += 5) { let t = 0; for (let j = 0; j < 100; j += 5) t += Math.abs(curto(P.h[i + j + 5] - P.h[i + j])); if (t < menos) { menos = t; reta = i; } } }
+  for (const cam of rali ? ["longe", "capo", "cabina"] : ["longe", "halo", "cabina"]) for (const lado of [-1, 1]) {
+    const c = rali ? L.novo(reta, 0, 20) : L.lancado(), anda = (n, vol) => { for (let k = 0; k < n; k++) { L.passo(c, L.comando(vol, .5, 0)); rali ? s.desenha(c, 1 / 60, null, null, false, 0) : s.desenha(c, 1 / 60, [], null); } s.eu.g.updateMatrixWorld(true); s.cam.updateMatrixWorld(); };
+    s.muda(cam); if (s.salta) s.salta(); anda(30, 0); const h = c.h, x = c.x + Math.cos(h) * 120, z = c.z + Math.sin(h) * 120, y = s.eu.g.position.y + 1, frente = () => V.set(x, y, z).project(s.cam).x, cimo = () => volante.localToWorld(V.set(0, .17, 0)).project(s.cam).x - volante.localToWorld(V.set(0, 0, 0)).project(s.cam).x, antes = frente(), topo = cimo();
+    anda(30, .6 * lado); const diz = (o, v) => { if (!(v * lado > 0)) f.push(`${cam}, para a ${lado > 0 ? "direita" : "esquerda"}: ${o} (${v.toFixed(3)})`); };
+    diz("o carro", curto(c.h - h) - .02 * lado); diz("a imagem", antes - frente() - .05 * lado); if (cam === "cabina") diz("o volante", cimo() - topo - .02 * lado);
+    for (const q of s.eu.rodas.slice(0, 2)) { V.set(1, 0, 0).transformDirection((q.q || q.eixo).matrixWorld); const para = V.x * Math.cos(c.h) + V.z * Math.sin(c.h); diz("as rodas da frente", (V.z * Math.cos(c.h) - V.x * Math.sin(c.h)) * Math.sign(para)); }
+  } return f;
+};
+
+test("no Rali, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; e em passagens inteiras nada roda contra as mãos nem a seta grande contra a curva", async () => {
+  const { p, erros } = await abre("rali", "ra"), l = await p.evaluate(maneiras, ["ra", POSES]); assert.ok(l.length >= 30); assert.deepEqual(l.filter(x => !x[2]), []); assert.deepEqual(await p.evaluate(imagem, "ra"), []);
+  for (const id of ["xisto", "vinhas"]) {
+    if (id !== "xisto") { await p.locator(`[data-troco="${id}"]`).click(); await p.locator(`.ra[data-modo="menu"] [data-troco="${id}"][aria-checked="true"]`).waitFor({ timeout: 90000 }); }
+    const r = await p.evaluate(async () => {
+      const { s, P, parte, menu, usa } = J(), L = SalaLogica.rali, o = { firme: 0, volante: 0, rodas: 0, curva: 0, seta: 0, tarde: [], caderno: 0, linhas: 0 }; s.r.render = () => {}; let vol = null, mao = 0; s.eu.g.traverse(q => { if (q.v && q.v.isMesh) vol = q.v; });
+      /* uma passagem inteira na cabina: sempre que as mãos viram a sério, durante mais de um sétimo de segundo, o volante e as rodas da frente estão desse lado */
+      s.muda("cabina"); s.salta(); const c = L.partida(); for (let k = 0; !c.ms && k < 14000; k++) { L.passo(c, L.piloto(c, .9)); s.desenha(c, 1 / 60, null, null, false, 0); mao = Math.abs(c.vol) > .3 ? mao + 1 : 0; if (mao > 8) { o.firme++; if (vol.rotation.x * c.vol <= 0) o.volante++; if (s.eu.rodas[0].q.rotation.y * c.vol > .004) o.rodas++; } }
+      /* outra, com o que se vê no ecrã: enquanto a estrada vira a sério, a seta grande é para esse lado; quando uma curva apertada começa, já lá está; e a primeira linha do caderno diz o mesmo */
+      const seta = () => { const d = document.querySelector(".ra-notas .a path"); if (!d) return 0; const q = d.getAttribute("d").match(/-?[\d.]+/g).map(Number); return Math.sign(q.at(-2) - q[0]); }, lado = n => n && n.tipo === "curva" ? n.lado : 0; let j = 0;
+      const escreve = s.caderno; s.caderno = q => { const t = (q[0] || "").match(/^(?:Gancho )?([DE])/); if (t) { o.linhas++; if (seta() !== (t[1] === "D" ? 1 : -1)) o.caderno++; } return escreve(q); };
+      usa({ camara: "longe" }); s.muda("longe"); parte(); const cur = P.notas.filter(n => n.tipo === "curva"); for (let k = 0; k < 5000; k++) {
+        J().avanca(2, .9); if (J().modo !== "corre") break; const { C } = J(), i = C.i, vira = P.h[Math.min(P.n - 1, i + 6)] - P.h[Math.max(0, i - 6)], g = Math.atan2(Math.sin(vira), Math.cos(vira));
+        if (Math.abs(g) > .28 && cur.some(n => C.s >= n.s && C.s <= n.fim)) { o.curva++; if (seta() !== Math.sign(g)) o.seta++; } while (j < cur.length && C.s >= cur[j].s) { if (cur[j].n <= 3 && seta() !== lado(cur[j])) o.tarde.push(cur[j].s); j++; }
+      } s.caderno = escreve; menu(); return o;
+    });
+    const diz = id + ": " + JSON.stringify(r); assert.ok(r.firme > 900 && r.curva > 300 && r.linhas > 15, diz); assert.deepEqual([r.volante, r.rodas, r.caderno, r.tarde], [0, 0, 0, []], diz); assert.ok(r.seta < r.curva * .01, diz); /* só entre duas curvas coladas a seta passa à seguinte um instante antes */
+  }
+  assert.deepEqual(erros, []);
+});
+
+/* As divisas da linha de travagem, vistas de cima com a frente do carro para cima: as riscas da metade esquerda sobem para o meio e as da direita descem. */
+const divisas = () => {
+  const { s, P } = J(), L = 64, H = 64, gl = s.r.getContext(), px = new Uint8Array(L * H * 4), cam = s.cam.clone(), c = SalaLogica.bolide.lancado(); s.muda("longe"); s.desenha(c, 1 / 60, [], null); s.guia(c.s, c.v, 1);
+  const i = (Math.round((c.s + 45) / P.ds) % P.n + P.n) % P.n, d = P.linha[i], x = P.x[i] - P.tz[i] * d, z = P.z[i] + P.tx[i] * d, y = s.W.pistaY(i, d); cam.clearViewOffset(); cam.aspect = 1; cam.near = 1; cam.far = 60; cam.fov = 2 * Math.atan(1.1 / 20) / Math.PI * 180; cam.position.set(x, y + 20, z); cam.up.set(P.tx[i], 0, P.tz[i]); cam.lookAt(x, y, z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), H / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.eu.g.parent, cam); gl.readPixels(0, 0, L, H, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false;
+  let v = 0, t = 0; const G = (i, j) => px[((H - 1 - j) * L + i) * 4 + 1]; for (let j = 4; j < H - 4; j++) for (let i = 4; i < L - 4; i++) { const dx = G(i + 1, j) - G(i - 1, j), dy = G(i, j + 1) - G(i, j - 1); v += (i < L / 2 ? 1 : -1) * dx * dy; t += dx * dx + dy * dy; } return { v: v / (t || 1), t };
+};
+test("no Bólide, vira-se para o lado que se pede de todas as maneiras, e o carro, o volante, as rodas e a imagem vão para lá; a linha de travagem aponta para a frente", async () => {
+  const { p, erros } = await abre("bolide", "bo"), l = await p.evaluate(maneiras, ["bo", POSES]); assert.ok(l.length >= 30); assert.deepEqual(l.filter(x => !x[2]), []);
+  const d = await p.evaluate(divisas); assert.ok(d.t > 1e4 && d.v > .1, "as divisas da linha: " + JSON.stringify(d)); assert.deepEqual(await p.evaluate(imagem, "bo"), []); assert.deepEqual(erros, []);
+});

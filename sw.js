@@ -1,7 +1,7 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v67 → sala-v68).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v70 → sala-v71).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v70", CONTEUDO = "";
+const VERSION = "sala-v71", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
@@ -14,6 +14,7 @@ const CORE = [
   "fonts/jost.woff2", "fonts/cartaz.woff2",
   "img/parede-dia.webp", "img/parede-noite.webp",
   "img/sala-dia.webp", "img/sala-fim.webp", "img/sala-noite.webp", "img/sala-larga-dia.webp", "img/sala-larga-fim.webp", "img/sala-larga-noite.webp",
+  "js/volante.js",
   "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js",
   "js/games/rali.js", "css/rali.css", "js/rali/jogo.js", "js/rali/cena.js", "js/rali/serra.js", "js/rali/noite.js", "js/rali/carro.js", "js/rali/mapa.js", "js/rali/navegador.js", "js/rali/som.js", "js/rali/motor.js", "js/logic/rali.js", "js/data/rali.js", "js/data/rali-voz.js", "sons/rali-navegador.mp3", "js/data/rali-chao.js", "sons/rali-chao.mp3",
   "js/games/divida.js", "css/divida.css", "js/divida/jogo.js", "js/divida/cena.js", "js/divida/vila.js", "js/divida/luz.js", "js/divida/carro.js", "js/divida/som.js", "js/divida/historia.js", "js/logic/divida.js", "js/data/delaes.js",
