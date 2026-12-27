@@ -17,11 +17,12 @@
     const extra = (g, campo) => Math.max(0, ...Object.keys(rk).filter(k => k.startsWith(g + ":")).flatMap(k => lista(g, k.slice(g.length + 1))).map(e => num(obj(e.extra)[campo])));
     /* A melhor medalha, seja em que pista for. */
     const medalha = l => Math.max(0, ...l.map(q => NIVEIS.indexOf(obj(q).medalha || "-")));
-    const bo = obj(store.get("bolide", {})), ra = obj(store.get("rali", {})), og = obj(store.get("onda", {})), fu = obj(obj(store.get("fuga", {})).n), na = obj(store.get("nata", {})), du = obj(obj(store.get("duelos", {})).rivals), pn = obj(store.get("painel", {}));
+    const bo = obj(store.get("bolide", {})), ra = obj(store.get("rali", {})), og = obj(store.get("onda", {})), fu = obj(obj(store.get("fuga", {})).n), na = obj(store.get("nata", {})), du = obj(obj(store.get("duelos", {})).rivals), pn = obj(store.get("painel", {})), dv = obj(store.get("divida", {}));
     return {
       ganhos, extra, na, T,
       partidas: g => num(obj(obj(st[g])["*"]).won),
       bolide: medalha([bo, ...Object.values(obj(bo.pistas))]), rali: medalha(Object.values(obj(ra.trocos))), onda: medalha(Object.values(obj(og.ondas))),
+      entregas: num(dv.aberto), ruas: Object.keys(obj(dv.ruas)).length,
       estrelas: Object.values(fu).reduce((s, q) => s + (Array.isArray(obj(q).e) ? q.e.slice(0, 3).filter(Boolean).length : 0), 0),
       bancas: lista("casino", "banca").length, concelhos: Sala.passaporte.conta(),
       dias: Object.keys(pn).filter(ds => pn[ds] && painel.completo(ds)).length,
@@ -36,12 +37,13 @@
   const medalhas = (id, onde) => [["Medalha de bronze " + onde, 1], ["Medalha de prata", 2], ["Medalha de ouro", 3], ["Medalha de azulejo", 4]].map(([t, k]) => [t, 1, c => c[id] >= k ? 1 : 0]);
   const todos = k => c => PECAS.filter(p => p.conta).filter(p => nivel(c.T, p.id) >= k).length;
   const TODOS_SUDOKU = ["beginner", "easy", "medium", "hard", "evil", "dia"], TODOS_MINAS = ["beginner", "easy", "medium", "hard", "extreme", "dia"];
-  const JOGOS = 15; /* quantas peças têm "conta" */
+  const JOGOS = 16; /* quantas peças têm "conta" */
   const PECAS = [
     { id: "dia", nome: "Desafio do dia", metas: conta(c => c.dias, [["Completar o azulejo de um dia", 1], ["Completar 7 azulejos", 7], ["Completar 30 azulejos", 30], ["Completar 100 azulejos", 100]]) },
     { id: "casa", nome: "Taça da Sala", metas: [["Uma peça de cada jogo", JOGOS, todos(1)], ["Todos os jogos em prata", JOGOS, todos(2)], ["Todos os jogos em ouro", JOGOS, todos(3)], ["Todos os jogos em azulejo", JOGOS, todos(4)]] },
     { id: "duelos", nome: "Duelos", metas: conta(c => c.duelos, [["Ganhar um duelo", 1], ["Ganhar 5 duelos", 5], ["Ganhar 20 duelos", 20], ["Ganhar 50 duelos", 50]]) },
     { id: "epoca", nome: "Época", metas: [["Acabar um mês no pódio", 1, c => c.epocas.filter(p => p <= 3).length]].concat([["Ganhar uma época", 1], ["Ganhar 3 épocas", 3], ["Ganhar 6 épocas", 6]].map(([t, n]) => [t, n, c => c.epocas.filter(p => p === 1).length])) },
+    { id: "divida", nome: "Dívida", conta: true, metas: [["Fazer a primeira entrega", 1, c => c.entregas], ["Acabar o primeiro ato", 3, c => c.entregas], ["Passar por 15 ruas de Delães", 15, c => c.ruas], ["Passar pelas 27 ruas", 27, c => c.ruas]] },
     { id: "bolide", nome: "Bólide", conta: true, metas: medalhas("bolide", "num circuito") },
     { id: "rali", nome: "Rali", conta: true, metas: medalhas("rali", "num troço") },
     { id: "onda", nome: "Onda gigante", conta: true, metas: medalhas("onda", "numa onda") },
