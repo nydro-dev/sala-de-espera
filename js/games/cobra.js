@@ -318,7 +318,7 @@
     g.fillStyle = am; g.beginPath(); rrect(g, -L / 2, -B / 2, L, B, frente ? [6 * u, B * .42, B * .42, 6 * u] : cauda ? [B * .36, 5 * u, 5 * u, B * .36] : 5 * u); g.fill();
     g.fillStyle = "#17213d"; for (let k = 0; k < 3; k++) { g.fillRect(-L * .36 + k * L * .25, -B / 2 + u, L * .17, 2.8 * u); g.fillRect(-L * .36 + k * L * .25, B / 2 - 3.8 * u, L * .17, 2.8 * u); }
     g.fillStyle = "#f3ecd9"; g.beginPath(); rrect(g, -L * .42, -B * .32, L * .8, B * .64, 5 * u); g.fill();
-    if (frente) { g.strokeStyle = "#22283c"; g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(-L * .2, 0); g.lineTo(L * .12, -5 * u); g.moveTo(-L * .2, 0); g.lineTo(L * .12, 5 * u); g.moveTo(L * .12, -8 * u); g.lineTo(L * .12, 8 * u); g.stroke(); g.fillStyle = "#17213d"; g.beginPath(); rrect(g, L * .33, -B * .28, 4 * u, B * .56, 2 * u); g.fill(); g.fillStyle = "#fff8d4"; g.beginPath(); g.arc(L / 2 - 2 * u, 0, 4.4 * u, 0, 7); g.fill(); }
+    if (frente) { g.strokeStyle = "#22283c"; g.lineWidth = 2.4 * u; /* o pantógrafo, dobrado para a frente: visto de cima parece uma seta, e tem de apontar para onde o elétrico vai */ g.beginPath(); g.moveTo(-L * .2, -5 * u); g.lineTo(L * .14, 0); g.lineTo(-L * .2, 5 * u); g.moveTo(-L * .2, -8 * u); g.lineTo(-L * .2, 8 * u); g.stroke(); g.fillStyle = "#17213d"; g.beginPath(); rrect(g, L * .33, -B * .28, 4 * u, B * .56, 2 * u); g.fill(); g.fillStyle = "#fff8d4"; g.beginPath(); g.arc(L / 2 - 2 * u, 0, 4.4 * u, 0, 7); g.fill(); }
     if (cauda) { g.fillStyle = "#ff4b34"; g.fillRect(-L / 2, -B * .3, 3.4 * u, 5 * u); g.fillRect(-L / 2, B * .3 - 5 * u, 3.4 * u, 5 * u); }
   }
   function pessoa(x, y, C, now, anim) {
