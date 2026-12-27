@@ -1,7 +1,7 @@
 /* Sala de Espera — Onda gigante: as ondas. Sítios inventados; cada onda parte-se sempre da mesma maneira, para os pontos se poderem comparar.
    H: altura em metros. secoes: [segundos, rapidez, tubo, altura]. A rapidez diz a que velocidade a espuma vem atrás (1 é o que se ganha a cair
    da crista até à base); o tubo, de 0 a 1, quanto o lábio se atira para a frente; a altura multiplica H.
-   espelho: a onda abre para a direita de quem está virado para a praia; as contas são iguais, só o ecrã é que se vira ao contrário.
+   espelho: a onda abre para a direita de quem está virado para a praia, que no ecrã é a esquerda; as contas são iguais, só o ecrã é que se vira ao contrário.
    pressa: multiplica a rapidez de todas; folga: quanto a espuma espera por quem está quase a ser apanhado; metas: os pontos dos quatro surfistas da casa. */
 (function (raiz) {
   "use strict";

@@ -34,8 +34,9 @@ export async function cena(tela) {
     k.ang = mist(k.ang || 0, rodas(e), chega(dt, 24)); k.move((e.v + e.ac * Math.max(0, 15 - e.v) * +(e.v > .3)) * dt, k.ang, k.rola, k.merg, lim(y + sm - yf, 0, .09), lim(y - sm - yt, 0, .09), k.mp, e.mao > .5); return ar;
   }
 
-  /* As rodas da frente apontam para onde a frente do carro vai, mais o que o volante pede: numa derrapagem viram para fora da curva, como quem contravira. */
-  const rodas = e => { const w = lim((e.v - 2) / 5, 0, 1); return lim(e.vol * mist(.5, .16, w) + Math.atan(e.beta + EIXO * e.r / Math.max(e.v, 4)) * w, -.62, .62); };
+  /* O que vira com o volante mostra sempre o lado para onde viram as mãos de quem conduz. VOLANTE: o da cabina, em radianos a fundo, como no Bólide. As rodas da frente, sozinhas, apontam para onde o carro vai
+     e a derrapar contraviram; mas só enquanto as mãos não pedem o contrário. O volante estava ligado a elas, e em quatro quintos do tempo a virar rodava ao contrário de quem conduzia. */
+  const VOLANTE = 1.5, rodas = e => { const w = lim((e.v - 2) / 5, 0, 1), vai = Math.atan(e.beta + EIXO * e.r / Math.max(e.v, 4)) * w; return lim(e.vol * mist(.5, .16, w) + vai * (vai * e.vol < 0 ? Math.max(0, 1 - Math.abs(e.vol) / .3) : 1), -.62, .62); };
 
   /* ---------- Câmaras ---------- */
   const vis = { h: 0, hv: 0, w: 0, i: 0, iv: 0, q: 0, s: 0, sv: 0, y: 0, yv: 0, fov: 60, ok: false, olha: 0 }, alvo = new T.Vector3();
@@ -104,7 +105,7 @@ export async function cena(tela) {
       feixeM = mist(feixeM, ar > .1 ? Math.min(eu.m, eu.mc) - .05 : eu.m, chega(dt, 7)); const cp = Math.cos(feixeM - .035), sp = Math.sin(feixeM - .035), y = eu.g.position.y; U.uFD.value.set(Math.cos(hh) * cp, sp, Math.sin(hh) * cp); U.uFL.value.set(-Math.sin(hh), 0, Math.cos(hh)); U.uFC.value.set(-Math.cos(hh) * sp, cp, -Math.sin(hh) * sp); U.uFP.value.set(e.x + Math.cos(hh) * 1.7, y + .95, e.z + Math.sin(hh) * 1.7); U.uRP.value.set(e.x - Math.cos(hh) * 2.35, y + .75, e.z - Math.sin(hh) * 2.35); U.uCarro.value.set(e.x, e.z, Math.cos(hh), Math.sin(hh)); U.uCarroY.value = y; U.uLama.value = lama;
       eu.trava = mist(eu.trava || 0, e.tr > .1 ? 1 : 0, chega(dt, 30)); eu.uni.uTrava.value = eu.trava; U.uRF.value = .20 + .72 * eu.trava;
       if (fant) { fant.g.visible = !!g; if (g) { assenta(fant, g.e, dt); fant.uni.uForca.value = g.forca; } }
-      if (tv) televisao(e, dt); else if (!dentro) deLonge(e, dt); if (modo === "cabina") { eu.vira(eu.ang * 4.4); eu.puxa(eu.mao = mist(eu.mao || 0, e.mao * .42, chega(dt, 26))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .08; mostrador(p); } }
+      if (tv) televisao(e, dt); else if (!dentro) deLonge(e, dt); if (modo === "cabina") { eu.vira(eu.volA = mist(eu.volA || 0, e.vol * VOLANTE, chega(dt, 22))); eu.puxa(eu.mao = mist(eu.mao || 0, e.mao * .42, chega(dt, 26))); tPainel -= dt; if (p && tPainel <= 0) { tPainel = .08; mostrador(p); } }
       const fr = cam.getWorldDirection(alvo), fx0 = fr.x, fz0 = fr.z, fl = Math.hypot(fx0, fz0) || 1; W.anda(cam.position.x, cam.position.z, fx0 / fl, fz0 / fl, tempo, nev > .012 ? 150 : AM.longe || 215); fx.anda(e, eu, dt, cam, P, nev, ar, dentro && !tv); fx.chuva(chove, e);
       r.info.reset(); r.clear(); r.render(c, cam); if (dentro) { cam2.fov = cam.fov; cam2.aspect = cam.aspect; cam2.updateProjectionMatrix(); cam2.position.copy(cam.position); cam2.quaternion.copy(cam.quaternion); if (cam.view && cam.view.enabled) cam2.projectionMatrix.copy(cam2.projectionMatrix); r.clearDepth(); r.render(c2, cam2); }
     },

@@ -44,7 +44,7 @@ void main() {
   else if (m == ${TELHA}) { vec2 q = pedras(vec2(vP.x + vP.z, vP.y * 1.6), vec2(.4, .22)); a *= (.5 + .7 * q.y) * mix(.4, 1., q.x); }
   else if (m == ${NEVE}) { vec4 r = texture2D(uRel, vP.xz * .1); n = normalize(n + vec3(r.r - .5, 0., r.g - .5) * .5); }
   else if (m == ${LETRAS}) { vec4 t = texture2D(uLetras, vU); a = clara(t.rgb); luzinha = .25; }
-  else if (m == ${SETA}) { float s = fract(vU.x * 2. - abs(vU.y - .5) * 1.1); a = s < .5 ? vec3(.75, .72, .66) : vec3(.42, .015, .01); luzinha = 1.; }
+  else if (m == ${SETA}) { if (gl_FrontFacing) { float s = fract(vU.x * 2. - abs(vU.y - .5) * 1.1); a = s < .5 ? vec3(.75, .72, .66) : vec3(.42, .015, .01); luzinha = 1.; } else { n = -n; a = vec3(.17, .175, .19); } } /* por trás é chapa lisa: com a seta dos dois lados, quem a via de costas via-a a apontar para o outro lado */
   else if (m == ${FITA}) { a = fract((vU.x + vU.y * .06) * 1.6) < .5 ? vec3(.75) : vec3(.55, .02, .02); luzinha = .15; }
   vec3 l = luz(vP, n);
   if (m == ${METAL}) { vec3 v = normalize(cameraPosition - vP), r = reflect(-v, n); l += uCorLua * 5. * pow(max(dot(r, uLua), 0.), 24.) + vec3(feixe(vP)) * .35 * pow(max(dot(v, n) * .5 + .5, 0.), 6.); }

@@ -45,7 +45,7 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-mapa canvas,.ra-fita canvas{display:block}
 .ra-mapa i,.ra-fita i{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ocre);box-shadow:0 0 0 2px #0A1228}
 .ra-mapa .f{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#8fb8ff}
-/* as notas do navegador: a próxima curva em grande e a seguinte ao lado; a primeira avisa quando se vai depressa demais para ela */
+/* as notas do navegador: a curva em que se vai, ou a próxima, em grande e a seguinte ao lado; avisam quando se vai depressa demais para elas */
 .ra-notas{position:absolute;left:calc(50% - 10px);top:calc(var(--c) + 74px);display:flex;align-items:flex-start;gap:6px;transform:translateX(-50%)}
 .ra-notas div{display:grid;justify-items:center;align-content:center;width:84px;min-height:84px;padding:5px 4px 7px;border-radius:16px;background:#F6F4EC;color:#101B36;line-height:1}
 .ra-notas [hidden]{display:none}
@@ -60,7 +60,9 @@ html.ra-corre .toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 81px);w
 .ra-notas .b b{font-size:.98rem}
 .ra-notas .b .t{font-size:.84rem}
 .ra-notas .b small{font-size:.76rem}
-:root.anim .ra-notas .a{transition:background-color .12s,color .12s}
+.ra-notas .b.quase{background:#FFD34D;color:#101B36}
+.ra-notas .b.mau{background:#C2452D;color:#fff}
+:root.anim .ra-notas div{transition:background-color .12s,color .12s}
 /* a velocidade fica numa linha só por cima dos pedais, fora do carro */
 .ra-vel{position:absolute;left:50%;bottom:calc(var(--ch) + var(--ph) + 10px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto auto;align-items:baseline;justify-content:center;column-gap:7px;padding:5px 14px 10px;border-radius:16px;background:rgba(8,15,36,.52);line-height:1}
 .ra-vel b{min-width:3ch;text-align:center;font-size:2.3rem;font-weight:750}

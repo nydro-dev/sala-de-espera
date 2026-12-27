@@ -258,20 +258,25 @@ const bicos = () => {
   for (let i = 5; i < P.n - 5; i += 2) for (const l of [-1, 1]) for (const d of [P.meia[i], (l > 0 ? P.dir : P.esq)[i] - .8, (l > 0 ? P.dir : P.esq)[i] - .1]) { const e = serra(P.x[i] - P.tz[i] * d * l, P.z[i] + P.tx[i] * d * l) - s.W.chao(i, d * l); if (e > .15) f.push(`${i} m, a ${(d * l).toFixed(1)} m do meio: ${e.toFixed(2)} m`); } return f.slice(0, 5);
 };
 /* As setas à beira das curvas apertadas, como as vê quem chega: pinta-se cada uma a sério, de 14 m antes, e vê-se nas riscas para que lado aponta (as de cima descem para a ponta, as de baixo sobem).
-   Tem de ser o lado para onde a estrada vai, e têm de se ler todas: estiveram ao contrário nos seis troços, e meio escondidas nos muros e nas casas, até à sala-v64. */
+   Tem de ser o lado para onde a estrada vai, e têm de se ler todas: estiveram ao contrário nos seis troços, e meio escondidas nos muros e nas casas, até à sala-v64.
+   Depois vai-se ver algumas por trás, com os faróis em cima delas: é chapa lisa, sem vermelho nenhum. Até à sala-v68 tinham seta dos dois lados, e por trás via-se ao contrário. */
 const setas = () => {
-  const { s, P } = J(), B = SalaLogica.rali, SETA = 13, L = 64, A = 48, gl = s.r.getContext(), px = new Uint8Array(L * A * 4), cam = s.cam.clone(), l = [], volta = a => Math.atan2(Math.sin(a), Math.cos(a)), lidas = { d: 0, e: 0 }; let ao = 0; cam.clearViewOffset(); cam.aspect = L / A; cam.layers.set(5);
-  s.W.grupo.updateMatrixWorld(true); s.W.grupo.traverse(o => { const c = o.geometry && o.geometry.attributes.aC, q = c && o.geometry.attributes.position; if (c && c.itemSize === 4) for (let k = 0; k + 3 < c.count; k++) if (c.array[k * 4 + 3] === SETA) { o.layers.enable(5); l.push([0, 1, 2].map(e => (q.getComponent(k, e) + q.getComponent(k + 2, e)) / 2 + o.matrixWorld.elements[12 + e])); k += 3; } });
-  for (const [x, y, z] of l) {
+  const { s, P } = J(), B = SalaLogica.rali, SETA = 13, L = 64, A = 48, gl = s.r.getContext(), px = new Uint8Array(L * A * 4), cam = s.cam.clone(), l = [], volta = a => Math.atan2(Math.sin(a), Math.cos(a)), lidas = { d: 0, e: 0 }; let ao = 0; let costas = 0, vermelho = 0, clara = 0; cam.clearViewOffset(); cam.aspect = L / A; cam.layers.set(5);
+  const fotografa = (carro, m, x, y, z) => { window.pinta = false; s.salta(); s.desenha(carro, 1 / 60, null, null, false, 0); cam.position.set(P.x[m], P.y[m] + 1.3, P.z[m]); cam.lookAt(x, y, z); cam.fov = 2 * Math.atan(.42 / Math.hypot(x - P.x[m], z - P.z[m])) * 57.3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), A / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.W.grupo.parent, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false; };
+  s.W.grupo.updateMatrixWorld(true); s.W.grupo.traverse(o => { const c = o.geometry && o.geometry.attributes.aC, q = c && o.geometry.attributes.position; if (c && c.itemSize === 4) for (let k = 0; k + 3 < c.count; k++) if (c.array[k * 4 + 3] === SETA) { o.layers.enable(5); const u = [0, 1, 2].map(e => q.getComponent(k + 1, e) - q.getComponent(k, e)), w = [0, 1, 2].map(e => q.getComponent(k + 2, e) - q.getComponent(k, e)), lado = Math.hypot(u[1] * w[2] - u[2] * w[1], u[0] * w[1] - u[1] * w[0]);
+    l.push([...[0, 1, 2].map(e => (q.getComponent(k, e) + q.getComponent(k + 2, e)) / 2 + o.matrixWorld.elements[12 + e]), (u[1] * w[2] - u[2] * w[1]) / lado, (u[0] * w[1] - u[1] * w[0]) / lado]); k += 3; } });
+  for (const [x, y, z, nx, nz] of l) {
     let i = 0, m = 1e9; for (let j = 0; j < P.n; j++) { const d = (P.x[j] - x) ** 2 + (P.z[j] - z) ** 2; if (d < m) { m = d; i = j; } } let g = 0; for (let j = Math.max(0, i - 8); j < Math.min(P.n - 1, i + 8); j++) g += volta(P.h[j + 1] - P.h[j]);
-    const a = Math.max(2, i - 14), c = B.novo(Math.max(2, i - 20), 0, 9); window.pinta = false; s.salta(); s.desenha(c, 1 / 60, null, null, false, 0); cam.position.set(P.x[a], P.y[a] + 1.3, P.z[a]); cam.lookAt(x, y, z); cam.fov = 2 * Math.atan(.42 / Math.hypot(x - P.x[a], z - P.z[a])) * 57.3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), A / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.W.grupo.parent, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false;
+    fotografa(B.novo(Math.max(2, i - 20), 0, 9), Math.max(2, i - 14), x, y, z);
     let v = 0, t = 0; const G = (i, j) => px[((A - 1 - j) * L + i) * 4 + 1]; for (let j = 4; j < A - 4; j++) for (let i = 6; i < L - 6; i++) { const dx = G(i + 1, j) - G(i - 1, j), dy = G(i, j + 1) - G(i, j - 1); v += (j > A / 2 ? 1 : -1) * dx * dy; t += dx * dx; }
-    const para = v / (t || 1); if (Math.abs(para) < .25) continue; lidas[g > 0 ? "d" : "e"]++; if (para * g < 0) ao++;
-  } return { sinais: l.length, lidas, ao };
+    const para = v / (t || 1); if (Math.abs(para) >= .25) { lidas[g > 0 ? "d" : "e"]++; if (para * g < 0) ao++; }
+    const b = Math.min(P.n - 3, i + 14); if (costas > 3 || nx * (P.x[b] - x) + nz * (P.z[b] - z) > -6) continue; const k = B.novo(b, 0, 9); k.h += Math.PI; fotografa(k, b, x, y, z); costas++; /* de 14 m depois, a olhar para trás */
+    for (let q = (A / 2 - 8) * L; q < (A / 2 + 8) * L; q++) if (q % L > 26 && q % L < 38) { const [r, g] = [px[q * 4], px[q * 4 + 1]]; if (r > 70 && r > g * 1.9) vermelho++; if (r > 45) clara++; }
+  } return { sinais: l.length, lidas, ao, costas, vermelho, clara };
 };
 test("os seis troços montam-se e correm sem erros; no Montado chove só no fim, e quem pediu menos movimento não vê relâmpagos", async () => {
-  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); assert.deepEqual(await p.evaluate(bicos), [], id + ": a serra fura a estrada"); const q = await p.evaluate(setas); assert.ok(q.lidas.d > 1 && q.lidas.e > 1 && q.lidas.d + q.lidas.e === q.sinais && q.ao === 0, id + ": setas da estrada ao contrário ou escondidas, " + JSON.stringify(q)); }
+  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); assert.deepEqual(await p.evaluate(bicos), [], id + ": a serra fura a estrada"); const q = await p.evaluate(setas); assert.ok(q.lidas.d > 1 && q.lidas.e > 1 && q.lidas.d + q.lidas.e === q.sinais && q.ao === 0, id + ": setas da estrada ao contrário ou escondidas, " + JSON.stringify(q)); assert.ok(q.costas > 1 && q.clara > q.costas * 20 && q.vermelho === 0, id + ": veem-se setas nas costas das placas, " + JSON.stringify(q)); }
   await p.evaluate(() => { location.hash = ""; }); await p.locator(".mn-tile").first().waitFor(); await p.evaluate(() => { location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 });
   for (const id of ["montado", "costa", "vinhas"]) {
     await escolhe(p, id); await p.getByRole("button", { name: "Arrancar" }).click(); const r = await p.evaluate(() => { const l = [], { s, P } = J(); let raio = 0; for (let k = 0; k < 90; k++) { J().avanca(150, .8); s.desenha(J().C, .5, null, null, false); raio = Math.max(raio, s.raio); if (J().modo !== "corre") break; l.push([J().C.s / P.L, s.chuva]); } return { l, raio }; });
@@ -320,11 +325,11 @@ test("nos saltos o carro sai e cai sem se enterrar, sem estalar e sem rodas solt
   assert.deepEqual(mau, []); assert.deepEqual(erros, []);
 });
 
-/* Até à sala-v57 o carro escorregava 38° e o ecrã mostrava 14°, com as rodas da frente viradas para o lado errado. */
-test("o ecrã mostra a derrapagem verdadeira: o carro tão atravessado como na física e as rodas da frente viradas para onde ele vai", async () => {
+/* Até à sala-v57 o carro escorregava 38° e o ecrã mostrava 14°. As rodas da frente contraviram sozinhas quando as mãos não pedem o contrário; enquanto pedem, ficam com elas (direcoes.teste.mjs). */
+test("o ecrã mostra a derrapagem verdadeira: o carro tão atravessado como na física e, com as mãos soltas, as rodas da frente viradas para onde ele vai", async () => {
   const { p, erros } = await abre({}), r = await p.evaluate(() => {
     const { s, parte, menu } = J(), B = SalaLogica.rali, o = []; s.r.render = () => {}; parte(); menu(); for (const cam of ["longe", "capo", "cabina"]) {
-      s.muda(cam); s.salta(); const c = B.partida(), k = s.eu; let torto = 0, vezes = 0, contra = 0, mais = 0; for (let n = 0; !c.ms && n < 12000; n++) { B.passo(c, B.piloto(c, .94)); s.desenha(c, 1 / 60, null, null, false, 0); const a = k.g.rotation.y + c.h; torto = Math.max(torto, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); mais = Math.max(mais, Math.abs(c.beta)); if (Math.abs(c.beta) > .45 && !c.ar) { vezes++; if (k.ang * c.beta > 0) contra++; } }
+      s.muda(cam); s.salta(); const c = B.partida(), k = s.eu; let torto = 0, vezes = 0, contra = 0, mais = 0; for (let n = 0; !c.ms && n < 12000; n++) { B.passo(c, B.piloto(c, .94)); s.desenha(c, 1 / 60, null, null, false, 0); const a = k.g.rotation.y + c.h; torto = Math.max(torto, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); mais = Math.max(mais, Math.abs(c.beta)); if (Math.abs(c.beta) > .3 && !c.ar && c.vol * c.beta > -.03) { vezes++; if (k.ang * c.beta > 0) contra++; } }
       o.push({ cam, torto, vezes, contra: contra / vezes, mais }); } return o; });
   for (const x of r) { assert.ok(x.torto < .001, JSON.stringify(x)); assert.ok(x.vezes > 60 && x.mais > .5, "os pilotos da casa quase não derrapam: " + JSON.stringify(x)); assert.ok(x.contra > .95, JSON.stringify(x)); } assert.deepEqual(erros, []);
 });
