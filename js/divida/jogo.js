@@ -176,7 +176,7 @@ export async function abre(sitio, G) {
   const calaRadio = () => { tRadio = 0; radio = []; liga(R, "radio", false); };
 
   /* ---------- Biscates ---------- */
-  function aceita() { if (!oferta || !aCorrer()) return; const o = oferta; oferta = null; mostraOferta(); sound.tap(); livre = false; ms = B.missao(o); B.segue(ms, C); mudaPasso(); }
+  function aceita() { if (!oferta || tRadio > 0 || !aCorrer()) return; const o = oferta; oferta = null; mostraOferta(); sound.tap(); livre = false; ms = B.missao(o); B.segue(ms, C); mudaPasso(); }
   function mostraOferta() { liga(D.biscate, "on", !!oferta); if (oferta) D.biscate.innerHTML = "<span><b>Biscate: " + euros(oferta.paga) + "</b><small>" + esc(oferta.passos[0].sitio) + ", em " + relogio(oferta.passos[0].tempo) + "</small></span><em>Aceitar</em>"; }
   function repor() { if (!aCorrer()) return; const q = B.rua(C.x, C.z, 200, 3); if (!q) return; const p = B.em(q.r, q.s, {}), d = Math.cos(C.h) * p.tx + Math.sin(C.h) * p.tz < 0 ? -1 : 1, o = Math.min(q.r.l / 4, 1.7), n = B.carro(p.x - p.tz * d * o, p.z + p.tx * d * o, Math.atan2(p.tz * d, p.tx * d)); n.dano = C.dano; C = n; copia(); s.salta(); tFora = 0; liga(D.repor, "on", false); }
 
@@ -188,7 +188,7 @@ export async function abre(sitio, G) {
     const c = p && p.t === "foge" ? lim(ms.longe / p.segundos, 0, 1) : ms && p ? B.carga(ms, C) : null; liga(D.caixa, "tem", c !== null); if (c !== null) { poe(D.cargaT, p.t === "foge" ? "Fuga" : "Caixa"); D.cargaI.style.transform = "scaleX(" + c.toFixed(2) + ")"; liga(D.carga, "mal", p.t !== "foge" && c < .4); } poe(D.tempo, p && p.tempo ? relogio(ms.falta) : ""); liga(D.tempo, "mal", !!(p && p.tempo && ms.falta < 20));
     const q = C.rua && C.rua.nome || "", fora = !C.rua || C.rua.c > 4; if (q && q !== ultRua && C.v > 1.5) { ultRua = q; const nova = M.contam.includes(q) && !S.ruas[q] && C.rua.c < 4 && B.dentro(M.limite, C.x, C.z); if (nova) { S.ruas[q] = 1; guarda(); } poe(D.ruaB, q); poe(D.ruaS, nova ? "Rua nova: " + sabidas() + " de " + M.contam.length : ""); D.rua.classList.add("on"); tNome = nova ? 4 : 2.6; if (nova && sm) sm.campainha(); }
     tFora = (fora || C.dano > 1e9) && C.v < 1.6 || C.v < .5 && (tc.acel || [...dedos.values()].includes("acel")) ? tFora + .1 : fora ? tFora : 0; liga(D.repor, "on", tFora > 2.5);
-    if (livre && !ms) { if (oferta) { tOferta -= .1; if (tOferta <= 0) { oferta = null; tBisc = 30; mostraOferta(); } } else if ((tBisc -= .1) <= 0) { oferta = B.biscate(C, Math.random); tBisc = 5; if (oferta) { tOferta = 16; if (sm) sm.telefone(); } mostraOferta(); } }
+    if (livre && !ms && tRadio <= 0) { /* enquanto alguém fala, o biscate espera a sua vez */ if (oferta) { tOferta -= .1; if (tOferta <= 0) { oferta = null; tBisc = 30; mostraOferta(); } } else if ((tBisc -= .1) <= 0) { oferta = B.biscate(C, Math.random); tBisc = 5; if (oferta) { tOferta = 16; if (sm) sm.telefone(); } mostraOferta(); } }
     const n = berma.nelinho; if (tNel > 0) tNel -= .1; else if ((!ms || ms.def.id === "biscate") && C.v < 3 && Math.hypot(n.px - C.x, n.pz - C.z) < 8) { tNel = 14; if (sm) sm.campainha(); dizRadio("nelinho", umDe(CONVERSA)); }
     liga(D.dica, "on", tDica > 0 && tRadio <= 0 && !oferta); if (tDica > 0) poe(D.dica, R.dataset.via === "teclas" ? "Setas ou WASD para conduzir, espaço para o travão de mão. Segue a linha amarela do mapa." : (opc.volante === "botoes" ? "Usa as setas para virar" : "Desliza o polegar para virar") + ". Segue a linha amarela do mapa e trava na coluna de luz.");
   }
