@@ -2,13 +2,14 @@
    A física está em js/logic/rali.js (o servidor corre a mesma) e o desenho em cena.js; aqui decide-se o que acontece e quando. */
 import "../data/rali.js";
 import "../logic/rali.js";
+import { inclinacao, ajudado } from "../volante.js";
 import { cena } from "./cena.js";
 import { frases, avisa, FALAS } from "./navegador.js";
 import { som, caixa } from "./som.js";
 import { mapa, contorno, sinal as icone } from "./mapa.js";
 
 const B = SalaLogica.rali, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, settings, setSetting, toast, modal, ranking, stats, ui, vibrate, motion, sound } = Sala;
-const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = (v, n = 1) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(n), RAD = Math.PI / 180, umDe = l => l[Math.floor(Math.random() * l.length)];
+const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = (v, n = 1) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(n), umDe = l => l[Math.floor(Math.random() * l.length)];
 const COR = { pedro: [1, .55, .32], tomas: [.78, .87, 1], ogiva: [1, .8, .3], lobo: [.36, .6, 1], amigo: [1, .45, .8], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, MOTOR = { normal: 1, baixo: .45, sem: 0 }, FIM_LOG = B.LOG_MAX / 2 - 8;
 /* As opções e o que cada uma aceita; a primeira é a de origem. No computador, com rato e teclado, o carro acelera sozinho de origem; no telemóvel há os dois pedais. */
 const RATO = matchMedia("(hover:hover) and (pointer:fine)").matches;
@@ -136,8 +137,8 @@ export async function abre(sitio, G) {
   function larga(e) { if (e.pointerId === leme.id) { leme.id = null; leme.v = 0; } dedos.delete(e.pointerId); pinta(); }
   D.toque.addEventListener("pointerdown", toca); D.toque.addEventListener("pointermove", arrasta); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) D.toque.addEventListener(n, larga);
   for (const n of ["touchstart", "touchmove"]) D.toque.addEventListener(n, e => { if (aCorrer() || modo === "retoma") e.preventDefault(); }, { passive: false }); D.toque.addEventListener("contextmenu", e => e.preventDefault());
-  /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação. */
-  function inclina(e) { if (e.beta == null) return; const b = e.beta * RAD, g = e.gamma * RAD, a = (screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0) * RAD, x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a), t = Math.asin(lim(x, -1, 1)) / RAD, z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
+  /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação (js/volante.js). */
+  const graus = inclinacao(); function inclina(e) { if (e.beta == null) return; const t = graus(e), z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
   async function pedeInclinar() { const O = window.DeviceOrientationEvent; if (!O) return false; try { if (O.requestPermission && !inc.pediu && await O.requestPermission() !== "granted") return false; } catch (e) { return false; } if (!inc.pediu) { inc.pediu = true; addEventListener("deviceorientation", inclina); } return true; }
   const TECLAS = { ArrowLeft: "e", KeyA: "e", ArrowRight: "d", KeyD: "d", ArrowUp: "acel", KeyW: "acel", ArrowDown: "trava", KeyS: "trava", Space: "mao" };
   function tecla(e) {
@@ -158,8 +159,8 @@ export async function abre(sitio, G) {
     /* Com o travão de mão puxado o carro é só de quem o puxa: larga-se o acelerador e não há ajuda nenhuma a virar. */
     const r = pedeRepor; pedeRepor = false; if (tc.mao || z.includes("mao") || g && g.mao) return B.comando(vol, 0, tr, r, true);
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .6 * lim((Math.abs(vol) - .86) / .14, 0, 1) * lim((c.v - 11) / 10, 0, 1);
-    /* "Nenhum": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da estrada. */
-    if (opc.ajuda === "facil") { const { vol: v, ac: a, tr: t } = B.piloto(c, .8); vol += (v - vol) * .4; if (tr < .1) { ac = c.piso === B.MATO ? 1 : a; tr = c.piso === B.MATO ? 0 : t; } }
+    /* "Nenhum": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da estrada. A mão dele nunca puxa o volante para o lado contrário ao de quem conduz. */
+    if (opc.ajuda === "facil") { const { vol: v, ac: a, tr: t } = B.piloto(c, .8); vol = ajudado(vol, v); if (tr < .1) { ac = c.piso === B.MATO ? 1 : a; tr = c.piso === B.MATO ? 0 : t; } }
     /* Quem não está a virar quer ir a direito: o carro alinha-se com a estrada, com tão pouca força que não faz as curvas por ninguém. */
     if (opc.ajuda !== "facil" && Math.abs(vol) < .2 && c.v > 7 && !c.contra) vol += lim(B.piloto(c, 1, c.d).vol, -.1, .1) * (1 - Math.abs(vol) / .2);
     /* Quem já está a virar leva um jeito para a trajetória, nunca mais de 15% do volante: um polegar atrasado não acaba no muro, e quem manda continua a ser ele. */
@@ -226,10 +227,16 @@ export async function abre(sitio, G) {
   }
   const curta = n => n.tipo === "salto" ? "Salto" + (n.n > 1 ? " +" + (n.n > 2 ? "+" : "") : "") : n.tipo === "agua" ? "Água" : (n.gancho ? "Gancho " : "") + (n.lado > 0 ? "D" : "E") + (n.gancho ? "" : n.n) + (n.fecha ? " fecha" : n.abre ? " abre" : n.longa && !n.gancho ? " longa" : "");
   function livreta() { const l = P.notas.slice(nx, nx + 4).map((n, j) => curta(n) + (P.notas[nx + j + 1] ? "  " + Math.max(0, Math.round((P.notas[nx + j + 1].s - n.fim) / 10) * 10) : "  meta")); s.caderno(l); }
-  /* As duas próximas notas, em desenho. A primeira fica vermelha quando se vai depressa demais para ela: é a altura de travar. */
+  /* As duas próximas notas, em desenho. A grande é a da curva em que se vai, até ela acabar, ou até meio segundo antes da seguinte quando vêm coladas: passava à seguinte logo a meio, e quem ainda virava à esquerda tinha à frente uma seta para a direita.
+     Ficam vermelhas quando se vai depressa demais para elas: é a altura de travar. De meio da curva em diante já não há nada a avisar sobre ela, e quem avisa é a pequena, da seguinte. */
+  const passou = (n, a) => C.s > (n.tipo === "curva" ? Math.max((n.s + n.fim) / 2, a ? Math.min(n.fim, a.s - C.v * .5) : n.fim) : n.s + 3);
+  function pressa(n) {
+    if (!n || n.tipo !== "curva" || C.s > (n.s + n.fim) / 2) return ""; let v = 99; for (let i = Math.floor(n.s); i <= n.fim; i += 3) v = Math.min(v, P.vi[i]);
+    const m = Math.max(0, n.s - C.s - C.v * .35), g = B.TRAVA[P.chao[C.i]] * .8, pode = Math.sqrt(v * v + 2 * g * m); return C.v > pode * 1.06 ? " mau" : C.v > pode * .93 ? " quase" : "";
+  }
   function notas(ja) {
-    const l = P.notas; let n = nx; while (n < l.length && C.s > (l[n].tipo === "curva" ? (l[n].s + l[n].fim) / 2 : l[n].s + 3)) n++; const a = l[n], b = l[n + 1]; if (n !== nx || ja) { nx = n; D.n1.innerHTML = a ? icone(a) : ""; D.n2.innerHTML = b ? icone(b) : ""; D.n1.hidden = !a; D.n2.hidden = !b; livreta(); }
-    if (!a) return; let v = 99; if (a.tipo === "curva") for (let i = Math.floor(a.s); i <= a.fim; i += 3) v = Math.min(v, P.vi[i]); const m = Math.max(0, a.s - C.s - C.v * .35), g = B.TRAVA[P.chao[C.i]] * .8, pode = Math.sqrt(v * v + 2 * g * m); D.n1.className = "a" + (C.v > pode * 1.06 ? " mau" : C.v > pode * .93 ? " quase" : "");
+    const l = P.notas; let n = nx; while (n < l.length && passou(l[n], l[n + 1])) n++; const a = l[n], b = l[n + 1]; if (n !== nx || ja) { nx = n; D.n1.innerHTML = a ? icone(a) : ""; D.n2.innerHTML = b ? icone(b) : ""; D.n1.hidden = !a; D.n2.hidden = !b; livreta(); }
+    D.n1.className = "a" + pressa(a); D.n2.className = "b" + pressa(b);
   }
 
   function pausa() { if (!aCorrer()) return; antesDaPausa = modo; solta(); poeModo("pausa"); if (sm) sm.volume(false); painel(); const b = D.acoes.querySelector(".primary"); if (b && R.dataset.via === "teclas") b.focus(); }
@@ -244,7 +251,7 @@ export async function abre(sitio, G) {
   let espera = 0, pintado = false; /* pintado: com menos movimento, atrás do menu fica uma imagem parada, que só se pinta outra vez quando muda o tamanho do ecrã */
   function correDemo(dt) { sobra = Math.min(sobra + dt, .2); let qd = 0; while (sobra >= DT) { copia(demo.a, demo.c); B.passo(demo.c, demo.k < demo.log.length ? B.decifra(demo.log[demo.k++]) : B.piloto(demo.c, .9)); qd = Math.max(qd, demo.c.queda); sobra -= DT; if (demo.c.fim) { recomecaDemo(0); s.salta(); } } entre(E, demo.a, demo.c, sobra / DT); E.queda = qd; s.desenha(E, dt, null, null, true, .5); if (fp) poePonto(D.fE, fp, E.s); pintado = true; }
   const poePonto = (n, f, d) => { const p = f.ponto(d); n.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px)"; };
-  const lama = c => id === "lua" ? .12 : lim(.1 + (c.s / P.L) * .85, 0, 1), muro = i => P.zonas.some(z => z.q === "vila" && i > z.a && i < z.b) ? 1 : .12;
+  const lama = c => id === "lua" ? .12 : lim(.1 + (c.s / P.L) * .85, 0, 1), muro = i => P.zonas.some(z => z.q === "vila" && i > z.a && i < z.b) ? 1 : .12, molhado = () => id === "lua" ? 1 : s.chuva;
 
   function desenha(dt, f, tv) {
     entre(E, A, C, f); E.queda = queda; E.bate = pancada; queda = pancada = 0; let gs = null; if (fan && opc.fantasma && log && modo !== "fim") { entre(F, fan.a, fan.c, f); const dd = Math.hypot(F.x - E.x, F.z - E.z), acabado = fan.k >= fan.r.log.length ? .3 : 1; fan.alfa = lim((dd - 3) / 9, .05, .8) * acabado; gs = { e: F, forca: fan.alfa }; }
@@ -268,16 +275,16 @@ export async function abre(sitio, G) {
     if (fim) return; raf = requestAnimationFrame(quadro); const cru = (agora - ult) / 1000; ult = agora; if (!(cru > 0) || document.hidden) return; let dt = compasso(cru); gp = comandoDeJogo();
     if (modo === "menu") { if (modal.isOpen || (pintado && !motion())) return; espera += dt; if (espera < .031) return; dt = espera; espera = 0; correDemo(dt); return; }
     /* depois da meta o carro vai encostar, visto da berma, e só então aparece o resultado */
-    if (modo === "fim") { if (!res.ms) { if (!pintado) { desenha(0, 1, true); pintado = true; } return; } if (tMeta > 0 && (tMeta -= dt) <= 0) mostraFim(); if (C.v < .3 && pintado) { if (sm && tMeta < -4) { sm.volume(false); tMeta = -4; } return; } if (tMeta < 0) tMeta -= dt; sobra += dt; let n = 0; while (sobra >= DT && n++ < 7) { copia(A, C); B.passo(C, B.piloto(C, .8)); sobra -= DT; } if (sobra >= DT) sobra = 0; desenha(dt, sobra / DT, tMeta <= 0); if (tMeta <= 0) pintado = true; if (sm) sm.anda(E, cx, cx.anda(E, dt), false, MOTOR[opc.motor], .1); return; }
+    if (modo === "fim") { if (!res.ms) { if (!pintado) { desenha(0, 1, true); pintado = true; } return; } if (tMeta > 0 && (tMeta -= dt) <= 0) mostraFim(); if (C.v < .3 && pintado) { if (sm && tMeta < -4) { sm.volume(false); tMeta = -4; } return; } if (tMeta < 0) tMeta -= dt; sobra += dt; let n = 0; while (sobra >= DT && n++ < 7) { copia(A, C); B.passo(C, B.piloto(C, .8)); sobra -= DT; } if (sobra >= DT) sobra = 0; desenha(dt, sobra / DT, tMeta <= 0); if (tMeta <= 0) pintado = true; if (sm) sm.anda(E, cx, cx.anda(E, dt), false, MOTOR[opc.motor], .1, molhado()); return; }
     if (modo === "retoma") { tRet -= dt; const n = Math.ceil(tRet / .5); if (n !== contou) { contou = n; conta(n > 0 ? String(n) : ""); if (sm && n > 0) sm.apito(520, .08, .1); } if (tRet <= 0) { poeModo("corre"); if (sm && settings.sound) sm.volume(true); } return; }
     if (!aCorrer()) return; adapta(cru);
     if (modo === "partida") { /* contagem do navegador, como nos ralis: cinco, quatro, três, dois, um, vai */
       tPart += dt; if (tDica > 2.5) tDica -= dt; C.ac = comandos(C).ac; A.vol = C.vol = 0; const n = tPart < .7 ? 0 : 6 - Math.ceil(tPart - .7); if (n !== contou && n > 0 && n < 6) { contou = n; conta(String(n)); if (sm) sm.apito(n < 4 ? 660 : 495, .12, .10); diz(FALAS["c" + n]); }
-      if (tPart > 5.7) arranca(); else { desenha(dt, 1); cx.parado(C.ac, dt); if (sm) sm.anda(E, cx, 0, opc.camara !== "longe", MOTOR[opc.motor], .1); return; }
+      if (tPart > 5.7) arranca(); else { desenha(dt, 1); cx.parado(C.ac, dt); if (sm) sm.anda(E, cx, 0, opc.camara !== "longe", MOTOR[opc.motor], .1, molhado()); return; }
     }
     sobra += dt; let n = 0; while (sobra >= DT && n < 7 && aCorrer()) { umPasso(); sobra -= DT; n++; } if (sobra >= DT) sobra = 0; if (!aCorrer()) return; navega(dt);
     if (tFixa > 0) tFixa -= dt; if (tDica > 0 && (tDica -= dt) <= 0) { tDica = 0; dica(); } if (D.conta.firstChild && C.t > 1.1) conta(""); const g = P.gente[gente]; if (g !== undefined && C.s > g - 45) { gente++; if (sm) sm.publico(1, gente % 2 ? 1 : -1); }
-    if (C.t > 5) { tParado = C.v < 2.5 || C.contra ? tParado + dt : 0; R.classList.toggle("parado", tParado > 1.2); if (C.contra && tParado > 1.2 && tBate <= 0) { tBate = 9; diz(FALAS.volta); } if (tParado > 7 && opc.ajuda !== "manual") { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor], muro(C.i)); if (sm) sm.chuva(s.chuva, opc.camara === "cabina");
+    if (C.t > 5) { tParado = C.v < 2.5 || C.contra ? tParado + dt : 0; R.classList.toggle("parado", tParado > 1.2); if (C.contra && tParado > 1.2 && tBate <= 0) { tBate = 9; diz(FALAS.volta); } if (tParado > 7 && opc.ajuda !== "manual") { tParado = 0; pedeRepor = true; } } desenha(dt, sobra / DT); const troca = cx.anda(E, dt); if (sm) sm.anda(E, cx, troca, opc.camara !== "longe", MOTOR[opc.motor], muro(C.i), molhado()); if (sm) sm.chuva(s.chuva, opc.camara === "cabina");
   }
   function arranca() { log = []; T = new Float32Array(P.n + 1); tk = B.PARTIDA + 1; td = B.PARTIDA; tt = 0; sobra = 0; poeModo("corre"); conta("Vai!"); diz(FALAS.vai); if (sm) sm.apito(990, .35, .16); }
 

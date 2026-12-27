@@ -32,7 +32,7 @@ const st = (played, won, o = {}) => ({ played, won, streak: 0, best: 0, tSum: 0,
 test("todas as chaves que a app guarda têm destino marcado", () => {
   const js = [], anda = d => fs.readdirSync(d, { withFileTypes: true }).forEach(f => f.isDirectory() ? f.name !== "vendor" && f.name !== "data" && anda(path.join(d, f.name)) : f.name.endsWith(".js") && js.push(path.join(d, f.name))); anda("js");
   const jogos = new Set(js.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/registerGame\(\{\s*id: "(\w+)"/g)].map(m => m[1]))), sem = [];
-  for (const f of js) for (const [, k] of fs.readFileSync(f, "utf8").matchAll(/\bstore\.set\("([^":]+)/g)) if (!COMUM.includes(k) && !DO_APARELHO.includes(k) && !jogos.has(k) && !["bolide", "rali", "onda", "fuga", "dobra", "nata", "sueca", "bisca", "domino"].includes(k)) sem.push(k + " (" + f + ")");
+  for (const f of js) for (const [, k] of fs.readFileSync(f, "utf8").matchAll(/\bstore\.set\("([^":]+)/g)) if (!COMUM.includes(k) && !DO_APARELHO.includes(k) && !jogos.has(k) && !["bolide", "rali", "onda", "divida", "fuga", "dobra", "nata", "sueca", "bisca", "domino"].includes(k)) sem.push(k + " (" + f + ")");
   assert.deepEqual(sem, [], "decide em js/logic/progresso.js: COMUM (segue com a conta) ou DO_APARELHO (fica)");
   for (const k of ["online", "online:fila", "amigos", "avisos", "epoca", "fantasmas", "sudoku:duelo", "duelos:meio", "sala3dLenta", "desconhecida"]) assert.equal(vai(k, ["sudoku"]), false, k);
   for (const k of ["rank", "sudoku", "sudoku:dia", "seenHelp:minas", "settings"]) assert.equal(vai(k, ["sudoku"]), true, k);
@@ -128,7 +128,7 @@ const HOJE = "2026-12-20", jogos = { rank: { "minas:easy": [{ ...rec("m1", 900),
 
 test("um telemóvel novo recebe tudo ao entrar, e o que lá se faz volta ao primeiro", async () => {
   const c = await conta("Ana Dois"), um = await abre(c, jogos); assert.equal(await sinc(um.p), true);
-  assert.deepEqual(await um.p.evaluate(() => Sala.games.filter(g => g.ready && !g.esquece).map(g => g.id).sort()), ["bolide", "fuga", "onda", "rali"], "só estes leem sempre do armazenamento ao abrir; os outros precisam de esquece()");
+  assert.deepEqual(await um.p.evaluate(() => Sala.games.filter(g => g.ready && !g.esquece).map(g => g.id).sort()), ["bolide", "divida", "fuga", "onda", "rali"], "só estes leem sempre do armazenamento ao abrir; os outros precisam de esquece()");
   const novo = await abre(null); assert.match(await novo.p.getAttribute("#m-vitrina", "aria-label"), /, 0 de/);
   await novo.p.evaluate(() => Sala.online.showLogin()); await novo.p.fill("#ol-user", c.alcunha); await novo.p.fill("#ol-pass", c.senha); await novo.p.click("#modal-foot .primary");
   await novo.p.waitForFunction(() => Sala.store.get("rank", {})["minas:easy"]); assert.equal(await novo.p.evaluate(() => Sala.modal.isOpen), false, "num aparelho vazio não se pergunta nada");

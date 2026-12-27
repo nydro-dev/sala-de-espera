@@ -5,13 +5,14 @@ import "../data/circuito-barlavento.js";
 import "../data/circuito-linha.js";
 import "../data/circuito-tropico.js";
 import "../logic/bolide.js";
+import { inclinacao, ajudado } from "../volante.js";
 import { cena } from "./cena.js";
 import { horaDe } from "./luz.js";
 import { fita, contorno } from "./fita.js";
 import { som, caixa } from "./som.js";
 
 const B = SalaLogica.bolide, { DT, PILOTOS, PARCIAIS } = B, { el, esc, store, settings, setSetting, toast, modal, ranking, stats, ui, vibrate, motion, sound } = Sala;
-const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3), RAD = Math.PI / 180;
+const lim = (v, a, b) => v < a ? a : v > b ? b : v, sinal = v => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3);
 const ARTE_PARTIDA = .93; /* como guia o piloto automático até entregar o carro a quem joga */
 const COR = { jorge: [1, .55, .32], carlos: [.78, .87, 1], luis: [1, .8, .3], valter: [.36, .6, 1], eu: [.72, 1, .86] }, MAIS_RAPIDO = PILOTOS[PILOTOS.length - 1].id, CIRCUITOS = globalThis.SALA_CIRCUITOS, MOTOR = { normal: 1, baixo: .4, sem: 0 };
 /* As opções e o que cada uma aceita; a primeira é a de origem. No computador, com rato e teclado, o carro acelera sozinho de origem; no telemóvel há os dois pedais. */
@@ -158,8 +159,8 @@ export async function abre(sitio, G) {
   function larga(e) { if (e.pointerId === leme.id) { leme.id = null; leme.v = 0; } dedos.delete(e.pointerId); pinta(); }
   D.toque.addEventListener("pointerdown", toca); D.toque.addEventListener("pointermove", arrasta); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) D.toque.addEventListener(n, larga);
   for (const n of ["touchstart", "touchmove"]) D.toque.addEventListener(n, e => { if (aCorrer() || modo === "retoma") e.preventDefault(); }, { passive: false }); D.toque.addEventListener("contextmenu", e => e.preventDefault());
-  /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação. */
-  function inclina(e) { if (e.beta == null) return; const b = e.beta * RAD, g = e.gamma * RAD, a = (screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0) * RAD, x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a), t = Math.asin(lim(x, -1, 1)) / RAD, z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
+  /* Inclinar o telemóvel como um volante: conta o ângulo do chão no plano do ecrã, em qualquer orientação (js/volante.js). */
+  const graus = inclinacao(); function inclina(e) { if (e.beta == null) return; const t = graus(e), z = Math.abs(t) < 1 ? 0 : t - Math.sign(t); inc.v = curva(lim(z / ({ suave: 34, normal: 26, direta: 18 })[opc.resposta], -1, 1)); inc.ok = true; }
   /* O iPhone só deixa perguntar isto num toque. Enquanto não há resposta, não se pergunta outra vez. */
   async function pergunta() { const O = window.DeviceOrientationEvent; if (!O) return false; try { if (O.requestPermission && await O.requestPermission() !== "granted") return false; } catch (e) { return false; } if (fim) return false; inc.pediu = true; addEventListener("deviceorientation", inclina); return true; }
   const pedeInclinar = () => inc.pediu ? Promise.resolve(true) : inc.espera || (inc.espera = pergunta().finally(() => { inc.espera = null; })),
@@ -183,8 +184,8 @@ export async function abre(sitio, G) {
     const z = [...dedos.values()], e = tc.e || z.includes("e"), d = tc.d || z.includes("d"), quer = (d ? 1 : 0) - (e ? 1 : 0), g = gp, rampa = (quer && quer * kv >= 0 ? lim(8.2 - c.v * .055, 3.6, 8.2) : 10) * DT; kv += lim(quer - kv, -rampa, rampa); /* as setas são tudo ou nada: chegam ao fundo num instante a baixa velocidade, com mais tento a alta */
     let vol = kv, tr = tc.trava || z.includes("trava") ? 1 : 0, ac = tc.acel || z.includes("acel") ? 1 : 0; if (leme.id !== null) vol = leme.v; else if (opc.volante === "inclinar" && inc.ok && !quer && !kv) vol = inc.v; if (g) { if (Math.abs(g.v) > .02) vol = g.v; tr = Math.max(tr, g.tr); ac = Math.max(ac, g.ac); }
     if (opc.ajuda !== "manual") ac = tr > .1 ? 0 : 1 - .75 * lim((Math.abs(vol) - .84) / .16, 0, 1) * lim((c.v - 12) / 12, 0, 1);
-    /* "Fácil": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da pista. */
-    if (opc.ajuda === "facil") { const p = B.piloto(c, .8); if (viva() && modo === "corre") { const g = K.guia(); p.ac = g.ac; p.tr = g.tr; } vol += (p.vol - vol) * .4; if (tr < .1) { ac = c.piso > 1 ? 1 : p.ac; tr = c.piso > 1 ? 0 : p.tr; } }
+    /* "Fácil": o piloto automático trata dos pedais e dá uma mão a virar, mas quem não vira sai da pista. A mão dele nunca puxa o volante para o lado contrário ao de quem conduz. */
+    if (opc.ajuda === "facil") { const p = B.piloto(c, .8); if (viva() && modo === "corre") { const g = K.guia(); p.ac = g.ac; p.tr = g.tr; } vol = ajudado(vol, p.vol); if (tr < .1) { ac = c.piso > 1 ? 1 : p.ac; tr = c.piso > 1 ? 0 : p.tr; } }
     /* Quem não está a virar quer ir a direito: o carro alinha-se com a pista, com tão pouca força que não faz as curvas por ninguém. */
     if (opc.ajuda !== "facil" && Math.abs(vol) < .2 && c.v > 8 && !c.contra) vol += lim(B.piloto(c, 1, c.d).vol, -.1, .1) * (1 - Math.abs(vol) / .2);
     const r = pedeRepor; pedeRepor = false; return B.comando(vol, ac, tr, r);

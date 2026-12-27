@@ -8,6 +8,7 @@ import { semPintar, guardado, TELEMOVEIS, ECRAS } from "./ajuda-bolide.mjs";
 import "../js/data/rali.js";
 import "../js/logic/rali.js";
 import { VOZ } from "../js/data/rali-voz.js";
+import { CHAO } from "../js/data/rali-chao.js";
 import { frases, avisa, todas, FALAS } from "../js/rali/navegador.js";
 import { contorno, sinal } from "../js/rali/mapa.js";
 import { Motor, CAMPOS } from "../js/rali/motor.js";
@@ -167,10 +168,35 @@ test("as setas do navegador e o mapa viram para onde a estrada vira, em todas as
     for (const n of P.notas) { if (n.tipo !== "curva") continue; const l = []; for (let i = Math.round(n.s); i <= n.fim; i += 2) l.push([P.x[i], P.z[i]]); assert.equal(Math.sign(soma(l)), n.lado, `${id}, a estrada aos ${n.s} m`); assert.equal(Math.sign(soma(risco(sinal(n)))), n.lado, `${id}, a seta aos ${n.s} m`); } }
 });
 
+const PARADO = { rpm: 6000, carga: 1, trava: 0, vel: 25, desliza: .2, solto: 1, agua: 0, ar: 0, dentro: 0, motor: 1, muro: 0, troca: 0, angulo: 0, mao: 0, molhado: 0 };
 test("o motor não estala nem se cala com um número estragado", () => {
-  const anda = o => { const m = new Motor(48000), e = new Float32Array(128), d = new Float32Array(128), v = { rpm: 6000, carga: 1, trava: 0, vel: 25, desliza: .2, solto: 1, agua: 0, ar: 0, dentro: 0, motor: 1, muro: 0, troca: 0, ...o }; let pico = 0, soma = 0, n = 0; for (let k = 0; k < 300; k++) { m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); if (k > 80) for (const q of e) { pico = Math.max(pico, Math.abs(q)); soma += q * q; n++; } } return { pico, forca: soma / n }; };
-  for (const o of [{}, { dentro: 1 }, { rpm: 7600, desliza: 1 }, { carga: 0 }, { agua: 1, muro: 1 }, { ar: 1, rpm: 7700 }, { trava: 1, carga: 0 }]) { const r = anda(o); assert.ok(r.pico <= 1 && r.forca > 1e-6, JSON.stringify([o, r])); }
+  const cheia = (s, q) => Float32Array.from({ length: 48000 * s }, (_, i) => Math.sin(i * q) * .9), fitas = { rola: cheia(6, .11), cava: cheia(5, .19), pedras: cheia(3.2, .31), chia: cheia(6, .17), grito: cheia(4, .13) };
+  const anda = (o, com) => { const m = new Motor(48000), e = new Float32Array(128), d = new Float32Array(128), v = { ...PARADO, ...o }; if (com) m.poe(fitas); let pico = 0, soma = 0, n = 0; for (let k = 0; k < 300; k++) { m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); if (k > 80) for (const x of [e, d]) for (const q of x) { pico = Math.max(pico, Math.abs(q)); soma += q * q; n++; } } return { pico, forca: soma / n }; };
+  for (const com of [false, true]) for (const o of [{}, { dentro: 1 }, { rpm: 7600, desliza: 1 }, { carga: 0 }, { agua: 1, muro: 1 }, { ar: 1, rpm: 7700 }, { trava: 1, carga: 0 }, { desliza: 1, angulo: -3, vel: 60 }, { solto: 0, desliza: 1, angulo: 3, mao: 1, molhado: 1, trava: 1 }]) { const r = anda(o, com); assert.ok(r.pico <= 1 && r.forca > 1e-6, JSON.stringify([o, com, r])); }
   assert.ok(anda({ motor: 0 }).forca < anda({}).forca * .5); const m = new Motor(48000), e = new Float32Array(128); m.recebe(CAMPOS.map(() => NaN)); m.enche(e, e, 128); assert.ok(e.every(Number.isFinite));
+});
+
+/* Cada gravação é aqui uma nota só dela, para se saber qual se ouve e com que força (as fitas tocam um pouco mais depressa ou mais devagar conforme o andamento). */
+test("o chão ouve-se como se anda: a terra rola e salta para o lado para onde o carro foge, os pneus só chiam a escorregar, a travar a fundo ou com o travão de mão, e no ar cala-se tudo", () => {
+  const SR = 48000, nota = (hz, s) => Float32Array.from({ length: SR * s }, (_, i) => .3 * Math.sin(2 * Math.PI * hz * i / SR)), BANDA = { rola: [230, 400], cava: [540, 800], chia: [1150, 1450], grito: [2150, 2800], pedras: [3800, 8800] };
+  const n = 1920, janela = Float64Array.from({ length: n }, (_, i) => 1 - Math.cos(2 * Math.PI * i / n)), forca = (x, [de, ate]) => { let t = 0; for (let a = 0; a + n <= x.length; a += n) for (let hz = de; hz <= ate; hz += 50) { const w = 2 * Math.cos(2 * Math.PI * hz / SR); let p = 0, q = 0; for (let i = 0; i < n; i++) { const y = x[a + i] * janela[i] + w * p - q; q = p; p = y; } t += (p * p + q * q - w * p * q) / (n * n); } return t * n / x.length; };
+  const ouve = (o, com = true, antes = null) => {
+    const m = new Motor(SR), E = [], D = [], e = new Float32Array(128), d = new Float32Array(128), manda = q => { const v = { ...PARADO, motor: 0, dentro: 1, desliza: 0, ...q }; m.recebe(CAMPOS.map(c => v[c])); m.enche(e, d, 128); }; if (com) m.poe({ rola: nota(300, 6), cava: nota(700, 5), chia: nota(1500, 6), grito: nota(3000, 5), pedras: nota(7000, 3.2) });
+    for (let k = 0; k < 150; k++) manda(antes || o); for (let k = 0; k < (antes ? 60 : 225); k++) { manda(o); E.push(...e); D.push(...d); } const r = { e: {}, d: {} }; for (const k in BANDA) { r.e[k] = forca(E, BANDA[k]); r.d[k] = forca(D, BANDA[k]); r[k] = r.e[k] + r.d[k]; } return r;
+  };
+  const T = { solto: 1 }, A = { solto: 0 }, foge = { desliza: 1, angulo: .6 }, vira = { ...foge, angulo: -.6 }, diz = JSON.stringify;
+  const terra = ouve(T), dir = ouve({ ...T, ...foge }), esq = ouve({ ...T, ...vira }); assert.ok(terra.rola > 1e-3 && terra.pedras > 1e-4 && terra.cava < terra.rola * .1, "a direito a terra rola, as pedras batem e nada a escava: " + diz(terra));
+  assert.ok(dir.cava > terra.rola * 1.5 && dir.rola < terra.rola && dir.pedras > terra.pedras * 1.5, "atravessado, as rodas escavam-na e saltam mais pedras: " + diz(dir)); assert.ok(dir.d.cava > dir.e.cava * 1.5 && esq.e.cava > esq.d.cava * 1.5, "e ela salta para o lado para onde o carro foge"); assert.ok(Math.max(dir.chia, dir.grito) < 2e-4, "na terra os pneus não chiam");
+  const asf = ouve(A), adir = ouve({ ...A, ...foge }), aesq = ouve({ ...A, ...vira }), mao = ouve({ ...A, ...foge, mao: 1 }), trava = ouve({ ...A, trava: 1, carga: 0 }), agua = ouve({ ...A, ...foge, molhado: 1 });
+  assert.ok(asf.chia < adir.chia * .02 && asf.rola < terra.rola * .05 && asf.pedras < terra.pedras * .02, "a direito, o asfalto não chia nem tem terra: " + diz(asf)); assert.ok(adir.chia > 5e-3 && aesq.chia > 5e-3 && adir.d.chia > adir.e.chia * 2 && aesq.e.chia > aesq.d.chia * 2, "a escorregar chia, para um lado e para o outro: " + diz([adir, aesq]));
+  assert.ok(mao.grito > mao.chia && mao.grito > adir.grito * 2, "com o travão de mão chia de outra maneira: " + diz(mao)); assert.ok(trava.chia > asf.chia * 10 && trava.chia < adir.chia, "a travar a fundo chia menos: " + diz(trava)); assert.ok(agua.chia < adir.chia && agua.chia > adir.chia * .2, "molhado chia menos, mas chia: " + diz(agua));
+  for (const q of [{ ...T, ...foge, ar: 1 }, { ...A, ...foge, mao: 1, ar: 1 }, { ...T, ...foge, vel: 0 }, { ...A, ...foge, mao: 1, vel: 0 }]) { const r = ouve(q); for (const k in BANDA) assert.ok(r[k] < 1e-5, "no ar e parado não há chão: " + diz([q, k, r[k]])); }
+  assert.ok(ouve(T, true, { ...T, ar: 1 }).cava > terra.cava * 5, "ao aterrar salta terra"); assert.ok(ouve(A, true, { ...A, ar: 1 }).chia > asf.chia * 2, "e no asfalto os pneus dão um guincho"); assert.ok(ouve(T, false).cava > 1e-4 && ouve({ ...A, ...foge }, false).chia > asf.chia * 1.5, "sem as gravações fica um ruído no lugar delas");
+});
+
+test("as gravações do chão estão onde o índice diz e pesam pouco", () => {
+  const pesa = fs.statSync("sons/rali-chao.mp3").size; assert.ok(pesa > 2e5 && pesa < 3.5e5, "tamanho do som: " + pesa); assert.deepEqual(Object.keys(CHAO), ["rola", "cava", "pedras", "chia", "grito"]);
+  let fim = 0; for (const [k, [a, d]] of Object.entries(CHAO)) { assert.ok(a > fim && d > 3, k); fim = a + d; } assert.ok(Math.abs(pesa * 8 / 64000 - fim) < 1, "o índice é deste som"); assert.ok(Math.abs(CHAO.pedras[1] / .2 - Math.round(CHAO.pedras[1] / .2)) < 1e-6, "as pedras vêm de .2 em .2 s");
 });
 
 test("de pé: menu, contagem, uma passagem guardada, medalha, resultado, ranking e saída limpa", async () => {
@@ -232,20 +258,25 @@ const bicos = () => {
   for (let i = 5; i < P.n - 5; i += 2) for (const l of [-1, 1]) for (const d of [P.meia[i], (l > 0 ? P.dir : P.esq)[i] - .8, (l > 0 ? P.dir : P.esq)[i] - .1]) { const e = serra(P.x[i] - P.tz[i] * d * l, P.z[i] + P.tx[i] * d * l) - s.W.chao(i, d * l); if (e > .15) f.push(`${i} m, a ${(d * l).toFixed(1)} m do meio: ${e.toFixed(2)} m`); } return f.slice(0, 5);
 };
 /* As setas à beira das curvas apertadas, como as vê quem chega: pinta-se cada uma a sério, de 14 m antes, e vê-se nas riscas para que lado aponta (as de cima descem para a ponta, as de baixo sobem).
-   Tem de ser o lado para onde a estrada vai, e têm de se ler todas: estiveram ao contrário nos seis troços, e meio escondidas nos muros e nas casas, até à sala-v64. */
+   Tem de ser o lado para onde a estrada vai, e têm de se ler todas: estiveram ao contrário nos seis troços, e meio escondidas nos muros e nas casas, até à sala-v64.
+   Depois vai-se ver algumas por trás, com os faróis em cima delas: é chapa lisa, sem vermelho nenhum. Até à sala-v68 tinham seta dos dois lados, e por trás via-se ao contrário. */
 const setas = () => {
-  const { s, P } = J(), B = SalaLogica.rali, SETA = 13, L = 64, A = 48, gl = s.r.getContext(), px = new Uint8Array(L * A * 4), cam = s.cam.clone(), l = [], volta = a => Math.atan2(Math.sin(a), Math.cos(a)), lidas = { d: 0, e: 0 }; let ao = 0; cam.clearViewOffset(); cam.aspect = L / A; cam.layers.set(5);
-  s.W.grupo.updateMatrixWorld(true); s.W.grupo.traverse(o => { const c = o.geometry && o.geometry.attributes.aC, q = c && o.geometry.attributes.position; if (c && c.itemSize === 4) for (let k = 0; k + 3 < c.count; k++) if (c.array[k * 4 + 3] === SETA) { o.layers.enable(5); l.push([0, 1, 2].map(e => (q.getComponent(k, e) + q.getComponent(k + 2, e)) / 2 + o.matrixWorld.elements[12 + e])); k += 3; } });
-  for (const [x, y, z] of l) {
+  const { s, P } = J(), B = SalaLogica.rali, SETA = 13, L = 64, A = 48, gl = s.r.getContext(), px = new Uint8Array(L * A * 4), cam = s.cam.clone(), l = [], volta = a => Math.atan2(Math.sin(a), Math.cos(a)), lidas = { d: 0, e: 0 }; let ao = 0; let costas = 0, vermelho = 0, clara = 0; cam.clearViewOffset(); cam.aspect = L / A; cam.layers.set(5);
+  const fotografa = (carro, m, x, y, z) => { window.pinta = false; s.salta(); s.desenha(carro, 1 / 60, null, null, false, 0); cam.position.set(P.x[m], P.y[m] + 1.3, P.z[m]); cam.lookAt(x, y, z); cam.fov = 2 * Math.atan(.42 / Math.hypot(x - P.x[m], z - P.z[m])) * 57.3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), A / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.W.grupo.parent, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false; };
+  s.W.grupo.updateMatrixWorld(true); s.W.grupo.traverse(o => { const c = o.geometry && o.geometry.attributes.aC, q = c && o.geometry.attributes.position; if (c && c.itemSize === 4) for (let k = 0; k + 3 < c.count; k++) if (c.array[k * 4 + 3] === SETA) { o.layers.enable(5); const u = [0, 1, 2].map(e => q.getComponent(k + 1, e) - q.getComponent(k, e)), w = [0, 1, 2].map(e => q.getComponent(k + 2, e) - q.getComponent(k, e)), lado = Math.hypot(u[1] * w[2] - u[2] * w[1], u[0] * w[1] - u[1] * w[0]);
+    l.push([...[0, 1, 2].map(e => (q.getComponent(k, e) + q.getComponent(k + 2, e)) / 2 + o.matrixWorld.elements[12 + e]), (u[1] * w[2] - u[2] * w[1]) / lado, (u[0] * w[1] - u[1] * w[0]) / lado]); k += 3; } });
+  for (const [x, y, z, nx, nz] of l) {
     let i = 0, m = 1e9; for (let j = 0; j < P.n; j++) { const d = (P.x[j] - x) ** 2 + (P.z[j] - z) ** 2; if (d < m) { m = d; i = j; } } let g = 0; for (let j = Math.max(0, i - 8); j < Math.min(P.n - 1, i + 8); j++) g += volta(P.h[j + 1] - P.h[j]);
-    const a = Math.max(2, i - 14), c = B.novo(Math.max(2, i - 20), 0, 9); window.pinta = false; s.salta(); s.desenha(c, 1 / 60, null, null, false, 0); cam.position.set(P.x[a], P.y[a] + 1.3, P.z[a]); cam.lookAt(x, y, z); cam.fov = 2 * Math.atan(.42 / Math.hypot(x - P.x[a], z - P.z[a])) * 57.3; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    window.pinta = true; s.r.setRenderTarget(null); s.r.setViewport(0, 0, L / s.r.getPixelRatio(), A / s.r.getPixelRatio()); s.r.clear(); s.r.render(s.W.grupo.parent, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); window.pinta = false;
+    fotografa(B.novo(Math.max(2, i - 20), 0, 9), Math.max(2, i - 14), x, y, z);
     let v = 0, t = 0; const G = (i, j) => px[((A - 1 - j) * L + i) * 4 + 1]; for (let j = 4; j < A - 4; j++) for (let i = 6; i < L - 6; i++) { const dx = G(i + 1, j) - G(i - 1, j), dy = G(i, j + 1) - G(i, j - 1); v += (j > A / 2 ? 1 : -1) * dx * dy; t += dx * dx; }
-    const para = v / (t || 1); if (Math.abs(para) < .25) continue; lidas[g > 0 ? "d" : "e"]++; if (para * g < 0) ao++;
-  } return { sinais: l.length, lidas, ao };
+    const para = v / (t || 1); if (Math.abs(para) >= .25) { lidas[g > 0 ? "d" : "e"]++; if (para * g < 0) ao++; }
+    const b = Math.min(P.n - 3, i + 14); if (costas > 3 || nx * (P.x[b] - x) + nz * (P.z[b] - z) > -6) continue; const k = B.novo(b, 0, 9); k.h += Math.PI; fotografa(k, b, x, y, z); costas++; /* de 14 m depois, a olhar para trás */
+    for (let q = (A / 2 - 8) * L; q < (A / 2 + 8) * L; q++) if (q % L > 26 && q % L < 38) { const [r, g] = [px[q * 4], px[q * 4 + 1]]; if (r > 70 && r > g * 1.9) vermelho++; if (r > 45) clara++; }
+  } return { sinais: l.length, lidas, ao, costas, vermelho, clara };
 };
 test("os seis troços montam-se e correm sem erros; no Montado chove só no fim, e quem pediu menos movimento não vê relâmpagos", async () => {
-  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); assert.deepEqual(await p.evaluate(bicos), [], id + ": a serra fura a estrada"); const q = await p.evaluate(setas); assert.ok(q.lidas.d > 1 && q.lidas.e > 1 && q.lidas.d + q.lidas.e === q.sinais && q.ao === 0, id + ": setas da estrada ao contrário ou escondidas, " + JSON.stringify(q)); }
+  const { p, erros } = await abre(); await p.emulateMedia({ reducedMotion: "reduce" }); for (const id of [...TROCOS.slice(1), "xisto"]) { await escolhe(p, id); assert.ok(await p.evaluate(() => J().s.W.grupo.children.length > 20), id); assert.deepEqual(await p.evaluate(bicos), [], id + ": a serra fura a estrada"); const q = await p.evaluate(setas); assert.ok(q.lidas.d > 1 && q.lidas.e > 1 && q.lidas.d + q.lidas.e === q.sinais && q.ao === 0, id + ": setas da estrada ao contrário ou escondidas, " + JSON.stringify(q)); assert.ok(q.costas > 1 && q.clara > q.costas * 20 && q.vermelho === 0, id + ": veem-se setas nas costas das placas, " + JSON.stringify(q)); }
   await p.evaluate(() => { location.hash = ""; }); await p.locator(".mn-tile").first().waitFor(); await p.evaluate(() => { location.hash = "#/rali"; }); await p.locator('.ra[data-modo="menu"]').waitFor({ timeout: 90000 });
   for (const id of ["montado", "costa", "vinhas"]) {
     await escolhe(p, id); await p.getByRole("button", { name: "Arrancar" }).click(); const r = await p.evaluate(() => { const l = [], { s, P } = J(); let raio = 0; for (let k = 0; k < 90; k++) { J().avanca(150, .8); s.desenha(J().C, .5, null, null, false); raio = Math.max(raio, s.raio); if (J().modo !== "corre") break; l.push([J().C.s / P.L, s.chuva]); } return { l, raio }; });
@@ -294,11 +325,11 @@ test("nos saltos o carro sai e cai sem se enterrar, sem estalar e sem rodas solt
   assert.deepEqual(mau, []); assert.deepEqual(erros, []);
 });
 
-/* Até à sala-v57 o carro escorregava 38° e o ecrã mostrava 14°, com as rodas da frente viradas para o lado errado. */
-test("o ecrã mostra a derrapagem verdadeira: o carro tão atravessado como na física e as rodas da frente viradas para onde ele vai", async () => {
+/* Até à sala-v57 o carro escorregava 38° e o ecrã mostrava 14°. As rodas da frente contraviram sozinhas quando as mãos não pedem o contrário; enquanto pedem, ficam com elas (direcoes.teste.mjs). */
+test("o ecrã mostra a derrapagem verdadeira: o carro tão atravessado como na física e, com as mãos soltas, as rodas da frente viradas para onde ele vai", async () => {
   const { p, erros } = await abre({}), r = await p.evaluate(() => {
     const { s, parte, menu } = J(), B = SalaLogica.rali, o = []; s.r.render = () => {}; parte(); menu(); for (const cam of ["longe", "capo", "cabina"]) {
-      s.muda(cam); s.salta(); const c = B.partida(), k = s.eu; let torto = 0, vezes = 0, contra = 0, mais = 0; for (let n = 0; !c.ms && n < 12000; n++) { B.passo(c, B.piloto(c, .94)); s.desenha(c, 1 / 60, null, null, false, 0); const a = k.g.rotation.y + c.h; torto = Math.max(torto, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); mais = Math.max(mais, Math.abs(c.beta)); if (Math.abs(c.beta) > .45 && !c.ar) { vezes++; if (k.ang * c.beta > 0) contra++; } }
+      s.muda(cam); s.salta(); const c = B.partida(), k = s.eu; let torto = 0, vezes = 0, contra = 0, mais = 0; for (let n = 0; !c.ms && n < 12000; n++) { B.passo(c, B.piloto(c, .94)); s.desenha(c, 1 / 60, null, null, false, 0); const a = k.g.rotation.y + c.h; torto = Math.max(torto, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); mais = Math.max(mais, Math.abs(c.beta)); if (Math.abs(c.beta) > .3 && !c.ar && c.vol * c.beta > -.03) { vezes++; if (k.ang * c.beta > 0) contra++; } }
       o.push({ cam, torto, vezes, contra: contra / vezes, mais }); } return o; });
   for (const x of r) { assert.ok(x.torto < .001, JSON.stringify(x)); assert.ok(x.vezes > 60 && x.mais > .5, "os pilotos da casa quase não derrapam: " + JSON.stringify(x)); assert.ok(x.contra > .95, JSON.stringify(x)); } assert.deepEqual(erros, []);
 });
@@ -325,6 +356,13 @@ test("vários troços: cada um tem o seu tempo, a sua medalha e o seu ranking, e
 
 test("o motor e a voz ligam-se com as regras de segurança da página, e a voz desliga-se nas opções", async () => {
   const { p, erros } = await abre({ guardado: { settings: { sala3d: "nao", theme: "light", anim: "always", sound: true } } }); await p.getByRole("button", { name: "Arrancar" }).click(); await p.waitForFunction(() => J().som && J().som.vivo, null, { timeout: 20000 }); await p.evaluate(() => J().som.falas); assert.ok(await p.evaluate(() => J().som.diz("Direita quatro, cinquenta.")) > .8); assert.equal(await p.evaluate(() => J().som.fala), true); await p.evaluate(() => J().som.cala()); assert.equal(await p.evaluate(() => J().som.fala), false);
+  assert.equal(await p.evaluate(() => J().som.chao), 1, "as gravações do chão chegam ao motor");
+  const partes = await p.evaluate(async () => { const { CHAO } = await import(new URL("js/data/rali-chao.js", document.baseURI)), b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await (await fetch("sons/rali-chao.mp3")).arrayBuffer()), d = b.getChannelData(0), forca = (a, z) => { let s = 0; const i = Math.round(a * 48000), j = Math.round(z * 48000); for (let k = i; k < j; k++) s += d[k] * d[k]; return Math.sqrt(s / (j - i)); }; return Object.entries(CHAO).map(([k, [a, t]]) => [k, forca(a, a + t), forca(a - .06, a - .03)]); });
+  for (const [k, dentro, antes] of partes) assert.ok(dentro > .06 && antes < .02, "o bocado " + k + " não está onde o índice diz: " + dentro + ", " + antes);
+  /* o que a página manda ao motor chega pela ordem que ele espera */
+  const vai = await p.evaluate(async () => { const { CAMPOS } = await import(new URL("js/rali/motor.js", document.baseURI)), q = MessagePort.prototype.postMessage; let v; MessagePort.prototype.postMessage = function (m, ...r) { if (m instanceof Float32Array) v = m; return q.call(this, m, ...r); }; const manda = (e, ...r) => { J().som.anda({ v: 31, ac: 1, tr: 0, desliza: 1.2, piso: 1, ar: true, beta: -.5, mao: 1, ...e }, { rpm: 5100 }, ...r); return Object.fromEntries(CAMPOS.map((c, i) => [c, v[i]])); };
+    const l = [manda({}, -1, false, .5, .25, 1), ...[{ v: 4 }, { v: 4, ac: 0 }, { v: 25 }].map(e => manda({ desliza: .1, piso: 0, ar: false, beta: 0, mao: 0, ...e }, 0, true, 1, .1, 0).desliza)]; MessagePort.prototype.postMessage = q; return l; });
+  assert.ok(vai[1] > .8 && vai[2] < .05 && vai[3] < .05, "a arrancar a fundo as rodas patinam: " + vai.slice(1)); assert.deepEqual(vai[0], { rpm: 5100, carga: 1, trava: 0, vel: 31, desliza: 1, solto: 0, agua: 0, ar: 1, dentro: 0, motor: .5, muro: .25, troca: -1, angulo: -.5, mao: 1, molhado: 1 });
   await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Opções" }).click(); await p.locator("#modal-body").getByText("Desligada", { exact: true }).click(); assert.equal((await guardado(p, "rali")).opc.voz, false); assert.deepEqual(erros, []);
 });
 

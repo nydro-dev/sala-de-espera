@@ -118,12 +118,12 @@
     const a = l.r, b = r.r, FIM = 6; if (!Array.isArray(a) || !Array.isArray(b)) return Array.isArray(b) ? r : l;
     const n = Math.min(a.length, b.length), mesmo = l.nivel === r.nivel && l.voltas === r.voltas && igual(a.slice(0, n), b.slice(0, n)); return mesmo ? (a.length > b.length ? l : r) : a.length >= FIM && b.length < FIM ? r : l;
   }
-  /* Os outros jogos (Bólide, Rali, Onda gigante, Fuga e os que vierem): campo a campo, pelo nome. */
+  /* Os outros jogos (Bólide, Rali, Onda gigante, Fuga, Dívida e os que vierem): campo a campo, pelo nome. */
   function campos(b, l, r, c, k) {
     if (k === "medalha") return NIVEIS.indexOf(l) > NIVEIS.indexOf(r) ? l : r;
     if (k === "melhor" && (ob(l).pts > 0 || ob(r).pts > 0)) return num(ob(l).pts) > num(ob(r).pts) ? l : r; /* na Onda gigante são pontos: quantos mais, melhor */
     if (k === "melhor") return ob(l).ms > 0 && !(ob(r).ms > 0 && r.ms <= l.ms) ? l : r;
-    if (k === "vezes" || k === "vitorias") return soma(b, l, r, c);
+    if (k === "vezes" || k === "vitorias" || k === "euros") return soma(b, l, r, c);
     if (k === "aberto" || k === "tubo") return maior(l, r);
     if (!eOb(l) || !eOb(r)) return eOb(r) ? r : l;
     if (k === "camp") return campeonato(l, r);
