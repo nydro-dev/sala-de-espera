@@ -41,7 +41,7 @@
   function sessaoTerminou() {
     const c = conta(); if (!c || !c.sessao) return;
     store.set("online", { alcunha: c.alcunha, sessao: null }); if (Sala.amigos) Sala.amigos.menu();
-    toast("A sessão do ranking online terminou. Entra outra vez nas Definições: os resultados ficam à espera.", 5000);
+    toast("A sessão do ranking online terminou. Entra outra vez nas Definições: os resultados ficam à espera.", 5000, true);
   }
 
   /* ---------- Pedidos ---------- */
@@ -72,7 +72,7 @@
     f.push(item); while (f.length > FILA_MAX) f.shift();
     store.set("online:fila", f);
     if (ligado()) envio = flush(true);
-    else toast("Resultado guardado para o ranking online: entra na conta nas Definições para o enviar.", 4500);
+    else toast("Resultado guardado para o ranking online: entra na conta nas Definições para o enviar.", 4500, true);
   }
   /* Tira da fila só este resultado: enquanto ele ia a caminho, pode ter entrado outro. */
   const mesmo = x => y => y.em === x.em && y.jogo === x.jogo && y.modo === x.modo, saiDaFila = x => store.set("online:fila", fila().filter(y => !mesmo(x)(y)));
@@ -86,19 +86,19 @@
         const item = f[0], { em, ...body } = item;
         const r = await api("POST", "resultado", body, sessao());
         if (r.status === 0 || r.status === 429 || r.status >= 500) {
-          if (show) toast(r.status ? "O ranking online não respondeu. O resultado fica guardado e segue mais tarde." : "Sem rede: o resultado fica guardado e segue quando houver ligação.", 4500);
+          if (show) toast(r.status ? "O ranking online não respondeu. O resultado fica guardado e segue mais tarde." : "Sem rede: o resultado fica guardado e segue quando houver ligação.", 4500, true);
           break; /* tenta mais tarde */
         }
         if (r.status === 401) { sessaoTerminou(); break; } /* a fila fica para quando voltar a entrar */
         saiDaFila(item); f = fila();
         if (r.ok) {
           store.del("online:erro");
-          if (show && !f.length && body.jogo !== "fuga") /* a Fuga do dia mostra logo o lugar entre os amigos */ toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500);
+          if (show && !f.length && body.jogo !== "fuga") /* a Fuga do dia mostra logo o lugar entre os amigos */ toast(r.data.pos ? "Ranking online: " + r.data.pos + ".º de " + fmtNum(r.data.total) + (r.data.pontos ? " · " + pts(body.jogo, r.data.pontos) : "") : "Resultado enviado para o ranking online.", 3500, true);
         } else {
           /* Recusado (409 repetido, 422 não confirmado): não volta a tentar, mas fica escrito no separador Online. */
           const msg = r.data.erro || "O servidor recusou o resultado.";
           store.set("online:erro", { msg, t: Date.now(), jogo: body.jogo });
-          if (show) toast("Ranking online: " + msg, 6000);
+          if (show) toast("Ranking online: " + msg, 6000, true);
         }
         if (f.some(mesmo(item))) break; /* o aparelho não deixa escrever: não se envia o mesmo sem parar */
       }

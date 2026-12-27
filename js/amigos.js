@@ -66,10 +66,10 @@
     const s = S(), velho = new Map(antes.duelos.map(x => [x.id, x]));
     const fim = novos(s).find(x => velho.has(x.id) && velho.get(x.id).r == null), des = minhaVez(s).find(x => !x.meu && !velho.has(x.id));
     const mesa = chamado(s).find(x => !(antes.mesas || []).some(y => y.id === x.id));
-    if (mesa) { sound.sino(); toast(mesa.de + " chama-te para a " + gameById(mesa.jogo).name + ". Vê em Amigos.", 5000); }
-    else if (fim) toast(nomeDe(fim.amigo) + " já jogou o duelo de " + gameById(fim.jogo).name + ". Vê quem ganhou em Amigos.", 4500);
-    else if (des) toast(nomeDe(des.amigo) + " desafiou-te: " + gameById(des.jogo).name + ".", 4500);
-    else if (s.pedidos.some(p => !antes.pedidos.some(q => q.id === p.id))) toast("Tens um pedido de amizade novo.", 4000);
+    if (mesa) { sound.sino(); toast(mesa.de + " chama-te para a " + gameById(mesa.jogo).name + ". Vê em Amigos.", 5000, true); }
+    else if (fim) toast(nomeDe(fim.amigo) + " já jogou o duelo de " + gameById(fim.jogo).name + ". Vê quem ganhou em Amigos.", 4500, true);
+    else if (des) toast(nomeDe(des.amigo) + " desafiou-te: " + gameById(des.jogo).name + ".", 4500, true);
+    else if (s.pedidos.some(p => !antes.pedidos.some(q => q.id === p.id))) toast("Tens um pedido de amizade novo.", 4000, true);
   }
   /* Pedido ao servidor. Devolve { ok, erro, data }; o estado novo vem em todas as respostas. */
   async function pede(caminho, corpo) {

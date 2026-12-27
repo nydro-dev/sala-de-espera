@@ -56,7 +56,7 @@
       const b = el("div", { class: "result ep-ganhou" }, Sala.pecas.svg("epoca", 3) + '<p class="duel-head">Época de ' + nome(r.mes) + '</p><div class="big">' + fmtNum(x.pontos) + "<small>pts</small></div><p>" + (v.length > 1 ? "Empataste em primeiro com " + esc(nomes(v.filter(y => !y.eu))) + "." : "Ficaste à frente de " + plural(r.gente.length - 1, "amigo", "amigos") + ".") + "</p>");
       modal.open({ title: "Ganhaste a época", body: b, actions: [{ label: "Ver a tabela", onClick: () => { setTimeout(() => abrir(r.mes), 0); } }, { label: "Fechar", primary: true }] });
       sound.win(); vibrate([30, 60, 30, 60, 80]); fx.confetti();
-    } else toast("A época de " + nome(r.mes) + " acabou. " + (v.length > 1 ? "Ganharam " : "Ganhou ") + nomes(v) + (x.pontos ? ", e ficaste em " + x.pos + ".º lugar." : "."), 6000);
+    } else toast("A época de " + nome(r.mes) + " acabou. " + (v.length > 1 ? "Ganharam " : "Ganhou ") + nomes(v) + (x.pontos ? ", e ficaste em " + x.pos + ".º lugar." : "."), 6000, true);
   }
 
   /* ---------- No menu: a ardósia ---------- */

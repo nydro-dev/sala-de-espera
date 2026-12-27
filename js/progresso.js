@@ -77,7 +77,7 @@
         const antes = l, velho = le(); if (!guarda({ id: conta, v: R.v, base: nova, ap: E.ap, seq: E.seq, em: E.em })) { estado = "cheio"; return false; }
         try { trouxe = escreve(junto, l); } catch (e) { guarda(velho); estado = "cheio"; return false; }
         l = daqui(); E = le();
-        if (trouxe) { Sala.redesenhaMenu(); if (!base && L.temProgresso(remoto.d)) toast("O progresso da tua conta já está neste aparelho" + (L.temProgresso(antes) ? ", junto com o que cá tinhas." : "."), 5000); }
+        if (trouxe) { Sala.redesenhaMenu(); if (!base && L.temProgresso(remoto.d)) toast("O progresso da tua conta já está neste aparelho" + (L.temProgresso(antes) ? ", junto com o que cá tinhas." : "."), 5000, true); }
       }
       const vai = Object.assign(estranhos(remoto.d), l);
       if (L.igual(vai, remoto.d) && R.v) { E.em = Date.now(); delete E.pend; guarda(E); estado = ""; return true; }
@@ -91,7 +91,7 @@
       if (p.ok) {
         const F = le(); if (F.id !== conta || F.seq !== seq) return false;
         const primeira = !R.v; guarda({ id: conta, v: p.data.v, base: cod, ap: F.ap, seq, em: Date.now() }); estado = "";
-        if (primeira && L.temProgresso(vai)) toast("O teu progresso fica agora guardado na conta (ver Definições).", 6000);
+        if (primeira && L.temProgresso(vai)) toast("O teu progresso fica agora guardado na conta (ver Definições).", 6000, true);
         return true;
       }
       if (p.status !== 409) { estado = p.status ? "erro" : "rede"; return false; }
