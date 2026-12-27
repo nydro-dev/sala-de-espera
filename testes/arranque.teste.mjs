@@ -97,6 +97,14 @@ test("um aviso que vem de trás espera que se leia o que está à vista; a respo
   await passa(2400); await ve(""); await diz("Ranking.", 1000, true); await ve("Ranking."); await passa(1100); await ve(""); assert.deepEqual(erros, []); await c.close();
 });
 
+test("um aviso que perdeu o sentido enquanto esperava pela sua vez já não se mostra", async () => {
+  const { p, c, erros } = await pagina(A.b, A.url), passa = ms => p.clock.runFor(ms), ve = async t => assert.equal(await p.evaluate(() => { const e = document.getElementById("toast"); return e.classList.contains("show") ? e.textContent : ""; }), t);
+  await passa(3000); await p.clock.pauseAt(await p.evaluate(() => Date.now() + 100));
+  await p.evaluate(() => { const fora = () => window.fora; window.fora = true; Sala.toast("Link copiado.", 2000); for (const n of ["Ana", "Bento", "Carla"]) Sala.toast(n + " entrou na sala.", 3000, fora); Sala.toast("Progresso guardado.", 1000, true); });
+  await ve("Link copiado."); await passa(2400); await ve("Ana entrou na sala."); await p.evaluate(() => { window.fora = false; }); await passa(3300); await ve("Progresso guardado."); /* o Bento e a Carla já não se anunciam */
+  await passa(1400); await ve(""); await p.evaluate(() => Sala.toast("Dário entrou na sala.", 3000, () => window.fora)); await ve(""); await p.evaluate(() => Sala.toast("Copiado.", 1000)); await ve("Copiado."); await passa(1400); await ve(""); assert.deepEqual(erros, []); await c.close();
+});
+
 test("o servidor arranca sem fazer a linha ideal do Rali, que só serve aos pilotos da casa", async () => {
   await import(new URL("../js/logic/base.js", import.meta.url)); const L = globalThis.SalaLogica;
   await import(new URL("../js/data/rali.js", import.meta.url)); await import(new URL("../js/logic/rali.js", import.meta.url));

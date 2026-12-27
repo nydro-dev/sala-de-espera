@@ -51,9 +51,9 @@ export function amigos(J) {
     if (m.t === "sala") chegouSala(m); else if (m.t === "corrida") chama(m); else if (m.t === "partida") { partida = m; ap.partida(m); } else if (m.t === "tabela") { tabela = m; aplica(m); } else if (m.t === "perdida") perdida(m.r);
   }
   function chegouSala(m) {
-    const antes = sala, t = agora(); sala = m; tentou = 0; voltou = false; vigia = t;
+    const antes = sala, t = agora(), c = corrida, longe = () => sala && corrida === c && !J.aqui() && !(K.X && K.X.rede); /* longe da sala e fora da corrida */ sala = m; tentou = 0; voltou = false; vigia = t;
     /* quem chega anuncia-se; a quem só perdeu a ligação por um bocado, não */
-    if (antes) for (const g of antes.gente) if (g.l) visto.set(g.id, t); for (const g of m.gente) { if (!g.l || g.id === m.eu) continue; const ha = t - visto.get(g.id); visto.set(g.id, t); if (!antes || ha < 6e4) continue; D.fala.textContent = g.n + " entrou na sala."; if (J.aqui()) sound.place(); else if (!(K.X && K.X.rede)) toast(g.n + " entrou na sala do Bólide.", 3500); }
+    if (antes) for (const g of antes.gente) if (g.l) visto.set(g.id, t); for (const g of m.gente) { if (!g.l || g.id === m.eu) continue; const ha = t - visto.get(g.id); visto.set(g.id, t); if (!antes || ha < 6e4) continue; D.fala.textContent = g.n + " entrou na sala."; if (J.aqui()) sound.place(); else if (longe()) toast(g.n + " entrou na sala do Bólide.", 3500, longe); }
     if (J.aqui()) { fundo(); seguePista(); } J.acorda(); refaz(); escreve();
   }
   /* A sala tem corridas acabadas que ainda não estão na época do mês (sala.epoca): pede-se ao site que as vá lá buscar. Quem manda pede logo; os outros dão-lhe tempo, e só pedem se ainda for preciso.

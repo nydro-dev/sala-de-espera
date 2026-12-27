@@ -137,13 +137,15 @@
   }
 
   /* ---------- Avisos ---------- */
-  /* calmo: não responde ao que se acabou de tocar (progresso guardado, ranking, amigos, vitrina). Espera que se leia o que está à vista; e se uma resposta o tapar antes de se ler, volta a seguir. */
+  /* calmo: não responde ao que se acabou de tocar (progresso guardado, ranking, amigos, vitrina). Espera que se leia o que está à vista; e se uma resposta o tapar antes de se ler, volta a seguir.
+     Pode ser uma pergunta: quando chega a vez do aviso, só se mostra se a resposta for sim. */
   let toastT = 0, aviso = null; const porDizer = [];
   function toast(text, ms, calmo) {
     const novo = { text, ms: ms || 2200, calmo }, t = $("toast");
     if (calmo && (aviso || porDizer.length)) { if (![aviso, ...porDizer].some(a => a && a.text === text)) porDizer.push(novo); return; }
     if (aviso && aviso.calmo && aviso.text !== text && performance.now() - aviso.desde < 1500) porDizer.unshift(aviso);
     const mostra = a => {
+      while (a && typeof a.calmo === "function" && !a.calmo()) a = porDizer.shift(); if (!a) return;
       aviso = a; a.desde = performance.now(); t.textContent = a.text; t.classList.add("show");
       toastT = setTimeout(() => { t.classList.remove("show"); aviso = null; if (porDizer.length) toastT = setTimeout(() => mostra(porDizer.shift()), 300); }, a.ms);
     };
