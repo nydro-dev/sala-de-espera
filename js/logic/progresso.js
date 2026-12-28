@@ -24,7 +24,7 @@
   /* Jogos guardados inteiros: um tabuleiro a meio não se mistura com outro. */
   const A_MEIO = ["sudoku", "minas", "soli", "dobra", "cobra", "sueca", "bisca", "domino", "cobraPrefs", "minasDiff"];
   /* Dentro de um jogo, o que depende do aparelho: não vai, e ao juntar fica o que ca estava. */
-  const SO_AQUI = ["escala", "opc", "pedais", "sugeriu"];
+  const SO_AQUI = ["escala", "opc", "pedais", "sugeriu", "gpu"];
   const inteiro = k => A_MEIO.includes(cabeca(k)), simples = k => !k.includes(":") && !inteiro(k) && !COMUM.includes(k);
   /* As definições são de cada aparelho; só o nome segue. */
   function limpa(k, v) {

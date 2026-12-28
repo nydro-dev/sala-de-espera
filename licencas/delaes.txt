@@ -1,29 +1,70 @@
-O mapa de Delães (js/data/delaes.js, jogo "Dívida")
+O mundo da Dívida (pasta delaes/, jogo "Dívida")
 
-O ficheiro js/data/delaes.js é uma base de dados derivada das fontes abaixo e está disponível, ele próprio, sob a licença
+O ficheiro delaes/mapa-1.bin.gz é uma base de dados derivada das fontes abaixo e está disponível, ele próprio, sob a licença
 Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
 
-Ruas, limites da freguesia, rio, passadeiras, paragens e muros:
+
+MAPA
+
+Ruas, limites da freguesia, rio, passadeiras e paragens:
   © colaboradores do OpenStreetMap, ODbL 1.0. https://www.openstreetmap.org/copyright
 
-Plantas dos edifícios:
+Plantas de parte dos edifícios:
   Overture Maps Foundation (tema "buildings"), ODbL 1.0, com dados de © colaboradores do OpenStreetMap e de
   Microsoft Global ML Building Footprints (ODbL 1.0). https://docs.overturemaps.org/attribution/
+
+Fotografia aérea, por cima da qual se corrigiram e desenharam edifícios, bermas, muros, árvores, carros e marcas da estrada, e de onde
+vem a cor do chão e dos montes ao longe:
+  Direção-Geral do Território: Ortofotos 2021 (25 cm) e OrtoSat 2023 (30 cm), CC BY 4.0.
+  https://www.dgterritorio.gov.pt  https://creativecommons.org/licenses/by/4.0/
 
 Relevo:
   Copernicus DEM GLO-30. Produzido com informação Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space
   GmbH 2014-2018, disponibilizada ao abrigo do programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
   As organizações responsáveis pelo programa Copernicus não têm qualquer responsabilidade pelo uso que aqui se faz destes dados.
 
-Uso do solo:
-  © ESA WorldCover project / contém dados Copernicus Sentinel (2021) modificados, processados pelo consórcio ESA WorldCover.
-  CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
-
 Árvores:
   High Resolution Canopy Height Maps, Meta e World Resources Institute, CC BY 4.0. Imagens © Maxar.
 
-O que foi alterado: os dados foram recortados, simplificados, arredondados e juntos num só ficheiro. O relevo foi suavizado ao longo
-das ruas e do rio. A largura das ruas foi estimada pelo tipo de via.
+O que foi alterado: os dados foram recortados, corrigidos por cima da fotografia aérea, simplificados, arredondados e juntos. O relevo foi
+suavizado ao longo das ruas e do rio. A largura das ruas mediu-se na fotografia ou estimou-se pelo tipo de via.
 
-O que é inventado: a cor, as janelas, os telhados e a altura da maior parte dos edifícios, o sítio dos candeeiros, e todas as
-personagens, acontecimentos e entregas da história. Qualquer semelhança com pessoas ou factos verdadeiros é coincidência.
+O que é inventado: quase todas as fachadas, janelas e alturas dos edifícios, as lojas e os letreiros, a marca e o feitio dos carros, e todas
+as personagens, acontecimentos e entregas da história. Qualquer semelhança com pessoas ou factos verdadeiros é coincidência.
+
+
+MATERIAIS, CÉUS E PLANTAS: Poly Haven, CC0 1.0. https://polyhaven.com/license
+
+Materiais: painted_plaster_wall, worn_mossy_plasterwall, box_profile_metal_sheet, clay_roof_tiles_02 e sparse_grass (Amal Kumar);
+  medieval_blocks_03, concrete_layers_02, ceramic_roof_01, roof_3, red_bricks_04, asphalt_02, cobblestone_square, forrest_ground_01,
+  brown_mud_dry, brown_mud_leaves_01, bitumen, large_sandstone_blocks_01, cobblestone_floor_04 e brown_planks_03 (Rob Tuytel);
+  granite_tile_03, rectangular_facade_tiles, concrete_pavement e sakura_bark (Charlotte Baglioni); corrugated_iron e gravel_floor_02
+  (Jenelle van Heerden, Dimitrios Savva); asphalt_04 (Jenelle van Heerden, Sergej Majboroda); pavement_06 (Jan Martens);
+  concrete_floor_worn_001 (Dimitrios Savva, Rico Cilliers); gravelly_sand e square_pavers (Dario Barresi).
+Céus: kloofendal_48d_partly_cloudy_puresky, kloppenheim_02_puresky e qwantani_late_afternoon_puresky (Greg Zaal, Jarod Guest);
+  hilly_terrain_01_puresky (Jarod Guest, Sergej Majboroda).
+Folhas, ramos e ervas, fotografados a partir destes modelos: island_tree_01, jacaranda_tree, pine_sapling_medium, fir_sapling_medium,
+  grass_medium_01 e weed_plant_02 (Rob Tuytel, Rico Cilliers); tree_small_02 e grass_medium_02 (Rico Cilliers); searsia_burchellii
+  (James Ray Cock, Jenelle van Heerden).
+
+
+PESSOAS
+
+Corpos feitos com os dados do MakeHuman (malha de base e formas), CC0 1.0. http://www.makehumancommunity.org
+O cabelo, a roupa, as cores e os movimentos foram feitos para este jogo.
+
+
+SONS: Freesound, CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
+
+  Motor: "auto5.wav", de escortmarius (freesound.org/s/141459), cortado explosão a explosão e tocado conforme as rotações.
+  Dia na vila: de be_a_hero_not_a_patriot (freesound.org/s/509573).
+  Sino da igreja: de TSP-Talk (freesound.org/s/847110).
+  Grilos, de noite: de felix.blume (freesound.org/s/668654).
+  Cães: "10.12.2022. Perros.wav", de Quijotep (freesound.org/s/668837).
+  Buzina: "Car Horn", de danlucaz (freesound.org/s/517673).
+As três cassetes (guitarra, concertina e noturno) são música escrita e tocada por computador para este jogo.
+
+
+PROGRAMA
+
+O desenho usa o three.js (licencas/MIT-three.txt).

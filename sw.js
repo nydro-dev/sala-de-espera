@@ -1,7 +1,7 @@
-// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v72 → sala-v73).
+// Guarda a app para funcionar offline e para abrir logo. Sobe a versão a cada publicação (sala-v73 → sala-v74).
 // O que se guardou numa versão não muda até à seguinte: por isso scripts/publicar.sh escreve em CONTEUDO um resumo dos
 // ficheiros publicados, e uma alteração chega a toda a gente mesmo que o número tenha ficado por subir.
-const VERSION = "sala-v73", CONTEUDO = "";
+const VERSION = "sala-v74", CONTEUDO = "";
 const GUARDA = VERSION + (CONTEUDO && "-" + CONTEUDO);
 const CORE = [
   "./", "index.html", "privacidade.html", "manifest.webmanifest",
@@ -17,7 +17,7 @@ const CORE = [
   "js/volante.js",
   "js/games/bolide.js", "css/bolide.css", "js/bolide/jogo.js", "js/bolide/cena.js", "js/bolide/mundo.js", "js/bolide/terreno.js", "js/bolide/carro.js", "js/bolide/luz.js", "js/bolide/fita.js", "js/bolide/som.js", "js/bolide/motor.js", "js/bolide/corrida.js", "js/bolide/rivais.js", "js/logic/bolide.js", "js/logic/corrida.js", "js/data/circuito-barlavento.js", "js/data/circuito-barlavento-mapa.js", "js/bolide/cenario-barlavento.js", "js/data/circuito-linha.js", "js/data/circuito-linha-mapa.js", "js/bolide/cenario-linha.js",
   "js/games/rali.js", "css/rali.css", "js/rali/jogo.js", "js/rali/cena.js", "js/rali/serra.js", "js/rali/noite.js", "js/rali/carro.js", "js/rali/mapa.js", "js/rali/navegador.js", "js/rali/som.js", "js/rali/motor.js", "js/logic/rali.js", "js/data/rali.js", "js/data/rali-voz.js", "sons/rali-navegador.mp3", "js/data/rali-chao.js", "sons/rali-chao.mp3",
-  "js/games/divida.js", "css/divida.css", "js/divida/jogo.js", "js/divida/cena.js", "js/divida/vila.js", "js/divida/luz.js", "js/divida/carro.js", "js/divida/som.js", "js/divida/historia.js", "js/logic/divida.js", "js/data/delaes.js",
+  "js/games/divida.js", "css/divida.css", "js/logic/divida.js", "js/divida/jogo.js", "js/divida/cena.js", "js/divida/arvores.js", "js/divida/aviso.js", "js/divida/cabina.js", "js/divida/carros.js", "js/divida/casas.js", "js/divida/cidade.js", "js/divida/estrada.js", "js/divida/fitas.js", "js/divida/folhagem.js", "js/divida/gente.js", "js/divida/historia.js", "js/divida/leve.js", "js/divida/longe.js", "js/divida/malha.js", "js/divida/montras.js", "js/divida/motor.js", "js/divida/mundo.js", "js/divida/nelinho.js", "js/divida/noite.js", "js/divida/obras.js", "js/divida/obreiro.js", "js/divida/pacote.js", "js/divida/relva.js", "js/divida/ronco.js", "js/divida/rua.js", "js/divida/som.js", "js/divida/terra.js", "js/divida/texturas.js", "js/divida/tinta.js", "js/vendor/tres.js",
   "js/games/onda.js", "css/onda.css", "js/onda/jogo.js", "js/onda/cena.js", "js/onda/mar.js", "js/onda/luz.js", "js/onda/lugar.js", "js/onda/surfista.js", "js/onda/som.js", "js/logic/onda.js", "js/data/onda.js",
   "js/games/fuga.js", "css/fuga.css", "js/logic/fuga.js", "js/data/fuga-niveis.js", "js/logic/fuga-dia.js", "js/data/fuga-dias.js", "js/fuga/jogo.js", "js/fuga/cena.js", "js/fuga/obra.js", "js/fuga/gente.js", "js/fuga/som.js",
   "js/sala3d.js", "js/natal3d.js", "js/presepio3d.js", "js/vendor/three.js",
@@ -47,7 +47,7 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== GUARDA).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== GUARDA && k !== "sala-delaes") /* o mundo da Dívida (js/divida/pacote.js) não muda com a versão */.map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -80,8 +80,8 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // O servidor (/api) nunca passa pela cache.
-  if (url.pathname.startsWith("/api/")) return;
+  // O servidor (/api) nunca passa pela cache; os ficheiros grandes da Dívida (delaes/) têm a sua, em js/divida/pacote.js.
+  if (url.pathname.startsWith("/api/") || url.pathname.includes("/delaes/")) return;
 
   // A página da app abre da cópia guardada, sem esperar pela rede. As novidades chegam pelo sw.js, que o browser confirma a
   // cada abertura: instala-se a versão nova inteira e aparece a barra "Atualizar". Página, estilos e código são sempre da mesma versão.
